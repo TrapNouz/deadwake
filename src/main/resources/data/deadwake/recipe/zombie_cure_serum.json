@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:golden_apple",
+    "minecraft:fermented_spider_eye",
+    "minecraft:ghast_tear",
+    "deadwake:zombie_blood",
+    "minecraft:glass_bottle"
+  ],
+  "result": {
+    "id": "deadwake:zombie_cure_serum"
+  }
+}

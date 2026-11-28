@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:glass_bottle",
+    "minecraft:red_mushroom",
+    "minecraft:sugar"
+  ],
+  "result": {
+    "id": "deadwake:disinfectant"
+  }
+}

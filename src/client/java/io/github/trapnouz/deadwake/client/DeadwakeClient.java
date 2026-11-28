@@ -1,0 +1,12 @@
+package io.github.trapnouz.deadwake.client;
+
+import net.fabricmc.api.ClientModInitializer;
+
+public class DeadwakeClient implements ClientModInitializer {
+	@Override
+	public void onInitializeClient() {
+		ZombieVisuals.init();
+		ConditionHud.init();
+		MedicalTooltips.init();
+	}
+}

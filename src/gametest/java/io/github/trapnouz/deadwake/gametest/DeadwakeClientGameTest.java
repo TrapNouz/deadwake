@@ -1,0 +1,1026 @@
+package io.github.trapnouz.deadwake.gametest;
+
+import io.github.trapnouz.deadwake.config.DeadwakeConfig;
+import io.github.trapnouz.deadwake.infection.InfectionData;
+import io.github.trapnouz.deadwake.infection.InfectionManager;
+import io.github.trapnouz.deadwake.infection.InfectionStage;
+import io.github.trapnouz.deadwake.registry.ModEffects;
+import io.github.trapnouz.deadwake.registry.ModItems;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.gui.screens.DeathScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.monster.zombie.Zombie;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.phys.AABB;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * End-to-end tests run in a real client with a singleplayer world. Each check is recorded; the run
+ * fails at the end if any check failed, with a summary of every failure.
+ */
+public class DeadwakeClientGameTest implements FabricClientGameTest {
+	private static final Logger LOG = LoggerFactory.getLogger("deadwake-test");
+	private final List<String> failures = new ArrayList<>();
+	private int passed;
+
+	private ClientGameTestContext context;
+	private TestServerContext server;
+
+	@Override
+	public void runTest(ClientGameTestContext context) {
+		this.context = context;
+		try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
+			this.server = singleplayer.getServer();
+			singleplayer.getConnection().waitForChunksDownload();
+			cmd("difficulty normal");
+			cmd("gamerule spawn_mobs false");
+			cmd("gamerule advance_time false");
+			cmd("time set 1000");
+			cmd("gamemode survival @a");
+			context.waitTicks(20);
+
+			run("recipes are loaded", this::testRecipes);
+			run("medical loot appears in chests", this::testChestLoot);
+			run("tier stats follow the day", this::testTiers);
+			run("zombies don't burn in daylight", this::testNoSunBurn);
+			run("scratch infects and disinfectant cures it", this::testScratchAndDisinfectant);
+			run("bleeding hurts and a bandage stops it", this::testBleedingAndBandage);
+			run("antibiotics: fever cured, sickness pushed back, terminal useless", this::testAntibiotics);
+			run("serum cures terminal infection", this::testSerum);
+			run("milk does not cure the infection", this::testMilk);
+			run("zombie blood drops when killed by a player", this::testZombieBlood);
+			run("noise draws nearby zombies, but not distant ones", this::testNoise);
+			run("horde breaks a wooden door (with crack screenshots)", this::testDoorBreak);
+			run("spawner respects safe zone, distance and cap", this::testSpawner);
+			run("zombies spawn in caves and are twice as fast and strong there", this::testCaves);
+			run("zombie injuries: a killing blow to the head decapitates, arms can be cut off", this::testInjuries);
+			run("zombie death: the body topples, severed parts fly and land", this::testDeathPhysics);
+			run("wounds show with timers, tooltips explain them, no baby zombies, health bars", this::testHudAndBars);
+			run("infected death rises as a zombie without duplicating gear", this::testDeathAndRise);
+		}
+
+		LOG.info("==== Deadwake tests: {} passed, {} failed ====", this.passed, this.failures.size());
+		for (String failure : this.failures) {
+			LOG.error("FAILED: {}", failure);
+		}
+		if (!this.failures.isEmpty()) {
+			throw new AssertionError(this.failures.size() + " Deadwake test(s) failed: " + this.failures);
+		}
+	}
+
+	// ------------------------------------------------------------------ helpers
+
+	private interface Check {
+		void run() throws Exception;
+	}
+
+	private void run(String name, Check check) {
+		String only = System.getenv("DEADWAKE_TEST_ONLY");
+		if (only != null && !only.isBlank() && !name.contains(only)) {
+			return;
+		}
+		LOG.info("---- TEST: {}", name);
+		try {
+			check.run();
+			this.passed++;
+			LOG.info("PASS: {}", name);
+		} catch (Throwable t) {
+			this.failures.add(name + ": " + t.getMessage());
+			LOG.error("FAIL: {}", name, t);
+		} finally {
+			resetPlayer();
+		}
+	}
+
+	private static void check(boolean condition, String message) {
+		if (!condition) {
+			throw new AssertionError(message);
+		}
+	}
+
+	private void cmd(String command) {
+		this.server.runCommand(command);
+	}
+
+	private static ServerPlayer player(MinecraftServer server) {
+		return server.getPlayerList().getPlayers().getFirst();
+	}
+
+	private <T> T onServer(java.util.function.Function<MinecraftServer, T> fn) {
+		return this.server.computeOnServer(fn::apply);
+	}
+
+	private void resetPlayer() {
+		this.context.runOnClient(mc -> {
+			if (mc.gui.screen() != null && !(mc.gui.screen() instanceof DeathScreen)) {
+				mc.gui.setScreen(null);
+			}
+		});
+		this.server.runOnServer(s -> {
+			ServerPlayer p = player(s);
+			InfectionManager.cure(p);
+			InfectionManager.stopBleeding(p);
+			p.removeAllEffects();
+			p.setHealth(p.getMaxHealth());
+			p.getFoodData().setFoodLevel(20);
+			p.getInventory().clearContent();
+			ServerLevel level = p.level();
+			for (Zombie z : level.getEntitiesOfClass(Zombie.class, p.getBoundingBox().inflate(256))) {
+				z.discard();
+			}
+			for (ItemEntity item : level.getEntitiesOfClass(ItemEntity.class, p.getBoundingBox().inflate(256))) {
+				item.discard();
+			}
+			for (var part : level.getEntitiesOfClass(io.github.trapnouz.deadwake.zombie.BodyPartEntity.class, p.getBoundingBox().inflate(256))) {
+				part.discard();
+			}
+		});
+		cmd("gamemode survival @a");
+		this.context.waitTicks(5);
+	}
+
+	/** Puts an item in the selected hotbar slot and holds right-click until it's used up. */
+	private void useItem(Item item, int holdTicks) {
+		this.server.runOnServer(s -> {
+			ServerPlayer p = player(s);
+			p.getInventory().setSelectedSlot(0);
+			p.getInventory().setItem(0, new ItemStack(item));
+		});
+		this.context.waitTicks(5);
+		this.context.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(0));
+		this.context.waitTicks(2);
+		this.context.getInput().holdKeyFor(options -> options.keyUse, holdTicks);
+		this.context.waitTicks(5);
+	}
+
+	private InfectionData data() {
+		return onServer(s -> InfectionManager.get(player(s)));
+	}
+
+	private void setPlayerPos(double x, double y, double z) {
+		cmd("tp @a " + x + " " + y + " " + z + " 180 15");
+		this.context.waitTicks(5);
+	}
+
+	// ------------------------------------------------------------------ tests
+
+	private void testRecipes() {
+		for (String id : List.of("bandage", "bandage_from_wool", "disinfectant", "antibiotics", "zombie_cure_serum")) {
+			boolean present = onServer(s -> s.getRecipeManager()
+				.byKey(ResourceKey.create(Registries.RECIPE, Identifier.fromNamespaceAndPath("deadwake", id))).isPresent());
+			check(present, "missing recipe deadwake:" + id);
+		}
+	}
+
+	private void testChestLoot() {
+		int medical = onServer(s -> {
+			ServerPlayer p = player(s);
+			int count = 0;
+			for (int i = 0; i < 60; i++) {
+				var table = s.reloadableRegistries().getLootTable(net.minecraft.world.level.storage.loot.BuiltInLootTables.VILLAGE_PLAINS_HOUSE);
+				var params = new net.minecraft.world.level.storage.loot.LootParams.Builder(p.level())
+					.withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.ORIGIN, p.position())
+					.create(net.minecraft.world.level.storage.loot.parameters.LootContextParamSets.CHEST);
+				for (ItemStack stack : table.getRandomItems(params)) {
+					if (stack.is(ModItems.BANDAGE) || stack.is(ModItems.DISINFECTANT) || stack.is(ModItems.ANTIBIOTICS)
+						|| stack.is(ModItems.ZOMBIE_CURE_SERUM)) {
+						count++;
+					}
+				}
+			}
+			return count;
+		});
+		LOG.info("medical items found in 60 village chests: {}", medical);
+		check(medical >= 5, "expected medical items in village chest loot, got " + medical);
+	}
+
+	private void testTiers() {
+		cmd("time set " + (24000L * 5 + 1000)); // day 6 -> tier 2
+		this.context.waitTicks(60);
+		double[] stats = onServer(s -> {
+			ServerPlayer p = player(s);
+			Zombie z = EntityTypes.ZOMBIE.spawn(p.level(), p.blockPosition().offset(6, 0, 0), EntitySpawnReason.COMMAND);
+			z.setBaby(false);
+			z.setNoAi(true);
+			return new double[] {z.getAttributeValue(Attributes.MOVEMENT_SPEED), z.getMaxHealth(), z.getAttributeValue(Attributes.ATTACK_DAMAGE)};
+		});
+		check(Math.abs(stats[0] - 0.17) < 1e-6, "day 6 zombie speed should be 0.17, was " + stats[0]);
+		check(Math.abs(stats[1] - 22) < 1e-6, "day 6 zombie health should be 22, was " + stats[1]);
+		check(Math.abs(stats[2] - 4) < 1e-6, "day 6 zombie damage should be 4, was " + stats[2]);
+
+		cmd("time set 1000"); // back to day 1: loaded zombies are refreshed
+		this.context.waitTicks(60);
+		double speed = onServer(s -> {
+			ServerPlayer p = player(s);
+			Zombie z = p.level().getEntitiesOfClass(Zombie.class, p.getBoundingBox().inflate(16)).getFirst();
+			return z.getAttributeValue(Attributes.MOVEMENT_SPEED);
+		});
+		check(Math.abs(speed - 0.15) < 1e-6, "existing zombie should drop back to 0.15 on day 1, was " + speed);
+	}
+
+	private void testNoSunBurn() {
+		cmd("time set 6000");
+		this.context.waitTicks(10);
+		int id = onServer(s -> {
+			ServerPlayer p = player(s);
+			Zombie z = EntityTypes.ZOMBIE.spawn(p.level(), p.blockPosition().offset(8, 0, 8), EntitySpawnReason.COMMAND);
+			z.setBaby(false);
+			return z.getId();
+		});
+		this.context.waitTicks(200);
+		boolean ok = onServer(s -> {
+			var e = player(s).level().getEntity(id);
+			return e instanceof Zombie z && z.isAlive() && !z.isOnFire() && z.getHealth() >= z.getMaxHealth();
+		});
+		check(ok, "zombie burned or died in daylight");
+		cmd("time set 1000");
+	}
+
+	private void testScratchAndDisinfectant() {
+		DeadwakeConfig config = DeadwakeConfig.get();
+		double oldScratch = config.scratchChance, oldInfect = config.scratchInfectionChance, oldLac = config.lacerationChance;
+		double oldBite = config.tiers.getFirst().biteChance;
+		config.scratchChance = 1.0;
+		config.scratchInfectionChance = 1.0;
+		config.lacerationChance = 0.0;
+		config.tiers.getFirst().biteChance = 0.0;
+		try {
+			this.server.runOnServer(s -> {
+				ServerPlayer p = player(s);
+				Zombie z = EntityTypes.ZOMBIE.spawn(p.level(), p.blockPosition().offset(1, 0, 0), EntitySpawnReason.COMMAND);
+				z.setBaby(false);
+				z.setTarget(p);
+			});
+			this.server.waitFor(s -> player(s).getHealth() < player(s).getMaxHealth(), 400);
+			this.server.runOnServer(s -> {
+				for (Zombie z : player(s).level().getEntitiesOfClass(Zombie.class, player(s).getBoundingBox().inflate(16))) {
+					z.discard();
+				}
+			});
+		} finally {
+			config.scratchChance = oldScratch;
+			config.scratchInfectionChance = oldInfect;
+			config.lacerationChance = oldLac;
+			config.tiers.getFirst().biteChance = oldBite;
+		}
+		InfectionData data = data();
+		check(data.infected(), "scratch with 100% infection chance should infect");
+		check(data.stage() == InfectionStage.INCUBATING, "new infection should be incubating, was " + data.stage());
+		boolean iconShown = onServer(s -> player(s).hasEffect(ModEffects.INFECTED));
+		check(!iconShown, "incubating infection should be hidden (no Infected icon)");
+
+		useItem(ModItems.DISINFECTANT, 45);
+		check(!data().infected(), "disinfectant should cure an incubating infection");
+		boolean bottle = onServer(s -> player(s).getInventory().getItem(0).is(Items.GLASS_BOTTLE));
+		check(bottle, "disinfectant should leave an empty glass bottle");
+	}
+
+	private void testBleedingAndBandage() {
+		cmd("execute as @p run deadwake bleed");
+		this.context.waitTicks(30);
+		check(data().bleedTicks() > 0, "player should be bleeding");
+		check(onServer(s -> player(s).hasEffect(ModEffects.BLEEDING)), "Bleeding icon should show");
+		float before = onServer(s -> player(s).getHealth());
+		this.context.waitTicks(180);
+		float after = onServer(s -> player(s).getHealth());
+		check(after < before, "bleeding should hurt the player (" + before + " -> " + after + ")");
+		this.context.takeScreenshot("bleeding_hud");
+
+		useItem(ModItems.BANDAGE, 55);
+		check(data().bleedTicks() == 0, "bandage should stop bleeding");
+		check(!onServer(s -> player(s).hasEffect(ModEffects.BLEEDING)), "Bleeding icon should be removed");
+		check(onServer(s -> player(s).getInventory().getItem(0).isEmpty()), "bandage should be used up");
+	}
+
+	private void testAntibiotics() {
+		cmd("execute as @p run deadwake infect fever");
+		this.context.waitTicks(40);
+		check(data().stage() == InfectionStage.FEVER, "should be in fever");
+		check(onServer(s -> player(s).hasEffect(ModEffects.INFECTED)), "Infected icon should show during fever");
+		check(onServer(s -> player(s).hasEffect(MobEffects.HUNGER)), "fever should cause hunger");
+		this.context.takeScreenshot("fever_hud");
+		useItem(ModItems.ANTIBIOTICS, 30);
+		check(!data().infected(), "antibiotics should cure fever");
+		check(!onServer(s -> player(s).hasEffect(ModEffects.INFECTED)), "Infected icon should be removed after cure");
+
+		cmd("execute as @p run deadwake infect sickness");
+		this.context.waitTicks(40);
+		check(data().stage() == InfectionStage.SICKNESS, "should be sick");
+		check(onServer(s -> player(s).hasEffect(MobEffects.WEAKNESS)), "sickness should cause weakness");
+		useItem(ModItems.ANTIBIOTICS, 30);
+		check(data().stage() == InfectionStage.FEVER, "antibiotics should push sickness back to fever, was " + data().stage());
+
+		cmd("execute as @p run deadwake infect terminal");
+		this.context.waitTicks(40);
+		useItem(ModItems.ANTIBIOTICS, 30);
+		check(data().stage() == InfectionStage.TERMINAL, "antibiotics should not help a terminal infection");
+	}
+
+	private void testSerum() {
+		cmd("execute as @p run deadwake infect terminal");
+		this.context.waitTicks(40);
+		check(onServer(s -> player(s).hasEffect(ModEffects.INFECTED)), "terminal infection should show the icon");
+		this.context.takeScreenshot("terminal_hud");
+		useItem(ModItems.ZOMBIE_CURE_SERUM, 70);
+		check(!data().infected(), "serum should cure a terminal infection");
+		check(onServer(s -> player(s).hasEffect(MobEffects.WEAKNESS)), "serum should leave the player weak");
+		check(onServer(s -> player(s).getInventory().getItem(0).is(Items.GLASS_BOTTLE)), "serum should leave a glass bottle");
+	}
+
+	private void testMilk() {
+		cmd("execute as @p run deadwake infect sickness");
+		this.context.waitTicks(40);
+		useItem(Items.MILK_BUCKET, 50);
+		this.context.waitTicks(30);
+		check(data().stage() == InfectionStage.SICKNESS, "milk must not cure the infection");
+		check(onServer(s -> player(s).hasEffect(ModEffects.INFECTED)), "Infected icon should come back after milk");
+	}
+
+	private void testZombieBlood() {
+		DeadwakeConfig config = DeadwakeConfig.get();
+		double old = config.zombieBloodDropChance;
+		// The loot table is built when data loads, so a high count of kills checks the drop exists at all.
+		int found = onServer(s -> {
+			ServerPlayer p = player(s);
+			ServerLevel level = p.level();
+			for (int i = 0; i < 80; i++) {
+				Zombie z = EntityTypes.ZOMBIE.spawn(level, p.blockPosition().offset(3, 0, 0), EntitySpawnReason.COMMAND);
+				z.setNoAi(true);
+				z.hurtServer(level, level.damageSources().playerAttack(p), 1000.0F);
+			}
+			return 0;
+		});
+		this.context.waitTicks(10);
+		found = onServer(s -> {
+			int n = 0;
+			for (ItemEntity item : player(s).level().getEntitiesOfClass(ItemEntity.class, player(s).getBoundingBox().inflate(16))) {
+				if (item.getItem().is(ModItems.ZOMBIE_BLOOD)) {
+					n += item.getItem().getCount();
+				}
+			}
+			return n;
+		});
+		config.zombieBloodDropChance = old;
+		LOG.info("zombie blood from 80 player kills: {}", found);
+		check(found >= 1, "expected at least one zombie blood from 80 player kills (8% each)");
+	}
+
+	private void testNoise() {
+		cmd("gamemode creative @a");
+		int[] ids = onServer(s -> {
+			ServerPlayer p = player(s);
+			Zombie near = EntityTypes.ZOMBIE.spawn(p.level(), p.blockPosition().offset(16, 0, 0), EntitySpawnReason.COMMAND);
+			Zombie far = EntityTypes.ZOMBIE.spawn(p.level(), p.blockPosition().offset(-40, 0, 0), EntitySpawnReason.COMMAND);
+			near.setBaby(false);
+			far.setBaby(false);
+			near.setPersistenceRequired();
+			far.setPersistenceRequired();
+			return new int[] {near.getId(), far.getId()};
+		});
+		this.context.waitTicks(5);
+		this.server.runOnServer(s -> {
+			ServerPlayer p = player(s);
+			io.github.trapnouz.deadwake.noise.NoiseSystem.makeNoise(p.level(), p.position(), 20.0);
+		});
+		// Track the closest each zombie gets: once it arrives it looks around and may wander off again.
+		double[] dist = {Double.MAX_VALUE, Double.MAX_VALUE};
+		for (int i = 0; i < 40; i++) {
+			this.context.waitTicks(10);
+			double[] now = onServer(s -> {
+				ServerPlayer p = player(s);
+				var near = p.level().getEntity(ids[0]);
+				var far = p.level().getEntity(ids[1]);
+				return new double[] {near == null ? -1 : near.distanceTo(p), far == null ? -1 : far.distanceTo(p)};
+			});
+			for (int k = 0; k < 2; k++) {
+				dist[k] = now[k] < 0 ? -1 : Math.min(dist[k], now[k]);
+			}
+		}
+		LOG.info("after noise: near zombie got within {} blocks, far zombie within {} blocks", dist[0], dist[1]);
+		check(dist[0] >= 0 && dist[1] >= 0, "test zombies disappeared (near=" + dist[0] + ", far=" + dist[1] + ")");
+		check(dist[0] < 5.0, "zombie 16 blocks away should walk to the noise, got only within " + dist[0]);
+		check(dist[1] > 25.0, "zombie 40 blocks away should not hear a 20-block noise, came within " + dist[1]);
+	}
+
+	private void testDoorBreak() {
+		cmd("gamemode spectator @a");
+		BlockPos base = onServer(s -> player(s).blockPosition());
+		// Build the hut 40 blocks east; watch from the south-east.
+		BlockPos hut = base.offset(40, 0, 0);
+		cmd("execute positioned " + hut.getX() + " " + hut.getY() + " " + hut.getZ() + " run deadwake testdoor 12");
+		BlockPos door = hut.offset(0, 0, -5);
+		// Watch from inside the hut, facing the door.
+		cmd("tp @a " + (door.getX() + 1.5) + " " + door.getY() + " " + (door.getZ() - 3.5) + " 0 10");
+		this.context.waitTicks(20);
+		this.context.getInput().lookAt(door.above());
+		this.context.waitTicks(160);
+		this.context.takeScreenshot("door_cracking_early");
+		this.context.waitTicks(120);
+		this.context.takeScreenshot("door_cracking_late");
+		int ticks = 0;
+		boolean broken = false;
+		while (ticks < 1200) {
+			this.context.waitTicks(10);
+			ticks += 10;
+			broken = onServer(s -> !(player(s).level().getBlockState(door).getBlock() instanceof DoorBlock));
+			if (broken) {
+				break;
+			}
+		}
+		this.context.waitTicks(30);
+		this.context.takeScreenshot("door_broken");
+		check(broken, "12 zombies should break a wooden door within a minute");
+		this.server.runOnServer(s -> {
+			for (var e : player(s).level().getEntitiesOfClass(net.minecraft.world.entity.npc.villager.Villager.class,
+				new AABB(hut).inflate(20))) {
+				e.discard();
+			}
+		});
+	}
+
+	private void testSpawner() {
+		cmd("gamemode creative @a");
+		cmd("gamerule spawn_mobs true");
+		cmd("time set 18000"); // night, day 1
+		BlockPos spawn = onServer(s -> s.overworld().getRespawnData().pos());
+		int safe = DeadwakeConfig.get().spawnSafeZoneByDay.getFirst();
+		// Near world spawn: nothing should appear inside the safe zone.
+		setPlayerPos(spawn.getX() + 0.5, spawn.getY(), spawn.getZ() + 0.5);
+		Set<Integer> seen = new HashSet<>();
+		List<String> problems = new ArrayList<>();
+		int maxNearby = 0;
+		// Poll every 2 ticks so a zombie is measured right where it spawned.
+		for (int i = 0; i < 300; i++) {
+			this.context.waitTicks(2);
+			int[] result = onServer(s -> {
+				ServerPlayer p = player(s);
+				List<Zombie> zombies = p.level().getEntitiesOfClass(Zombie.class, p.getBoundingBox().inflate(80));
+				int nearby = 0;
+				for (Zombie z : zombies) {
+					if (z.distanceTo(p) <= 64) {
+						nearby++;
+					}
+					if (seen.add(z.getId())) {
+						double fromPlayer = Math.sqrt(z.distanceToSqr(p));
+						double dx = z.getX() - spawn.getX(), dz = z.getZ() - spawn.getZ();
+						double fromSpawn = Math.sqrt(dx * dx + dz * dz);
+						if (fromPlayer < 23) {
+							problems.add("zombie spawned " + (int) fromPlayer + " blocks from the player");
+						}
+						if (fromSpawn < safe - 1) {
+							problems.add("zombie spawned " + (int) fromSpawn + " blocks from world spawn (safe zone " + safe + ")");
+						}
+					}
+				}
+				return new int[] {nearby};
+			});
+			maxNearby = Math.max(maxNearby, result[0]);
+		}
+		LOG.info("spawner: {} zombies seen near spawn, max {} within 64 blocks", seen.size(), maxNearby);
+		check(problems.isEmpty(), String.join("; ", problems));
+		check(!seen.isEmpty(), "spawner should spawn zombies at night outside the safe zone");
+		check(maxNearby <= 8, "day 1 night cap is 8 per player, saw " + maxNearby);
+		cmd("gamerule spawn_mobs false");
+		cmd("time set 1000");
+	}
+
+	private void testCaves() {
+		cmd("gamemode creative @a");
+		BlockPos spawn = onServer(s -> s.overworld().getRespawnData().pos());
+		// A big dark cave far from world spawn, deep underground.
+		setPlayerPos(spawn.getX() + 300.5, 100, spawn.getZ() + 300.5);
+		this.context.waitTicks(40);
+		// Works on flat and normal worlds: the cave sits 25 blocks down when there's room,
+		// otherwise it's buried under a thick rock layer.
+		BlockPos c = onServer(s -> {
+			ServerLevel level = player(s).level();
+			int surface = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+				spawn.getX() + 300, spawn.getZ() + 300);
+			return new BlockPos(spawn.getX() + 300, Math.max(level.getMinY() + 2, surface - 25), spawn.getZ() + 300);
+		});
+		for (int dx = -48; dx < 48; dx += 32) {
+			for (int dz = -48; dz < 48; dz += 32) {
+				String a = (c.getX() + dx) + " " + (c.getY() - 1) + " " + (c.getZ() + dz);
+				String b = (c.getX() + dx + 31) + " " + (c.getY() + 18) + " " + (c.getZ() + dz + 31);
+				cmd("fill " + a + " " + b + " stone");
+				String a2 = (c.getX() + dx) + " " + c.getY() + " " + (c.getZ() + dz);
+				String b2 = (c.getX() + dx + 31) + " " + (c.getY() + 4) + " " + (c.getZ() + dz + 31);
+				cmd("fill " + a2 + " " + b2 + " air");
+			}
+		}
+		setPlayerPos(c.getX() + 0.5, c.getY(), c.getZ() + 0.5);
+		boolean underground = onServer(s -> io.github.trapnouz.deadwake.spawn.ZombieSpawner.isUnderground(
+			player(s).level(), player(s).blockPosition(), DeadwakeConfig.get().caveDepth));
+		check(underground, "the test cave should count as underground");
+		cmd("gamerule spawn_mobs true");
+		cmd("time set 6000"); // midday: caves are dark anyway
+		int found = 0;
+		for (int i = 0; i < 30 && found == 0; i++) {
+			this.context.waitTicks(10);
+			found = onServer(s -> {
+				ServerPlayer p = player(s);
+				int n = 0;
+				for (Zombie z : p.level().getEntitiesOfClass(Zombie.class, p.getBoundingBox().inflate(48, 20, 48))) {
+					if (!p.level().canSeeSky(z.blockPosition())) {
+						n++;
+					}
+				}
+				return n;
+			});
+		}
+		cmd("gamerule spawn_mobs false");
+		cmd("time set 1000");
+		LOG.info("cave: {} zombies spawned underground", found);
+		check(found > 0, "zombies should spawn in a dark cave around an underground player");
+
+		// Cave buff: compare a zombie in the cave with one on the surface.
+		int[] ids = onServer(s -> {
+			ServerPlayer p = player(s);
+			Zombie cave = EntityTypes.ZOMBIE.spawn(p.level(), c.offset(6, 0, 6), EntitySpawnReason.COMMAND);
+			BlockPos top = p.level().getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, c.offset(6, 0, 6));
+			Zombie surface = EntityTypes.ZOMBIE.spawn(p.level(), top, EntitySpawnReason.COMMAND);
+			for (Zombie z : new Zombie[] {cave, surface}) {
+				z.setBaby(false);
+				z.setPersistenceRequired();
+			}
+			return new int[] {cave.getId(), surface.getId()};
+		});
+		this.context.waitTicks(45);
+		double[] stats = onServer(s -> {
+			ServerLevel level = player(s).level();
+			Zombie cave = (Zombie) level.getEntity(ids[0]);
+			Zombie surface = (Zombie) level.getEntity(ids[1]);
+			return new double[] {
+				cave.getAttributeValue(Attributes.MOVEMENT_SPEED), surface.getAttributeValue(Attributes.MOVEMENT_SPEED),
+				cave.getAttributeValue(Attributes.ATTACK_DAMAGE), surface.getAttributeValue(Attributes.ATTACK_DAMAGE),
+				cave.getMaxHealth(), surface.getMaxHealth(), cave.getHealth(),
+				io.github.trapnouz.deadwake.zombie.CaveZombies.isCaveZombie(surface) ? 1 : 0};
+		});
+		LOG.info("cave zombie speed {} vs {}, damage {} vs {}, health {} vs {} (current {})",
+			stats[0], stats[1], stats[2], stats[3], stats[4], stats[5], stats[6]);
+		check(Math.abs(stats[0] / stats[1] - 2.0) < 0.01, "cave zombies should be 2x as fast, got " + stats[0] + " vs " + stats[1]);
+		check(Math.abs(stats[2] / stats[3] - 2.0) < 0.01, "cave zombies should hit 2x as hard, got " + stats[2] + " vs " + stats[3]);
+		check(stats[4] > stats[5] && stats[6] == stats[4], "cave zombies should have more health, and start at full");
+		check(stats[7] == 0, "a surface zombie should not get the cave buff");
+
+		// Leaving the cave removes the buff.
+		this.server.runOnServer(s -> {
+			ServerLevel level = player(s).level();
+			Zombie cave = (Zombie) level.getEntity(ids[0]);
+			Zombie surface = (Zombie) level.getEntity(ids[1]);
+			cave.teleportTo(surface.getX() + 1, surface.getY(), surface.getZ());
+		});
+		this.context.waitTicks(45);
+		double[] after = onServer(s -> {
+			ServerLevel level = player(s).level();
+			Zombie cave = (Zombie) level.getEntity(ids[0]);
+			Zombie surface = (Zombie) level.getEntity(ids[1]);
+			return new double[] {cave.getAttributeValue(Attributes.MOVEMENT_SPEED), surface.getAttributeValue(Attributes.MOVEMENT_SPEED),
+				cave.getHealth(), cave.getMaxHealth()};
+		});
+		check(Math.abs(after[0] - after[1]) < 1e-6, "the cave buff should go away on the surface, speed " + after[0] + " vs " + after[1]);
+		check(after[2] <= after[3], "health should be clamped to the normal maximum");
+	}
+
+	/** Spawns a frozen zombie 2.5 blocks north of the player, facing the player. */
+	private int frozenZombieInFront() {
+		int id = onServer(s -> {
+			ServerPlayer p = player(s);
+			Zombie z = EntityTypes.ZOMBIE.spawn(p.level(), p.blockPosition().north(3), EntitySpawnReason.COMMAND);
+			z.setBaby(false);
+			z.setNoAi(true);
+			z.setPersistenceRequired();
+			z.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
+			z.snapTo(p.getX(), p.getY(), p.getZ() - 2.5, 0.0F, 0.0F);
+			z.setYHeadRot(0.0F);
+			z.yBodyRot = 0.0F;
+			return z.getId();
+		});
+		this.context.waitTicks(5);
+		return id;
+	}
+
+	/** Makes the player look at a point and swing at the zombie from the server. */
+	private void hit(int id, double heightFraction, double lateral, float health) {
+		hit(id, heightFraction, lateral, health, 15);
+	}
+
+	private void hit(int id, double heightFraction, double lateral, float health, int waitAfter) {
+		this.server.runOnServer(s -> {
+			ServerPlayer p = player(s);
+			Zombie z = (Zombie) p.level().getEntity(id);
+			z.setHealth(health);
+			// The zombie faces south (toward the player); its right hand is to the west (-x).
+			net.minecraft.world.phys.Vec3 target = z.position().add(-lateral, z.getBbHeight() * heightFraction, 0);
+			p.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, target);
+			z.setInvulnerableTime(0);
+			p.attack(z);
+		});
+		// Let the attack cooldown recharge so the next swing lands at full strength.
+		this.context.waitTicks(waitAfter);
+	}
+
+	private void testInjuries() {
+		cmd("gamemode survival @a");
+		BlockPos spawn = onServer(s -> s.overworld().getRespawnData().pos());
+		// Go there first so the chunk is loaded before reading the ground height.
+		setPlayerPos(spawn.getX() + 20.5, 120, spawn.getZ() + 0.5);
+		this.context.waitTicks(20);
+		BlockPos top = onServer(s -> s.overworld().getHeightmapPos(
+			net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, spawn.offset(20, 0, 0)));
+		setPlayerPos(top.getX() + 0.5, top.getY(), top.getZ() + 0.5);
+		cmd("fill " + (top.getX() - 3) + " " + (top.getY() - 1) + " " + (top.getZ() - 5) + " " + (top.getX() + 3) + " "
+			+ (top.getY() - 1) + " " + (top.getZ() + 1) + " stone");
+		cmd("fill " + (top.getX() - 3) + " " + top.getY() + " " + (top.getZ() - 5) + " " + (top.getX() + 3) + " "
+			+ (top.getY() + 3) + " " + (top.getZ() + 1) + " air");
+		setPlayerPos(top.getX() + 0.5, top.getY(), top.getZ() + 0.5);
+
+		// A body blow that kills does not take the head off.
+		int body = frozenZombieInFront();
+		hit(body, 0.5, 0.0, 0.1F);
+		boolean bodyHeadless = onServer(s -> {
+			var e = player(s).level().getEntity(body);
+			return !(e instanceof Zombie z) || !z.isDeadOrDying() || io.github.trapnouz.deadwake.zombie.ZombieInjuries.get(z).headless();
+		});
+		check(!bodyHeadless, "a killing blow to the body should kill without decapitating");
+		this.context.waitTicks(30);
+
+		// A killing blow to the head does, and the helmet falls off.
+		int head = frozenZombieInFront();
+		this.context.runOnClient(mc -> { if (!mc.gui.hud.isHidden()) mc.gui.hud.toggle(); });
+		hit(head, 0.9, 0.0, 0.1F, 7);
+		this.context.takeScreenshot("zombie_decapitated");
+		this.context.runOnClient(mc -> { if (mc.gui.hud.isHidden()) mc.gui.hud.toggle(); });
+		boolean[] headResult = onServer(s -> {
+			ServerPlayer p = player(s);
+			var e = p.level().getEntity(head);
+			boolean headless = e instanceof Zombie z && io.github.trapnouz.deadwake.zombie.ZombieInjuries.get(z).headless();
+			boolean helmetDropped = !p.level().getEntitiesOfClass(ItemEntity.class, p.getBoundingBox().inflate(6),
+				i -> i.getItem().is(Items.IRON_HELMET)).isEmpty();
+			return new boolean[] {headless, helmetDropped};
+		});
+		check(headResult[0], "a killing blow to the head should decapitate the zombie");
+		check(headResult[1], "the helmet should fall off with the head");
+		this.context.waitTicks(40);
+
+		// Hard blows to an arm cut it off (the chance is random, so swing a few times).
+		int arms = frozenZombieInFront();
+		this.server.runOnServer(s -> {
+			ServerPlayer p = player(s);
+			p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND_SWORD));
+			((Zombie) p.level().getEntity(arms)).setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_SHOVEL));
+		});
+		this.context.waitTicks(3);
+		boolean rightGone = false;
+		boolean leftGone = false;
+		for (int i = 0; i < 40 && !(rightGone && leftGone); i++) {
+			hit(arms, 0.6, rightGone ? -0.38 : 0.38, 200.0F);
+			boolean[] state = onServer(s -> {
+				var inj = io.github.trapnouz.deadwake.zombie.ZombieInjuries.get((Zombie) player(s).level().getEntity(arms));
+				return new boolean[] {inj.noRightArm(), inj.noLeftArm(), inj.headless()};
+			});
+			check(!state[2], "an arm hit should never take the head off");
+			rightGone = state[0];
+			leftGone = state[1];
+		}
+		check(rightGone && leftGone, "repeated sword blows to each arm should cut them off (right=" + rightGone + ", left=" + leftGone + ")");
+		double[] armResult = onServer(s -> {
+			ServerPlayer p = player(s);
+			Zombie z = (Zombie) p.level().getEntity(arms);
+			boolean shovelDropped = !p.level().getEntitiesOfClass(ItemEntity.class, p.getBoundingBox().inflate(6),
+				i -> i.getItem().is(Items.IRON_SHOVEL)).isEmpty();
+			return new double[] {z.getMainHandItem().isEmpty() && shovelDropped ? 1 : 0, z.getAttributeValue(Attributes.ATTACK_DAMAGE),
+				z.getAttributeBaseValue(Attributes.ATTACK_DAMAGE)};
+		});
+		check(armResult[0] == 1, "the severed hand should drop what it was holding");
+		check(armResult[1] < armResult[2], "an armless zombie should hit weaker");
+
+		// The injuries reach the client, and the zombie looks the part: no arms, bloodied.
+		boolean clientSees = this.context.computeOnClient(mc -> {
+			var e = mc.level.getEntity(arms);
+			return e instanceof Zombie z && z.getAttachedOrElse(io.github.trapnouz.deadwake.zombie.ZombieInjuries.INJURIES,
+				io.github.trapnouz.deadwake.zombie.Injuries.NONE).noLeftArm();
+		});
+		check(clientSees, "injuries should be synced to the client");
+		this.server.runOnServer(s -> ((Zombie) player(s).level().getEntity(arms)).setHealth(4.0F));
+		cmd("gamemode spectator @a");
+		this.server.runOnServer(s -> {
+			ServerPlayer p = player(s);
+			Zombie z = (Zombie) p.level().getEntity(arms);
+			p.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, z.position().add(0, 1.2, 0));
+		});
+		this.context.runOnClient(mc -> { if (!mc.gui.hud.isHidden()) mc.gui.hud.toggle(); });
+		this.context.waitTicks(40);
+		this.context.takeScreenshot("zombie_armless_bloodied");
+		this.context.runOnClient(mc -> { if (mc.gui.hud.isHidden()) mc.gui.hud.toggle(); });
+	}
+
+
+	private void testDeathPhysics() {
+		cmd("gamemode survival @a");
+		BlockPos spawn = onServer(s -> s.overworld().getRespawnData().pos());
+		setPlayerPos(spawn.getX() - 19.5, 120, spawn.getZ() + 0.5);
+		this.context.waitTicks(20);
+		BlockPos top = onServer(s -> s.overworld().getHeightmapPos(
+			net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, spawn.offset(-20, 0, 0)));
+		cmd("fill " + (top.getX() - 6) + " " + (top.getY() - 1) + " " + (top.getZ() - 8) + " " + (top.getX() + 6) + " "
+			+ (top.getY() - 1) + " " + (top.getZ() + 4) + " stone");
+		cmd("fill " + (top.getX() - 6) + " " + top.getY() + " " + (top.getZ() - 8) + " " + (top.getX() + 6) + " "
+			+ (top.getY() + 4) + " " + (top.getZ() + 4) + " air");
+		setPlayerPos(top.getX() + 0.5, top.getY(), top.getZ() + 0.5);
+		this.context.runOnClient(mc -> { if (!mc.gui.hud.isHidden()) mc.gui.hud.toggle(); });
+
+		// Head shot from the south; the camera then watches from the east side.
+		int id = frozenZombieInFront();
+		this.server.runOnServer(s -> {
+			ServerPlayer p = player(s);
+			Zombie z = (Zombie) p.level().getEntity(id);
+			z.setHealth(0.1F);
+			p.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, z.position().add(0, z.getBbHeight() * 0.9, 0));
+			p.attack(z);
+		});
+		cmd("gamemode spectator @a");
+		double[] zp = onServer(s -> {
+			var z = player(s).level().getEntity(id);
+			return new double[] {z.getX(), z.getY(), z.getZ()};
+		});
+		cmd("tp @a " + (zp[0] + 4.5) + " " + (zp[1] + 1.2) + " " + (zp[2] - 1.0) + " facing " + zp[0] + " " + (zp[1] + 0.4) + " " + (zp[2] - 1.0));
+		this.context.waitTicks(5);
+		this.context.takeScreenshot("death_falling");
+		this.context.waitTicks(9);
+		this.context.takeScreenshot("death_landed");
+
+		int[] parts = onServer(s -> {
+			ServerPlayer p = player(s);
+			var e = p.level().getEntity(id);
+			List<io.github.trapnouz.deadwake.zombie.BodyPartEntity> heads = p.level().getEntitiesOfClass(
+				io.github.trapnouz.deadwake.zombie.BodyPartEntity.class, p.getBoundingBox().inflate(16),
+				b -> b.part() == io.github.trapnouz.deadwake.zombie.BodyPartEntity.HEAD);
+			return new int[] {e != null && !e.isRemoved() ? ((Zombie) e).deathTime : -1, heads.size()};
+		});
+		check(parts[1] == 1, "decapitation should throw exactly one head, found " + parts[1]);
+		boolean fell = onServer(s -> player(s).level().getEntity(id).getAttached(io.github.trapnouz.deadwake.zombie.ZombieInjuries.DEATH_FALL) != null);
+		check(fell, "the fall direction should be recorded");
+
+		this.context.waitTicks(40);
+		this.context.takeScreenshot("death_corpse");
+		int deathTime = onServer(s -> {
+			var e = player(s).level().getEntity(id);
+			return e instanceof Zombie z && !z.isRemoved() ? z.deathTime : -1;
+		});
+		check(deathTime > 20, "the corpse should still lie there after vanilla's 20 ticks, deathTime=" + deathTime);
+		double[] head = onServer(s -> {
+			ServerPlayer p = player(s);
+			var b = p.level().getEntitiesOfClass(io.github.trapnouz.deadwake.zombie.BodyPartEntity.class, p.getBoundingBox().inflate(16)).getFirst();
+			return new double[] {b.onGround() ? 1 : 0, b.getDeltaMovement().length(), Math.sqrt(b.distanceToSqr(zp[0], zp[1], zp[2]))};
+		});
+		LOG.info("head landed={} speed={} distance from body={}", head[0], head[1], head[2]);
+		check(head[0] == 1 && head[1] < 0.05, "the head should come to rest on the ground");
+		check(head[2] > 0.5, "the head should have flown away from the body, only " + head[2]);
+		this.context.waitTicks(40);
+		boolean gone = onServer(s -> player(s).level().getEntity(id) == null);
+		check(gone, "the corpse should disappear after " + io.github.trapnouz.deadwake.zombie.ZombieInjuries.CORPSE_TICKS + " ticks");
+
+		// A severed arm also flies off and lands.
+		cmd("gamemode survival @a");
+		setPlayerPos(top.getX() + 0.5, top.getY(), top.getZ() + 0.5);
+		this.server.runOnServer(s -> {
+			for (var b : player(s).level().getEntitiesOfClass(io.github.trapnouz.deadwake.zombie.BodyPartEntity.class,
+				player(s).getBoundingBox().inflate(32))) {
+				b.discard();
+			}
+		});
+		int armZombie = frozenZombieInFront();
+		this.server.runOnServer(s -> {
+			ServerPlayer p = player(s);
+			Zombie z = (Zombie) p.level().getEntity(armZombie);
+			io.github.trapnouz.deadwake.zombie.ZombieInjuries.severArm(p.level(), z, true, z.position().add(0, 1.2, 0));
+		});
+		this.context.waitTicks(60);
+		boolean[] arm = onServer(s -> {
+			ServerPlayer p = player(s);
+			var list = p.level().getEntitiesOfClass(io.github.trapnouz.deadwake.zombie.BodyPartEntity.class, p.getBoundingBox().inflate(16));
+			return new boolean[] {list.size() == 1 && list.getFirst().part() == io.github.trapnouz.deadwake.zombie.BodyPartEntity.LEFT_ARM,
+				!list.isEmpty() && list.getFirst().onGround()};
+		});
+		check(arm[0], "cutting off the left arm should throw one left arm");
+		check(arm[1], "the arm should land on the ground");
+		this.context.runOnClient(mc -> { if (mc.gui.hud.isHidden()) mc.gui.hud.toggle(); });
+	}
+
+	private void testHudAndBars() {
+		cmd("gamemode survival @a");
+		// A scratch shows as an effect with a real timer, and disinfectant cleans it.
+		this.server.runOnServer(s -> {
+			ServerPlayer p = player(s);
+			InfectionManager.set(p, InfectionManager.get(p).withWound(InfectionData.SCRATCH, DeadwakeConfig.get().woundOpenTicks));
+			InfectionManager.syncIndicators(p, InfectionManager.get(p));
+		});
+		this.context.waitTicks(5);
+		int scratch = this.context.computeOnClient(mc -> {
+			var e = mc.player.getEffect(ModEffects.SCRATCHED);
+			return e == null ? -1 : e.getDuration();
+		});
+		check(scratch > DeadwakeConfig.get().woundOpenTicks - 100 && scratch <= DeadwakeConfig.get().woundOpenTicks,
+			"a scratch should show with its timer, got " + scratch);
+		useItem(ModItems.DISINFECTANT, 60);
+		boolean cleaned = this.context.computeOnClient(mc -> !mc.player.hasEffect(ModEffects.SCRATCHED));
+		check(cleaned, "disinfectant should clean the scratch");
+
+		// Bleeding and a known infection have timers too.
+		this.server.runOnServer(s -> {
+			ServerPlayer p = player(s);
+			InfectionManager.set(p, InfectionManager.get(p).withWound(InfectionData.LACERATION, DeadwakeConfig.get().woundOpenTicks));
+			InfectionManager.forceBleed(p, 900);
+			InfectionManager.forceInfect(p, DeadwakeConfig.get().infectionFeverStartTicks + 100);
+		});
+		this.context.waitTicks(5);
+		int[] timers = this.context.computeOnClient(mc -> new int[] {
+			mc.player.hasEffect(ModEffects.BLEEDING) ? mc.player.getEffect(ModEffects.BLEEDING).getDuration() : -1,
+			mc.player.hasEffect(ModEffects.INFECTED) ? mc.player.getEffect(ModEffects.INFECTED).getDuration() : -1,
+			mc.player.hasEffect(ModEffects.LACERATED) ? 1 : 0});
+		int toSickness = DeadwakeConfig.get().infectionSicknessStartTicks - DeadwakeConfig.get().infectionFeverStartTicks - 100;
+		check(timers[0] > 800 && timers[0] <= 900, "bleeding should count down from 45 s, got " + timers[0]);
+		check(Math.abs(timers[1] - toSickness) < 60, "the Infected timer should count to the next stage (" + toSickness + "), got " + timers[1]);
+		check(timers[2] == 1, "a laceration should show");
+		this.context.waitTicks(10);
+		this.context.takeScreenshot("hud_conditions");
+
+		// Hovering the effect in the inventory explains it.
+		this.context.runOnClient(mc -> mc.gui.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player)));
+		this.context.waitTicks(5);
+		double[] hover = this.context.computeOnClient(mc -> {
+			var screen = mc.gui.screen();
+			double scale = mc.getWindow().getGuiScale();
+			int left = (screen.width - 176) / 2;
+			int top = (screen.height - 166) / 2;
+			return new double[] {(left + 176 + 2 + 12) * scale, (top + 12) * scale, (left + 8 + 8) * scale, (top + 142 + 8) * scale};
+		});
+		this.context.getInput().setCursorPos(hover[0], hover[1]);
+		this.context.waitTicks(5);
+		this.context.takeScreenshot("hud_effect_tooltip");
+		this.server.runOnServer(s -> player(s).getInventory().setItem(0, new ItemStack(ModItems.ANTIBIOTICS)));
+		this.context.waitTicks(5);
+		this.context.getInput().setCursorPos(hover[2], hover[3]);
+		this.context.waitTicks(5);
+		this.context.takeScreenshot("hud_item_tooltip");
+		this.context.runOnClient(mc -> mc.gui.setScreen(null));
+
+		// Item tooltips say what each medical item does.
+		List<String> tips = this.context.computeOnClient(mc -> {
+			List<String> out = new ArrayList<>();
+			for (Item item : new Item[] {ModItems.BANDAGE, ModItems.DISINFECTANT, ModItems.ANTIBIOTICS, ModItems.ZOMBIE_CURE_SERUM}) {
+				var lines = new ItemStack(item).getTooltipLines(Item.TooltipContext.of(mc.level), mc.player,
+					net.minecraft.world.item.TooltipFlag.NORMAL);
+				out.add(lines.size() > 1 ? lines.get(1).getString() : "");
+			}
+			return out;
+		});
+		LOG.info("medical tooltips: {}", tips);
+		check(tips.equals(List.of("Stops bleeding", "Cleans an open wound", "Cures the infection up to the fever stage",
+			"Cures the infection at any stage")), "medical items should explain themselves, got " + tips);
+
+		// No baby zombies, whether spawned by the game, by command or loaded from a save.
+		cmd("gamemode creative @a");
+		BlockPos at = onServer(s -> player(s).blockPosition());
+		cmd("summon zombie " + (at.getX() + 3) + " " + at.getY() + " " + at.getZ() + " {IsBaby:1b,NoAI:1b}");
+		cmd("summon husk " + (at.getX() - 3) + " " + at.getY() + " " + at.getZ() + " {IsBaby:1b,NoAI:1b}");
+		boolean anyBaby = onServer(s -> {
+			ServerPlayer p = player(s);
+			Zombie z = EntityTypes.ZOMBIE.spawn(p.level(), p.blockPosition().offset(0, 0, 4), EntitySpawnReason.COMMAND);
+			z.setBaby(true);
+			return p.level().getEntitiesOfClass(Zombie.class, p.getBoundingBox().inflate(10)).stream().anyMatch(Zombie::isBaby);
+		});
+		check(!anyBaby, "there should be no baby zombies");
+		this.server.runOnServer(s -> {
+			for (Zombie z : player(s).level().getEntitiesOfClass(Zombie.class, player(s).getBoundingBox().inflate(10))) {
+				z.discard();
+			}
+		});
+
+		// Health bars: a row of zombies at different health; the difficulty reaches the client.
+		cmd("gamemode spectator @a");
+		this.server.runOnServer(s -> {
+			ServerPlayer p = player(s);
+			InfectionManager.cure(p);
+			InfectionManager.stopBleeding(p);
+		});
+		int[] ids = onServer(s -> {
+			ServerPlayer p = player(s);
+			int[] out = new int[3];
+			float[] health = {1.0F, 0.55F, 0.2F};
+			for (int i = 0; i < 3; i++) {
+				Zombie z = EntityTypes.ZOMBIE.spawn(p.level(), p.blockPosition().offset(-2 + i * 2, 0, -4), EntitySpawnReason.COMMAND);
+				z.setNoAi(true);
+				z.setPersistenceRequired();
+				z.snapTo(z.getX(), z.getY(), z.getZ(), 0.0F, 0.0F);
+				z.setYHeadRot(0.0F);
+				z.yBodyRot = 0.0F;
+				z.setHealth(z.getMaxHealth() * health[i]);
+				out[i] = z.getId();
+			}
+			EntityTypes.SKELETON.spawn(p.level(), p.blockPosition().offset(-5, 0, -8), EntitySpawnReason.COMMAND).setNoAi(true);
+			EntityTypes.CREEPER.spawn(p.level(), p.blockPosition().offset(5, 0, -8), EntitySpawnReason.COMMAND).setNoAi(true);
+			return out;
+		});
+		this.context.waitTicks(30);
+		Integer threat = this.context.computeOnClient(mc -> mc.level.getEntity(ids[0]).getAttached(io.github.trapnouz.deadwake.zombie.CaveZombies.THREAT));
+		check(threat != null && threat == 1, "a day-1 surface zombie should have danger 1 on the client, got " + threat);
+		this.context.runOnClient(mc -> { if (!mc.gui.hud.isHidden()) mc.gui.hud.toggle(); });
+		this.context.getInput().lookAt(onServer(s -> player(s).blockPosition().offset(0, 2, -5)));
+		this.context.waitTicks(10);
+		this.context.takeScreenshot("health_bars");
+		this.context.runOnClient(mc -> { if (mc.gui.hud.isHidden()) mc.gui.hud.toggle(); });
+		this.server.runOnServer(s -> {
+			for (var e : player(s).level().getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, player(s).getBoundingBox().inflate(20))) {
+				e.discard();
+			}
+		});
+	}
+
+	private void testDeathAndRise() {
+		cmd("gamemode survival @a");
+		this.server.runOnServer(s -> {
+			ServerPlayer p = player(s);
+			p.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
+			p.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
+			p.getInventory().setSelectedSlot(0);
+			p.getInventory().setItem(0, new ItemStack(Items.IRON_SWORD));
+			p.getInventory().setItem(5, new ItemStack(Items.BREAD, 3));
+		});
+		cmd("execute as @p run deadwake infect dying");
+		this.context.waitFor(mc -> mc.gui.screen() instanceof DeathScreen, 2400);
+		this.context.waitTicks(20);
+		this.context.takeScreenshot("death_screen");
+
+		net.minecraft.world.phys.Vec3 deathPos = onServer(s -> player(s).position());
+		// The death chunk unloads while the player is on the death screen; look after respawning.
+		this.context.waitTicks(30);
+		this.context.clickScreenButton("deathScreen.respawn");
+		this.context.waitFor(mc -> mc.gui.screen() == null && mc.player != null && mc.player.isAlive(), 600);
+		cmd("gamemode spectator @a");
+		cmd("tp @a " + deathPos.x + " " + (deathPos.y + 3) + " " + (deathPos.z + 4) + " 180 30");
+		this.context.waitTicks(40);
+		this.context.takeScreenshot("risen_zombie");
+		String[] report = onServer(s -> {
+			ServerPlayer p = player(s);
+			AABB area = new AABB(deathPos, deathPos).inflate(10);
+			List<Zombie> risen = p.level().getEntitiesOfClass(Zombie.class, area,
+				z -> z.getCustomName() != null && z.getCustomName().getString().equals(p.getName().getString()));
+			int droppedArmor = 0;
+			int droppedSword = 0;
+			int droppedBread = 0;
+			for (ItemEntity item : p.level().getEntitiesOfClass(ItemEntity.class, area)) {
+				if (item.getItem().is(Items.IRON_HELMET) || item.getItem().is(Items.IRON_CHESTPLATE)) {
+					droppedArmor++;
+				}
+				if (item.getItem().is(Items.IRON_SWORD)) {
+					droppedSword++;
+				}
+				if (item.getItem().is(Items.BREAD)) {
+					droppedBread += item.getItem().getCount();
+				}
+			}
+			Zombie z = risen.isEmpty() ? null : risen.getFirst();
+			return new String[] {
+				String.valueOf(risen.size()),
+				z == null ? "" : z.getItemBySlot(EquipmentSlot.CHEST).getItem().toString(),
+				z == null ? "" : z.getItemBySlot(EquipmentSlot.MAINHAND).getItem().toString(),
+				String.valueOf(droppedArmor), String.valueOf(droppedSword), String.valueOf(droppedBread)
+			};
+		});
+		LOG.info("death report: risen={}, chest={}, hand={}, droppedArmor={}, droppedSword={}, droppedBread={}", (Object[]) report);
+		check(report[0].equals("1"), "exactly one zombie should rise with the player's name, found " + report[0]);
+		check(report[1].contains("iron_chestplate"), "risen zombie should wear the chestplate, had " + report[1]);
+		check(report[2].contains("iron_sword"), "risen zombie should hold the sword, had " + report[2]);
+		check(report[3].equals("0") && report[4].equals("0"), "armor/sword must not also drop (duplication)");
+		check(report[5].equals("3"), "the rest of the inventory should still drop normally, bread dropped " + report[5]);
+
+		check(!data().infected(), "respawned player should not be infected");
+		check(!onServer(s -> player(s).hasEffect(ModEffects.INFECTED)), "respawned player should not show the Infected icon");
+	}
+}

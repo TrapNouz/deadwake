@@ -1,0 +1,14 @@
+{
+	"schemaVersion": 1,
+	"id": "deadwake-gametest",
+	"version": "1.0.0",
+	"name": "Deadwake Game Tests",
+	"environment": "*",
+	"entrypoints": {
+		"fabric-client-gametest": ["io.github.trapnouz.deadwake.gametest.DeadwakeClientGameTest"]
+	},
+	"mixins": ["deadwake-gametest.mixins.json"],
+	"depends": {
+		"deadwake": "*"
+	}
+}

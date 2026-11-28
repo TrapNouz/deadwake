@@ -1,0 +1,24 @@
+{
+  "values": [
+    "#minecraft:dirt",
+    "#minecraft:grass_blocks",
+    "#minecraft:sand",
+    "#minecraft:base_stone_overworld",
+    "#minecraft:terracotta",
+    "minecraft:gravel",
+    "minecraft:dirt_path",
+    "minecraft:snow_block",
+    "minecraft:powder_snow",
+    "minecraft:clay",
+    "minecraft:sandstone",
+    "minecraft:red_sandstone",
+    "minecraft:packed_ice",
+    "minecraft:ice",
+    "minecraft:blue_ice",
+    "minecraft:calcite",
+    "minecraft:dripstone_block",
+    "minecraft:moss_block",
+    "minecraft:mud",
+    "minecraft:packed_mud"
+  ]
+}

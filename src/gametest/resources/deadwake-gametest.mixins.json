@@ -1,0 +1,9 @@
+{
+	"required": true,
+	"package": "io.github.trapnouz.deadwake.gametest.mixin",
+	"compatibilityLevel": "JAVA_25",
+	"client": ["GlBackendMixin"],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

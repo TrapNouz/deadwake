@@ -1,0 +1,206 @@
+package io.github.trapnouz.deadwake.config;
+
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import io.github.trapnouz.deadwake.Deadwake;
+import net.fabricmc.loader.api.FabricLoader;
+
+import java.io.IOException;
+import java.io.Reader;
+import java.io.Writer;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * All tunable numbers for the mod. Loaded from {@code config/deadwake.json};
+ * missing fields keep their defaults and the file is rewritten with every field present.
+ */
+public class DeadwakeConfig {
+	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+	private static DeadwakeConfig instance = new DeadwakeConfig();
+
+	public static DeadwakeConfig get() {
+		return instance;
+	}
+
+	// --- Zombies ---
+	/** If false, zombies never burn in sunlight. */
+	public boolean zombiesBurnInDaylight = false;
+
+	// --- Spawning ---
+	public boolean replaceVanillaZombieSpawns = true;
+	/** How often (ticks) the custom spawner runs for each player. */
+	public int spawnIntervalTicks = 100;
+	/** Radius (blocks) around a player used to count nearby zombies against the cap. */
+	public int capCheckRadius = 64;
+	public int minSpawnDistance = 24;
+	public int maxSpawnDistance = 56;
+	/** Fraction of the night cap used during the day. */
+	public double daytimeCapMultiplier = 0.6;
+	/** Spawn safe-zone radius around world spawn, indexed by day (day 1 = first entry). Days past the end use 0. */
+	public List<Integer> spawnSafeZoneByDay = new ArrayList<>(List.of(48, 32, 16));
+
+	// --- Caves: underground means no sky above and at least caveDepth blocks below the surface ---
+	public int caveDepth = 8;
+	public int caveMinSpawnDistance = 16;
+	public int caveMaxSpawnDistance = 40;
+	/** Zombies deep underground are faster, hit harder and take more killing. */
+	public double caveSpeedMultiplier = 2.0;
+	public double caveDamageMultiplier = 2.0;
+	public double caveHealthMultiplier = 1.5;
+
+	// --- Injuries: blood, head kills take the head off, hard arm hits can sever the arm ---
+	public boolean zombieInjuries = true;
+	/** Baby zombies are turned into adults (spawning or loading). */
+	public boolean noBabyZombies = true;
+	/** Health bars with a danger rating over mobs (client side). */
+	public boolean healthBars = true;
+	/** How far away health bars show, in blocks. */
+	public double healthBarRange = 24.0;
+	/** Show bars on passive animals only after they've been hurt. */
+	public boolean healthBarsOnHurtAnimalsOnly = true;
+	/** Minimum damage for an arm hit to be able to sever it. */
+	public double severMinDamage = 5.0;
+	public double headDropChance = 0.25;
+
+	// --- Hordes ---
+	public boolean nightHordes = true;
+	public int hordeMinDistance = 40;
+	public int hordeMaxDistance = 56;
+	/** Extra follow range given to horde zombies so they keep tracking their target. */
+	public double hordeFollowRangeBonus = 48.0;
+
+	// --- Noise (radius in blocks; sneaking halves the noise you make) ---
+	public boolean noiseEnabled = true;
+	public double sprintNoiseRadius = 12.0;
+	public double blockBreakNoiseRadius = 14.0;
+	public double combatNoiseRadius = 16.0;
+	public double doorNoiseRadius = 10.0;
+	/** Zombies pounding on a door draw in others from this far away. */
+	public double doorPoundingNoiseRadius = 24.0;
+
+	// --- Doors ---
+	public int woodenDoorMinZombies = 10;
+	public double woodenDoorHp = 200.0;
+	public int ironDoorMinZombies = 20;
+	public double ironDoorHp = 600.0;
+	/** Damage healed per second on a door nobody is hitting. */
+	public double doorHealPerSecond = 5.0;
+	/** Zombies attacking a door count as pushing on it while within this radius of it. */
+	public double doorPressRadius = 5.0;
+	public boolean doorDebugLogging = false;
+
+	// --- Infection (one Minecraft day = 24000 ticks = 20 real minutes) ---
+	public boolean infectionEnabled = true;
+	/** Chance a zombie hit leaves a scratch (before armour). */
+	public double scratchChance = 0.45;
+	/** Chance a zombie hit leaves a laceration (before armour). */
+	public double lacerationChance = 0.15;
+	public double scratchInfectionChance = 0.07;
+	public double lacerationInfectionChance = 0.25;
+	/** Bites always infect. Bite chance per hit comes from the current tier. */
+	public int lacerationBleedTicks = 900;
+	public int biteBleedTicks = 600;
+	/** Ticks between each point of bleeding damage. */
+	public int bleedDamageInterval = 100;
+	public int infectionFeverStartTicks = 12000;
+	/** How long a scratch, laceration or bite stays open (and can be disinfected): half a day. */
+	public int woundOpenTicks = 12000;
+	public int infectionSicknessStartTicks = 36000;
+	public int infectionTerminalStartTicks = 60000;
+	public int infectionDeathTicks = 72000;
+	/** When an infected player dies, a zombie rises in their place wearing their armour. */
+	public boolean infectedPlayersRise = true;
+	/** Chance a zombie killed by a player drops a zombie blood sample. */
+	public double zombieBloodDropChance = 0.08;
+	public boolean addMedicalLoot = true;
+
+	// --- Difficulty tiers (sorted by startDay) ---
+	public List<Tier> tiers = new ArrayList<>(List.of(
+		new Tier(1, 0.15, 20, 3, 8, 1, 2, 0.05, 0.0, 0.0, 0, 0),
+		new Tier(4, 0.17, 22, 4, 12, 1, 3, 0.08, 0.25, 0.15, 10, 14),
+		new Tier(8, 0.19, 26, 5, 16, 2, 4, 0.12, 0.5, 0.25, 12, 18),
+		new Tier(15, 0.21, 30, 6, 20, 2, 5, 0.15, 0.75, 0.35, 14, 22),
+		new Tier(30, 0.23, 34, 7, 26, 3, 6, 0.20, 1.0, 0.5, 16, 25)
+	));
+
+	public static class Tier {
+		public int startDay;
+		public double speed;
+		public double health;
+		public double damage;
+		public int capPerPlayer;
+		public int groupMin;
+		public int groupMax;
+		/** Used by the infection system (later phase). */
+		public double biteChance;
+		/** Multiplier on vanilla "call reinforcements" chance. 0 disables it. */
+		public double reinforcementScale;
+		/** Chance per night, per player, of a horde. */
+		public double hordeChance;
+		public int hordeMin;
+		public int hordeMax;
+
+		public Tier() {
+		}
+
+		public Tier(int startDay, double speed, double health, double damage, int capPerPlayer, int groupMin, int groupMax,
+					double biteChance, double reinforcementScale, double hordeChance, int hordeMin, int hordeMax) {
+			this.startDay = startDay;
+			this.speed = speed;
+			this.health = health;
+			this.damage = damage;
+			this.capPerPlayer = capPerPlayer;
+			this.groupMin = groupMin;
+			this.groupMax = groupMax;
+			this.biteChance = biteChance;
+			this.reinforcementScale = reinforcementScale;
+			this.hordeChance = hordeChance;
+			this.hordeMin = hordeMin;
+			this.hordeMax = hordeMax;
+		}
+	}
+
+	public static void load() {
+		Path path = FabricLoader.getInstance().getConfigDir().resolve("deadwake.json");
+		if (Files.exists(path)) {
+			try (Reader reader = Files.newBufferedReader(path)) {
+				DeadwakeConfig loaded = GSON.fromJson(reader, DeadwakeConfig.class);
+				if (loaded != null) {
+					instance = loaded;
+				}
+			} catch (IOException | RuntimeException e) {
+				Deadwake.LOGGER.error("Could not read {}, using defaults", path, e);
+			}
+		}
+		instance.validate();
+		try (Writer writer = Files.newBufferedWriter(path)) {
+			GSON.toJson(instance, writer);
+		} catch (IOException e) {
+			Deadwake.LOGGER.error("Could not write {}", path, e);
+		}
+	}
+
+	private void validate() {
+		if (tiers == null || tiers.isEmpty()) {
+			tiers = new DeadwakeConfig().tiers;
+		}
+		tiers.sort((a, b) -> Integer.compare(a.startDay, b.startDay));
+		if (spawnSafeZoneByDay == null) {
+			spawnSafeZoneByDay = new ArrayList<>();
+		}
+		maxSpawnDistance = Math.max(maxSpawnDistance, minSpawnDistance + 1);
+		hordeMaxDistance = Math.max(hordeMaxDistance, hordeMinDistance + 1);
+		caveMaxSpawnDistance = Math.max(caveMaxSpawnDistance, caveMinSpawnDistance + 1);
+		caveDepth = Math.max(0, caveDepth);
+		spawnIntervalTicks = Math.max(20, spawnIntervalTicks);
+		bleedDamageInterval = Math.max(20, bleedDamageInterval);
+		infectionFeverStartTicks = Math.max(1, infectionFeverStartTicks);
+		woundOpenTicks = Math.max(20, woundOpenTicks);
+		infectionSicknessStartTicks = Math.max(infectionFeverStartTicks + 1, infectionSicknessStartTicks);
+		infectionTerminalStartTicks = Math.max(infectionSicknessStartTicks + 1, infectionTerminalStartTicks);
+		infectionDeathTicks = Math.max(infectionTerminalStartTicks + 1, infectionDeathTicks);
+	}
+}

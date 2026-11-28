@@ -1,0 +1,9 @@
+{
+	"required": true,
+	"package": "io.github.trapnouz.deadwake.client.mixin",
+	"compatibilityLevel": "JAVA_25",
+	"client": ["AbstractZombieRendererMixin", "HumanoidModelMixin", "LivingEntityRendererMixin", "EffectsInInventoryMixin"],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

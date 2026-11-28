@@ -1,0 +1,94 @@
+package io.github.trapnouz.deadwake.zombie;
+
+import io.github.trapnouz.deadwake.Deadwake;
+import io.github.trapnouz.deadwake.config.DeadwakeConfig;
+import io.github.trapnouz.deadwake.difficulty.DayTracker;
+import net.minecraft.core.Holder;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.ai.attributes.Attribute;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.monster.zombie.Drowned;
+import net.minecraft.world.entity.monster.zombie.Zombie;
+import net.minecraft.world.entity.monster.zombie.ZombifiedPiglin;
+import net.minecraft.world.level.entity.EntityTypeTest;
+
+/**
+ * Applies the current difficulty tier's stats to zombies with attribute modifiers.
+ * Modifiers use fixed IDs, so re-applying replaces instead of stacking.
+ */
+public final class ZombieTweaks {
+	private static final double VANILLA_SPEED = 0.23;
+	private static final double VANILLA_HEALTH = 20.0;
+	private static final double VANILLA_DAMAGE = 3.0;
+
+	public static final Identifier SPEED_ID = Deadwake.id("tier_speed");
+	public static final Identifier HEALTH_ID = Deadwake.id("tier_health");
+	public static final Identifier DAMAGE_ID = Deadwake.id("tier_damage");
+	public static final Identifier REINFORCEMENT_ID = Deadwake.id("tier_reinforcements");
+	public static final Identifier HORDE_FOLLOW_ID = Deadwake.id("horde_follow_range");
+
+	private ZombieTweaks() {
+	}
+
+	/** Zombies this mod changes: zombies, husks, zombie villagers and drowned, but not zombified piglins. */
+	public static boolean isAffected(Entity entity) {
+		return entity instanceof Zombie && !(entity instanceof ZombifiedPiglin);
+	}
+
+	public static void onEntityLoad(Entity entity, ServerLevel level) {
+		if (isAffected(entity)) {
+			apply((Zombie) entity, DayTracker.getTier(level.getServer()));
+		}
+	}
+
+	public static void apply(Zombie zombie, DeadwakeConfig.Tier tier) {
+		boolean wasAtFullHealth = zombie.getHealth() >= zombie.getMaxHealth() - 0.01F;
+
+		// Drowned keep their vanilla swim speed so they still work in water.
+		if (!(zombie instanceof Drowned)) {
+			set(zombie, Attributes.MOVEMENT_SPEED, SPEED_ID, tier.speed - VANILLA_SPEED, AttributeModifier.Operation.ADD_VALUE);
+		}
+		set(zombie, Attributes.MAX_HEALTH, HEALTH_ID, tier.health - VANILLA_HEALTH, AttributeModifier.Operation.ADD_VALUE);
+		set(zombie, Attributes.ATTACK_DAMAGE, DAMAGE_ID, tier.damage - VANILLA_DAMAGE, AttributeModifier.Operation.ADD_VALUE);
+		set(zombie, Attributes.SPAWN_REINFORCEMENTS_CHANCE, REINFORCEMENT_ID, tier.reinforcementScale - 1.0,
+			AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
+
+		if (wasAtFullHealth) {
+			zombie.setHealth(zombie.getMaxHealth());
+		} else if (zombie.getHealth() > zombie.getMaxHealth()) {
+			zombie.setHealth(zombie.getMaxHealth());
+		}
+	}
+
+	public static void makeHordeMember(Zombie zombie) {
+		set(zombie, Attributes.FOLLOW_RANGE, HORDE_FOLLOW_ID, DeadwakeConfig.get().hordeFollowRangeBonus,
+			AttributeModifier.Operation.ADD_VALUE);
+	}
+
+	private static void set(Zombie zombie, Holder<Attribute> attribute, Identifier id, double amount,
+							AttributeModifier.Operation operation) {
+		AttributeInstance instance = zombie.getAttribute(attribute);
+		if (instance == null) {
+			return;
+		}
+		instance.removeModifier(id);
+		if (amount != 0.0) {
+			instance.addPermanentModifier(new AttributeModifier(id, amount, operation));
+		}
+	}
+
+	/** Re-applies the current tier to every loaded zombie (called when the tier changes). */
+	public static void refreshAll(MinecraftServer server) {
+		DeadwakeConfig.Tier tier = DayTracker.getTier(server);
+		for (ServerLevel level : server.getAllLevels()) {
+			for (Zombie zombie : level.getEntities(EntityTypeTest.forClass(Zombie.class), ZombieTweaks::isAffected)) {
+				apply(zombie, tier);
+			}
+		}
+	}
+}
