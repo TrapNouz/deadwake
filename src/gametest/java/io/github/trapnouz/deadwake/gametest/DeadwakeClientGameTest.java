@@ -65,6 +65,7 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 
 			run("recipes are loaded", this::testRecipes);
 			run("medical loot appears in chests", this::testChestLoot);
+			run("old config files are upgraded, customised tiers are kept", this::testConfigUpgrade);
 			run("tier stats follow the day", this::testTiers);
 			run("zombies don't burn in daylight", this::testNoSunBurn);
 			run("scratch infects and disinfectant cures it", this::testScratchAndDisinfectant);
@@ -218,6 +219,29 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 		check(medical >= 5, "expected medical items in village chest loot, got " + medical);
 	}
 
+	private void testConfigUpgrade() {
+		String keys = "\"startDay\":%d,\"speed\":%s,\"health\":%s,\"damage\":%s,\"capPerPlayer\":%d,\"groupMin\":%d,\"groupMax\":%d,"
+			+ "\"biteChance\":%s,\"reinforcementScale\":%s,\"hordeChance\":%s,\"hordeMin\":%d,\"hordeMax\":%d";
+		String oldTiers = "[" + String.join(",",
+			"{" + String.format(java.util.Locale.ROOT, keys, 1, "0.15", "20.0", "3.0", 8, 1, 2, "0.05", "0.0", "0.0", 0, 0) + "}",
+			"{" + String.format(java.util.Locale.ROOT, keys, 4, "0.17", "22.0", "4.0", 12, 1, 3, "0.08", "0.25", "0.15", 10, 14) + "}",
+			"{" + String.format(java.util.Locale.ROOT, keys, 8, "0.19", "26.0", "5.0", 16, 2, 4, "0.12", "0.5", "0.25", 12, 18) + "}",
+			"{" + String.format(java.util.Locale.ROOT, keys, 15, "0.21", "30.0", "6.0", 20, 2, 5, "0.15", "0.75", "0.35", 14, 22) + "}",
+			"{" + String.format(java.util.Locale.ROOT, keys, 30, "0.23", "34.0", "7.0", 26, 3, 6, "0.2", "1.0", "0.5", 16, 25) + "}") + "]";
+
+		DeadwakeConfig upgraded = DeadwakeConfig.fromJson("{\"tiers\":" + oldTiers + ",\"minSpawnDistance\":30}");
+		check(upgraded.tiers.getFirst().speed == DeadwakeConfig.defaultTiers().getFirst().speed && upgraded.tiers.getFirst().capPerPlayer == 10,
+			"an untouched old tier table should move to the new defaults, day 1 speed " + upgraded.tiers.getFirst().speed);
+		check(upgraded.minSpawnDistance == 30, "other settings in the file should be kept");
+		check(upgraded.configVersion == DeadwakeConfig.CURRENT_VERSION, "the file should be marked as upgraded");
+
+		DeadwakeConfig custom = DeadwakeConfig.fromJson("{\"tiers\":" + oldTiers.replaceFirst("\"speed\":0.15", "\"speed\":0.12") + "}");
+		check(custom.tiers.getFirst().speed == 0.12, "a customised tier table should be kept, got " + custom.tiers.getFirst().speed);
+
+		DeadwakeConfig current = DeadwakeConfig.fromJson("{\"configVersion\":2,\"tiers\":" + oldTiers + "}");
+		check(current.tiers.getFirst().speed == 0.15, "an up-to-date file is never rewritten, even with old-looking numbers");
+	}
+
 	private void testTiers() {
 		cmd("time set " + (24000L * 5 + 1000)); // day 6 -> tier 2
 		this.context.waitTicks(60);
@@ -228,7 +252,8 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 			z.setNoAi(true);
 			return new double[] {z.getAttributeValue(Attributes.MOVEMENT_SPEED), z.getMaxHealth(), z.getAttributeValue(Attributes.ATTACK_DAMAGE)};
 		});
-		check(Math.abs(stats[0] - 0.17) < 1e-6, "day 6 zombie speed should be 0.17, was " + stats[0]);
+		double tier2Speed = DeadwakeConfig.get().tiers.get(1).speed;
+		check(Math.abs(stats[0] - tier2Speed) < 1e-6, "day 6 zombie speed should be " + tier2Speed + ", was " + stats[0]);
 		check(Math.abs(stats[1] - 22) < 1e-6, "day 6 zombie health should be 22, was " + stats[1]);
 		check(Math.abs(stats[2] - 4) < 1e-6, "day 6 zombie damage should be 4, was " + stats[2]);
 
@@ -239,7 +264,8 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 			Zombie z = p.level().getEntitiesOfClass(Zombie.class, p.getBoundingBox().inflate(16)).getFirst();
 			return z.getAttributeValue(Attributes.MOVEMENT_SPEED);
 		});
-		check(Math.abs(speed - 0.15) < 1e-6, "existing zombie should drop back to 0.15 on day 1, was " + speed);
+		double tier1Speed = DeadwakeConfig.get().tiers.getFirst().speed;
+		check(Math.abs(speed - tier1Speed) < 1e-6, "existing zombie should drop back to " + tier1Speed + " on day 1, was " + speed);
 	}
 
 	private void testNoSunBurn() {
@@ -503,7 +529,8 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 		LOG.info("spawner: {} zombies seen near spawn, max {} within 64 blocks", seen.size(), maxNearby);
 		check(problems.isEmpty(), String.join("; ", problems));
 		check(!seen.isEmpty(), "spawner should spawn zombies at night outside the safe zone");
-		check(maxNearby <= 8, "day 1 night cap is 8 per player, saw " + maxNearby);
+		int cap = DeadwakeConfig.get().tiers.getFirst().capPerPlayer;
+		check(maxNearby <= cap, "day 1 night cap is " + cap + " per player, saw " + maxNearby);
 		cmd("gamerule spawn_mobs false");
 		cmd("time set 1000");
 	}
@@ -582,7 +609,9 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 		});
 		LOG.info("cave zombie speed {} vs {}, damage {} vs {}, health {} vs {} (current {})",
 			stats[0], stats[1], stats[2], stats[3], stats[4], stats[5], stats[6]);
-		check(Math.abs(stats[0] / stats[1] - 2.0) < 0.01, "cave zombies should be 2x as fast, got " + stats[0] + " vs " + stats[1]);
+		// Real walking speed goes with the square of the speed stat.
+		double realRatio = (stats[0] * stats[0]) / (stats[1] * stats[1]);
+		check(Math.abs(realRatio - 2.0) < 0.01, "cave zombies should really move 2x as fast, got " + realRatio + "x (stat " + stats[0] + " vs " + stats[1] + ")");
 		check(Math.abs(stats[2] / stats[3] - 2.0) < 0.01, "cave zombies should hit 2x as hard, got " + stats[2] + " vs " + stats[3]);
 		check(stats[4] > stats[5] && stats[6] == stats[4], "cave zombies should have more health, and start at full");
 		check(stats[7] == 0, "a surface zombie should not get the cave buff");

@@ -16,7 +16,7 @@ What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 ## Features
 
 ### Zombies
-- **Slow vanilla zombies.** Day 1 zombies move at 0.15 speed (vanilla is 0.23), so you can out-walk them and loot carefully.
+- **Slow vanilla zombies.** Day 1 zombies have 0.21 speed, about 1.9 blocks a second (vanilla zombies are 0.23, about 2.3). You walk at 4.3, so you can get away, but they keep coming. By day 30 they reach 0.27, about 3.2 blocks a second.
 - **No burning in daylight.** Day is still dangerous; it's just the best time to scavenge. You can turn burning back on in the config.
 - **No baby zombies.** Any zombie that would be a baby (spawned, summoned or loaded from an old save) is an adult.
 
@@ -49,11 +49,13 @@ What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 ### Difficulty that rises by day
 | Tier | Days | Speed | Health | Damage | Max near you | Group size | Bite chance | Night horde |
 |---|---|---|---|---|---|---|---|---|
-| 1 | 1–3 | 0.15 | 20 | 3 | 8 | 1–2 | 5% | none |
-| 2 | 4–7 | 0.17 | 22 | 4 | 12 | 1–3 | 8% | 15%, 10–14 zombies |
-| 3 | 8–14 | 0.19 | 26 | 5 | 16 | 2–4 | 12% | 25%, 12–18 zombies |
-| 4 | 15–29 | 0.21 | 30 | 6 | 20 | 2–5 | 15% | 35%, 14–22 zombies |
-| 5 | 30+ | 0.23 | 34 | 7 | 26 | 3–6 | 20% | 50%, 16–25 zombies |
+| 1 | 1–3 | 0.21 | 20 | 4 | 10 | 1–3 | 6% | none |
+| 2 | 4–7 | 0.22 | 22 | 4 | 13 | 1–3 | 8% | 15%, 10–14 zombies |
+| 3 | 8–14 | 0.23 | 26 | 5 | 16 | 2–4 | 12% | 25%, 12–18 zombies |
+| 4 | 15–29 | 0.25 | 30 | 6 | 20 | 2–5 | 15% | 35%, 14–22 zombies |
+| 5 | 30+ | 0.27 | 34 | 7 | 26 | 3–6 | 20% | 50%, 16–25 zombies |
+
+Speed is the zombie's speed stat: 0.21 is about 1.9 blocks a second and 0.27 about 3.2. You walk at 4.3 and sprint at 5.6.
 
 Zombies that are already loaded update when the tier changes. A message announces each new day.
 

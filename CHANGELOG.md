@@ -3,6 +3,15 @@
 Each version here becomes a GitHub release. Pushing to `main` rebuilds the jar for the current
 version; raising `version` in `gradle.properties` (with a new section below) starts a new release.
 
+## 0.1.1
+
+Day 1 is tougher. Zombies were so slow (about 1 block a second) that players geared up under no pressure at all.
+
+- **Day 1–3:** zombie speed 0.15 → **0.21**, nearly twice as fast in real terms (about 1.9 blocks a second instead of 1.0; you walk at 4.3). Damage 3 → **4**, up to **10** zombies near you instead of 8, groups of **1–3** instead of 1–2, bite chance 5% → **6%**. Health and the spawn safe zone are unchanged.
+- **Later days** keep climbing: 0.22, 0.23 (vanilla), 0.25, then **0.27** from day 30 (about 3.2 blocks a second).
+- **Fixed:** the cave boost made zombies 4x faster instead of 2x, because a mob's real speed goes with the square of its speed stat. Cave zombies now really move twice as fast. Zombies already in caves pick up the fix on their own.
+- **Existing worlds** pick up the new numbers automatically. If you edited the tier table in `config/deadwake.json`, your values are kept.
+
 ## 0.1.0
 
 First public release, for Fabric on Minecraft 26.3.

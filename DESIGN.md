@@ -20,7 +20,7 @@ We keep the **vanilla Zombie** (and Husk/Drowned variants). We change its stats 
 | Vanilla door breaking removed | Mixin so vanilla `BreakDoorGoal` is never added; our own goal replaces it (see section 3) |
 | No reinforcement-spawn chaos early | Vanilla "spawn reinforcements" chance scaled by day tier |
 
-**Speed guide:** a vanilla zombie's speed is about 0.23 (close to a walking player). We start at about **0.15 on day 1**, so you can out-walk zombies and easily out-sprint them. Later days raise it.
+**Speed guide:** a vanilla zombie's speed is about 0.23 (close to a walking player). Real walking speed is about 44 × speed² blocks a second (the stat is applied twice), so small changes matter. We start at **0.21 on day 1** (1.9 b/s, under half a walking player's 4.3) and reach 0.27 by day 30 (3.2 b/s). The cave boost multiplies real speed, so it raises the stat by √2 for 2x.
 
 ---
 
@@ -43,11 +43,11 @@ A world day counter (`level.getDayTime() / 24000`) is stored in a `SavedData`, s
 
 | Tier | Days | Speed | Health | Damage | Cap / player | Group size | Bite chance | Notes |
 |---|---|---|---|---|---|---|---|---|
-| 1 | 1–3 | 0.15 | 20 | 3 | 8 | 1–2 | 5% | Safe zone active |
-| 2 | 4–7 | 0.17 | 22 | 4 | 12 | 1–3 | 8% | Small hordes possible |
-| 3 | 8–14 | 0.19 | 26 | 5 | 16 | 2–4 | 12% | Night hordes |
-| 4 | 15–29 | 0.21 | 30 | 6 | 20 | 2–5 | 15% | Hordes follow noise |
-| 5 | 30+ | 0.23 | 34 | 7 | 26 | 3–6 | 20% | Endgame |
+| 1 | 1–3 | 0.21 | 20 | 4 | 10 | 1–3 | 6% | Safe zone active |
+| 2 | 4–7 | 0.22 | 22 | 4 | 13 | 1–3 | 8% | Small hordes possible |
+| 3 | 8–14 | 0.23 | 26 | 5 | 16 | 2–4 | 12% | Night hordes |
+| 4 | 15–29 | 0.25 | 30 | 6 | 20 | 2–5 | 15% | Hordes follow noise |
+| 5 | 30+ | 0.27 | 34 | 7 | 26 | 3–6 | 20% | Endgame |
 
 - **Hordes:** from tier 2, a random night event spawns a horde of **10–25** zombies at 60–80 blocks out. The horde walks toward the player's last loud noise. This is what makes the door-breaking threshold matter.
 - On each day change, a chat or action-bar message reports the tier (for example: *"Day 8. They are getting restless."*).

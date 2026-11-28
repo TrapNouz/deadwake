@@ -63,14 +63,30 @@ public final class CaveZombies {
 		return damage != null && damage.hasModifier(DAMAGE_ID);
 	}
 
+	/**
+	 * A mob's real walking speed grows with the square of its speed stat (the stat is applied twice),
+	 * so "2x faster" needs the stat raised by the square root of 2.
+	 */
+	public static double speedModifier(DeadwakeConfig config) {
+		return Math.sqrt(Math.max(0.0, config.caveSpeedMultiplier)) - 1.0;
+	}
+
 	private static void update(ServerLevel level, Zombie zombie, boolean underground, DeadwakeConfig config) {
+		if (underground && isCaveZombie(zombie) && !(zombie instanceof Drowned)) {
+			// Keeps zombies saved with an older boost in line with the current setting.
+			AttributeInstance speed = zombie.getAttribute(Attributes.MOVEMENT_SPEED);
+			var modifier = speed == null ? null : speed.getModifier(SPEED_ID);
+			if (modifier != null && Math.abs(modifier.amount() - speedModifier(config)) > 1.0E-6) {
+				add(zombie, Attributes.MOVEMENT_SPEED, SPEED_ID, speedModifier(config));
+			}
+		}
 		if (underground == isCaveZombie(zombie)) {
 			return;
 		}
 		boolean wasAtFullHealth = zombie.getHealth() >= zombie.getMaxHealth() - 0.01F;
 		if (underground) {
 			if (!(zombie instanceof Drowned)) {
-				add(zombie, Attributes.MOVEMENT_SPEED, SPEED_ID, config.caveSpeedMultiplier - 1.0);
+				add(zombie, Attributes.MOVEMENT_SPEED, SPEED_ID, speedModifier(config));
 			}
 			add(zombie, Attributes.ATTACK_DAMAGE, DAMAGE_ID, config.caveDamageMultiplier - 1.0);
 			add(zombie, Attributes.MAX_HEALTH, HEALTH_ID, config.caveHealthMultiplier - 1.0);

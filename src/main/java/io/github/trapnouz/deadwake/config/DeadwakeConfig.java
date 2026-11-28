@@ -47,6 +47,7 @@ public class DeadwakeConfig {
 	public int caveMinSpawnDistance = 16;
 	public int caveMaxSpawnDistance = 40;
 	/** Zombies deep underground are faster, hit harder and take more killing. */
+	/** How much faster zombies really move underground (2.0 = twice the walking speed, not twice the stat). */
 	public double caveSpeedMultiplier = 2.0;
 	public double caveDamageMultiplier = 2.0;
 	public double caveHealthMultiplier = 1.5;
@@ -118,13 +119,35 @@ public class DeadwakeConfig {
 	public boolean addMedicalLoot = true;
 
 	// --- Difficulty tiers (sorted by startDay) ---
-	public List<Tier> tiers = new ArrayList<>(List.of(
-		new Tier(1, 0.15, 20, 3, 8, 1, 2, 0.05, 0.0, 0.0, 0, 0),
-		new Tier(4, 0.17, 22, 4, 12, 1, 3, 0.08, 0.25, 0.15, 10, 14),
-		new Tier(8, 0.19, 26, 5, 16, 2, 4, 0.12, 0.5, 0.25, 12, 18),
-		new Tier(15, 0.21, 30, 6, 20, 2, 5, 0.15, 0.75, 0.35, 14, 22),
-		new Tier(30, 0.23, 34, 7, 26, 3, 6, 0.20, 1.0, 0.5, 16, 25)
-	));
+	public List<Tier> tiers = defaultTiers();
+
+	/** Bumped when default numbers change, so old config files can be upgraded once. */
+	public static final int CURRENT_VERSION = 2;
+	/** The config format version this file was written with (0 = before versioning). */
+	public int configVersion = 0;
+
+	public static List<Tier> defaultTiers() {
+		return new ArrayList<>(List.of(
+			// Speed is the movement-speed stat. Real walking speed is about 44 x speed^2 blocks/s:
+			// 0.21 = 1.9 b/s, 0.23 (vanilla) = 2.3 b/s, 0.27 = 3.2 b/s; a walking player does 4.3.
+			new Tier(1, 0.21, 20, 4, 10, 1, 3, 0.06, 0.0, 0.0, 0, 0),
+			new Tier(4, 0.22, 22, 4, 13, 1, 3, 0.08, 0.25, 0.15, 10, 14),
+			new Tier(8, 0.23, 26, 5, 16, 2, 4, 0.12, 0.5, 0.25, 12, 18),
+			new Tier(15, 0.25, 30, 6, 20, 2, 5, 0.15, 0.75, 0.35, 14, 22),
+			new Tier(30, 0.27, 34, 7, 26, 3, 6, 0.20, 1.0, 0.5, 16, 25)
+		));
+	}
+
+	/** The tier table shipped before version 2 (day 1 at 0.15 speed). */
+	private static List<Tier> version1Tiers() {
+		return List.of(
+			new Tier(1, 0.15, 20, 3, 8, 1, 2, 0.05, 0.0, 0.0, 0, 0),
+			new Tier(4, 0.17, 22, 4, 12, 1, 3, 0.08, 0.25, 0.15, 10, 14),
+			new Tier(8, 0.19, 26, 5, 16, 2, 4, 0.12, 0.5, 0.25, 12, 18),
+			new Tier(15, 0.21, 30, 6, 20, 2, 5, 0.15, 0.75, 0.35, 14, 22),
+			new Tier(30, 0.23, 34, 7, 26, 3, 6, 0.20, 1.0, 0.5, 16, 25)
+		);
+	}
 
 	public static class Tier {
 		public int startDay;
@@ -146,6 +169,12 @@ public class DeadwakeConfig {
 		public Tier() {
 		}
 
+		boolean sameAs(Tier o) {
+			return startDay == o.startDay && speed == o.speed && health == o.health && damage == o.damage
+				&& capPerPlayer == o.capPerPlayer && groupMin == o.groupMin && groupMax == o.groupMax && biteChance == o.biteChance
+				&& reinforcementScale == o.reinforcementScale && hordeChance == o.hordeChance && hordeMin == o.hordeMin && hordeMax == o.hordeMax;
+		}
+
 		public Tier(int startDay, double speed, double health, double damage, int capPerPlayer, int groupMin, int groupMax,
 					double biteChance, double reinforcementScale, double hordeChance, int hordeMin, int hordeMax) {
 			this.startDay = startDay;
@@ -165,22 +194,62 @@ public class DeadwakeConfig {
 
 	public static void load() {
 		Path path = FabricLoader.getInstance().getConfigDir().resolve("deadwake.json");
+		DeadwakeConfig config = null;
 		if (Files.exists(path)) {
-			try (Reader reader = Files.newBufferedReader(path)) {
-				DeadwakeConfig loaded = GSON.fromJson(reader, DeadwakeConfig.class);
-				if (loaded != null) {
-					instance = loaded;
-				}
+			try {
+				config = fromJson(Files.readString(path));
 			} catch (IOException | RuntimeException e) {
 				Deadwake.LOGGER.error("Could not read {}, using defaults", path, e);
 			}
 		}
-		instance.validate();
+		if (config == null) {
+			config = new DeadwakeConfig();
+			config.configVersion = CURRENT_VERSION;
+			config.validate();
+		}
+		instance = config;
 		try (Writer writer = Files.newBufferedWriter(path)) {
 			GSON.toJson(instance, writer);
 		} catch (IOException e) {
 			Deadwake.LOGGER.error("Could not write {}", path, e);
 		}
+	}
+
+	/** Reads a config file's contents, upgrading it from older versions. Returns null for an empty file. */
+	public static DeadwakeConfig fromJson(String json) {
+		DeadwakeConfig loaded = GSON.fromJson(json, DeadwakeConfig.class);
+		if (loaded == null) {
+			return null;
+		}
+		loaded.upgrade();
+		loaded.validate();
+		return loaded;
+	}
+
+	/**
+	 * Brings an older config file up to date. Values the player changed are kept; tables still at
+	 * an old default move to the new default.
+	 */
+	private void upgrade() {
+		if (configVersion < 2 && tiers != null) {
+			List<Tier> old = version1Tiers();
+			boolean untouched = tiers.size() == old.size();
+			for (int i = 0; untouched && i < old.size(); i++) {
+				untouched = tiers.get(i) != null && tiers.get(i).sameAs(old.get(i));
+			}
+			List<Tier> current = defaultTiers();
+			boolean alreadyNew = tiers.size() == current.size();
+			for (int i = 0; alreadyNew && i < current.size(); i++) {
+				alreadyNew = tiers.get(i) != null && tiers.get(i).sameAs(current.get(i));
+			}
+			if (untouched) {
+				tiers = current;
+				Deadwake.LOGGER.info("Updated the difficulty tiers in deadwake.json to the new defaults (tougher day 1)");
+			} else if (!alreadyNew) {
+				Deadwake.LOGGER.info("Kept your customised difficulty tiers in deadwake.json; the new defaults raise day 1 zombie speed to 0.21");
+			}
+		}
+		configVersion = CURRENT_VERSION;
 	}
 
 	private void validate() {
