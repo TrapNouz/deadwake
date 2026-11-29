@@ -87,7 +87,22 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 			run("Mod Menu lists Deadwake and opens its settings, which save", this::testModMenu);
 			run("medical items are 3D and animate when used", this::testMedicalAnimations);
 			run("medical sounds play on the animation's beats", this::testMedicalSounds);
+			run("settings opened from Mod Menu respond to real clicks", this::testSettingsFromModMenu);
 			run("infected death rises as a zombie without duplicating gear", this::testDeathAndRise);
+		}
+
+		// Back on the title screen, with no world: the settings must work there too.
+		String only = System.getenv("DEADWAKE_TEST_ONLY");
+		if (only == null || only.isBlank() || "settings from the title screen".contains(only)) {
+			LOG.info("---- TEST: settings from the title screen");
+			try {
+				this.testSettingsFromTitleScreen();
+				this.passed++;
+				LOG.info("PASS: settings from the title screen");
+			} catch (Throwable t) {
+				this.failures.add("settings from the title screen: " + t.getMessage());
+				LOG.error("FAIL: settings from the title screen", t);
+			}
 		}
 
 		LOG.info("==== Deadwake tests: {} passed, {} failed ====", this.passed, this.failures.size());
@@ -1263,6 +1278,118 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 			"bandage_tear", 9, "bandage_wrap", 18, "bandage_wrap", 31, "bandage_wrap", 45, "bandage_tighten", 55);
 		checkCues(useAndRecord(ModItems.ZOMBIE_CURE_SERUM, "serum"), "serum",
 			"serum_withdraw", 11, "serum_flick", 18, "serum_flick", 22, "serum_inject", 34, "serum_withdraw", 57);
+	}
+
+
+	private void testSettingsFromModMenu() throws Exception {
+		// Open Mod Menu's list first, then the settings from it, as a player does.
+		this.context.runOnClient(mc -> {
+			try {
+				var modsScreen = Class.forName("com.terraformersmc.modmenu.gui.ModsScreen").getConstructor(net.minecraft.client.gui.screens.Screen.class);
+				net.minecraft.client.gui.screens.Screen mods = (net.minecraft.client.gui.screens.Screen) modsScreen.newInstance((Object) null);
+				mc.gui.setScreen(mods);
+				mc.gui.setScreen(new io.github.trapnouz.deadwake.client.DeadwakeConfigScreen(mods));
+			} catch (ReflectiveOperationException e) {
+				throw new RuntimeException(e);
+			}
+		});
+		this.context.waitTicks(20);
+		// Frame rate on different screens, for comparison (each settles for 3 seconds).
+		java.util.function.Supplier<Integer> fpsAfterSettling = () -> {
+			this.context.waitTicks(60);
+			return this.context.computeOnClient(mc -> mc.getFps());
+		};
+		net.minecraft.client.gui.screens.Screen ours = this.context.computeOnClient(mc -> mc.gui.screen());
+		int fpsOurs = fpsAfterSettling.get();
+		this.context.runOnClient(mc -> mc.gui.setScreen(new net.minecraft.client.gui.screens.options.OptionsScreen(null, mc.options)));
+		int fpsVanilla = fpsAfterSettling.get();
+		this.context.runOnClient(mc -> mc.gui.setScreen(null));
+		int fpsNone = fpsAfterSettling.get();
+		this.context.runOnClient(mc -> mc.gui.setScreen(ours));
+		LOG.info("FPS: our settings {}, vanilla options {}, no screen {}", fpsOurs, fpsVanilla, fpsNone);
+		this.context.waitTicks(20);
+		int fpsBefore = this.context.computeOnClient(mc -> mc.getFps());
+		double scale = this.context.computeOnClient(mc -> mc.getWindow().getGuiScale());
+		int[] caves = this.context.computeOnClient(mc -> ((io.github.trapnouz.deadwake.client.DeadwakeConfigScreen) mc.gui.screen()).categoryCenter("caves"));
+		LOG.info("settings screen: gui scale {}, fps {}, caves row at {},{}", scale, fpsBefore, caves[0], caves[1]);
+		this.context.getInput().setCursorPos(caves[0] * scale, caves[1] * scale);
+		this.context.getInput().pressMouse(0);
+		this.context.waitTicks(15);
+		String shown = this.context.computeOnClient(mc -> mc.gui.screen() instanceof io.github.trapnouz.deadwake.client.DeadwakeConfigScreen s
+			? s.selectedCategoryId() : String.valueOf(mc.gui.screen()));
+		LOG.info("after clicking Caves the screen shows: {}", shown);
+		this.context.takeScreenshot("settings_caves_clicked");
+		check("caves".equals(shown), "clicking Caves in the sidebar should open it, showing " + shown);
+
+		// A switch on another page, by real click.
+		int[] zombies = this.context.computeOnClient(mc -> ((io.github.trapnouz.deadwake.client.DeadwakeConfigScreen) mc.gui.screen()).categoryCenter("zombies"));
+		this.context.getInput().setCursorPos(zombies[0] * scale, zombies[1] * scale);
+		this.context.getInput().pressMouse(0);
+		this.context.waitTicks(15);
+		boolean before = DeadwakeConfig.get().zombieInjuries;
+		int[] toggle = this.context.computeOnClient(mc -> ((io.github.trapnouz.deadwake.client.DeadwakeConfigScreen) mc.gui.screen()).controlBounds("zombieInjuries"));
+		check(toggle != null, "the Dismemberment switch should be on screen");
+		this.context.getInput().setCursorPos((toggle[0] + 12) * scale, toggle[1] * scale);
+		this.context.getInput().pressMouse(0);
+		this.context.waitTicks(10);
+		boolean after = DeadwakeConfig.get().zombieInjuries;
+		LOG.info("dismemberment switch {} -> {}", before, after);
+		DeadwakeConfig.get().zombieInjuries = before;
+		check(after != before, "clicking the switch should flip it");
+		int fps = this.context.computeOnClient(mc -> mc.getFps());
+		LOG.info("settings screen fps after clicking: {}", fps);
+
+		// The same at other GUI scales.
+		for (int guiScale : new int[] {1, 3}) {
+			this.context.runOnClient(mc -> {
+				mc.options.guiScale().set(guiScale);
+				mc.resizeGui();
+			});
+			this.context.waitTicks(10);
+			double sc = this.context.computeOnClient(mc -> mc.getWindow().getGuiScale());
+			this.context.runOnClient(mc -> ((io.github.trapnouz.deadwake.client.DeadwakeConfigScreen) mc.gui.screen()).selectCategory("zombies"));
+			this.context.waitTicks(5);
+			int[] row = this.context.computeOnClient(mc -> ((io.github.trapnouz.deadwake.client.DeadwakeConfigScreen) mc.gui.screen()).categoryCenter("caves"));
+			int[] size = this.context.computeOnClient(mc -> new int[] {mc.gui.screen().width, mc.gui.screen().height});
+			this.context.getInput().setCursorPos(row[0] * sc, row[1] * sc);
+			this.context.getInput().pressMouse(0);
+			this.context.waitTicks(10);
+			String now = this.context.computeOnClient(mc -> ((io.github.trapnouz.deadwake.client.DeadwakeConfigScreen) mc.gui.screen()).selectedCategoryId());
+			LOG.info("gui scale {} (screen {}x{}): caves row at {},{} -> showing {}", sc, size[0], size[1], row[0], row[1], now);
+			this.context.takeScreenshot("settings_scale_" + guiScale);
+			check("caves".equals(now), "at gui scale " + guiScale + " clicking Caves should open it, showing " + now);
+		}
+		this.context.runOnClient(mc -> {
+			mc.options.guiScale().set(0);
+			mc.resizeGui();
+			mc.gui.setScreen(null);
+		});
+	}
+
+
+	private void testSettingsFromTitleScreen() {
+		this.context.runOnClient(mc -> {
+			try {
+				var modsScreen = Class.forName("com.terraformersmc.modmenu.gui.ModsScreen").getConstructor(net.minecraft.client.gui.screens.Screen.class);
+				net.minecraft.client.gui.screens.Screen mods = (net.minecraft.client.gui.screens.Screen) modsScreen.newInstance(mc.gui.screen());
+				mc.gui.setScreen(mods);
+				mc.gui.setScreen(new io.github.trapnouz.deadwake.client.DeadwakeConfigScreen(mods));
+			} catch (ReflectiveOperationException e) {
+				throw new RuntimeException(e);
+			}
+		});
+		this.context.waitTicks(20);
+		double scale = this.context.computeOnClient(mc -> mc.getWindow().getGuiScale());
+		int[] caves = this.context.computeOnClient(mc -> ((io.github.trapnouz.deadwake.client.DeadwakeConfigScreen) mc.gui.screen()).categoryCenter("caves"));
+		this.context.getInput().setCursorPos(caves[0] * scale, caves[1] * scale);
+		this.context.getInput().pressMouse(0);
+		this.context.waitTicks(15);
+		String shown = this.context.computeOnClient(mc -> mc.gui.screen() instanceof io.github.trapnouz.deadwake.client.DeadwakeConfigScreen s
+			? s.selectedCategoryId() : String.valueOf(mc.gui.screen()));
+		LOG.info("title screen: after clicking Caves the screen shows: {}, fps {}", shown, this.context.computeOnClient(mc -> mc.getFps()));
+		this.context.takeScreenshot("settings_title_caves");
+		check("caves".equals(shown), "clicking Caves from the title screen should open it, showing " + shown);
+		this.context.runOnClient(mc -> mc.gui.setScreen(null));
 	}
 
 	private void testDeathAndRise() {

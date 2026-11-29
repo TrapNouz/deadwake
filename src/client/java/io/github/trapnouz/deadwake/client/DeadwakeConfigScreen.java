@@ -713,6 +713,21 @@ public class DeadwakeConfigScreen extends Screen {
 		}
 	}
 
+	/** Test hook: the id of the category being shown. */
+	public String selectedCategoryId() {
+		return this.selected.id;
+	}
+
+	/** Test hook: the middle of a category's row in the sidebar (gui coordinates). */
+	public int[] categoryCenter(String id) {
+		for (int i = 0; i < this.categories.size(); i++) {
+			if (this.categories.get(i).id.equals(id)) {
+				return new int[] {this.panelX0 + SIDEBAR_WIDTH / 2, this.panelY0 + 66 + i * 20 + 9};
+			}
+		}
+		return null;
+	}
+
 	/** Test hook: opens a category by its id. */
 	public void selectCategory(String id) {
 		for (Category category : this.categories) {
