@@ -134,11 +134,11 @@ Milk doesn't cure it.
 
 ![Items](docs/screenshots/items.png)
 
-The medical items are 3D in your hand, and each one has its own animation when you use it: the bandage is wound round your arm, disinfectant is poured on the wound, the pill bottle is shaken and tipped back, and the syringe is flicked, jabbed in and pressed.
+The medical items are 3D, and you use them with both hands, step by step: you twist the cap off the pill bottle, flick it away and shake the pills into your palm; uncap the disinfectant and pour it over your forearm; wind the bandage round your arm three times and pull it tight; pull the needle cap off the syringe, flick it, inject and press the plunger.
 
-![Using a bandage, disinfectant, antibiotics and the serum](docs/screenshots/medical_animations.png)
+![Using antibiotics, disinfectant, a bandage and the serum with both hands](docs/screenshots/medical_animations.png)
 
-Each one has its own sounds, timed to the animation: the bandage tears, swishes round your arm and is pulled tight; the disinfectant cap clicks open and the liquid glugs and fizzes on the wound; the pills rattle before you swallow; the syringe is flicked, pricks, and its plunger squeaks down. [Watch and listen (12 s video)](docs/media/medical_sounds.mp4).
+Each one has its own sounds, timed to the animation: the bandage tears, swishes round your arm and is pulled tight; the disinfectant cap clicks open and the liquid glugs and fizzes on the wound; the pills rattle before you swallow; the syringe is flicked, pricks, and its plunger squeaks down. [Watch and listen (17 s video)](docs/media/medical_items.mp4).
 
 Medical supplies also turn up in village houses, temples, dungeons, mineshafts, shipwrecks, igloos, outposts, pyramids, jungle temples, strongholds and ancient cities.
 

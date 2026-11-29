@@ -30,21 +30,21 @@
         },
         "entries": [
           {
-            "threshold": 26,
+            "threshold": 40,
             "model": {
               "type": "minecraft:model",
               "model": "deadwake:item/zombie_cure_serum_3d_1"
             }
           },
           {
-            "threshold": 32,
+            "threshold": 46,
             "model": {
               "type": "minecraft:model",
               "model": "deadwake:item/zombie_cure_serum_3d_2"
             }
           },
           {
-            "threshold": 38,
+            "threshold": 52,
             "model": {
               "type": "minecraft:model",
               "model": "deadwake:item/zombie_cure_serum_3d_3"

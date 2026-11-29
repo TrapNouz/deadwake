@@ -1,0 +1,212 @@
+{
+ "textures": {
+  "all": "deadwake:item/model/medical",
+  "particle": "deadwake:item/model/medical"
+ },
+ "elements": [
+  {
+   "from": [
+    6.5,
+    5.4,
+    6.5
+   ],
+   "to": [
+    9.5,
+    9.6,
+    9.5
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0,
+      2,
+      2,
+      4
+     ],
+     "texture": "#all"
+    },
+    "south": {
+     "uv": [
+      0,
+      2,
+      2,
+      4
+     ],
+     "texture": "#all"
+    },
+    "east": {
+     "uv": [
+      14,
+      0,
+      16,
+      2
+     ],
+     "texture": "#all"
+    },
+    "west": {
+     "uv": [
+      14,
+      0,
+      16,
+      2
+     ],
+     "texture": "#all"
+    },
+    "up": {
+     "uv": [
+      14,
+      0,
+      16,
+      2
+     ],
+     "texture": "#all"
+    },
+    "down": {
+     "uv": [
+      14,
+      0,
+      16,
+      2
+     ],
+     "texture": "#all"
+    }
+   }
+  },
+  {
+   "from": [
+    6.35,
+    5.7,
+    6.8
+   ],
+   "to": [
+    9.65,
+    9.3,
+    9.2
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      14,
+      0,
+      16,
+      2
+     ],
+     "texture": "#all"
+    },
+    "south": {
+     "uv": [
+      14,
+      0,
+      16,
+      2
+     ],
+     "texture": "#all"
+    },
+    "east": {
+     "uv": [
+      14,
+      0,
+      16,
+      2
+     ],
+     "texture": "#all"
+    },
+    "west": {
+     "uv": [
+      14,
+      0,
+      16,
+      2
+     ],
+     "texture": "#all"
+    },
+    "up": {
+     "uv": [
+      14,
+      0,
+      16,
+      2
+     ],
+     "texture": "#all"
+    },
+    "down": {
+     "uv": [
+      14,
+      0,
+      16,
+      2
+     ],
+     "texture": "#all"
+    }
+   }
+  },
+  {
+   "from": [
+    6.8,
+    5.7,
+    6.35
+   ],
+   "to": [
+    9.2,
+    9.3,
+    9.65
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0,
+      2,
+      2,
+      4
+     ],
+     "texture": "#all"
+    },
+    "south": {
+     "uv": [
+      0,
+      2,
+      2,
+      4
+     ],
+     "texture": "#all"
+    },
+    "east": {
+     "uv": [
+      14,
+      0,
+      16,
+      2
+     ],
+     "texture": "#all"
+    },
+    "west": {
+     "uv": [
+      14,
+      0,
+      16,
+      2
+     ],
+     "texture": "#all"
+    },
+    "up": {
+     "uv": [
+      14,
+      0,
+      16,
+      2
+     ],
+     "texture": "#all"
+    },
+    "down": {
+     "uv": [
+      14,
+      0,
+      16,
+      2
+     ],
+     "texture": "#all"
+    }
+   }
+  }
+ ]
+}

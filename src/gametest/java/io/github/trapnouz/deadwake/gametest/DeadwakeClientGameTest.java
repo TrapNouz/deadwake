@@ -1173,15 +1173,15 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 			waitTicks(10);
 			this.context.takeScreenshot("medical_held_serum");
 
-			animate(ModItems.BANDAGE, "bandage", 6, 18, 30);
-			animate(ModItems.DISINFECTANT, "disinfectant", 6, 18);
-			animate(ModItems.ANTIBIOTICS, "antibiotics", 5, 16);
-			animate(ModItems.ZOMBIE_CURE_SERUM, "serum", 8, 22, 34);
+			animate(ModItems.ANTIBIOTICS, "antibiotics", 7, 12, 19, 24, 31, 41);
+			animate(ModItems.DISINFECTANT, "disinfectant", 9, 18, 27, 36, 52);
+			animate(ModItems.BANDAGE, "bandage", 10, 20, 32, 44, 56);
+			animate(ModItems.ZOMBIE_CURE_SERUM, "serum", 9, 15, 19, 30, 40, 52, 60);
 
 			// Third person, from the front.
 			this.context.runOnClient(mc -> mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT));
-			animate(ModItems.BANDAGE, "bandage_third_person", 14);
-			animate(ModItems.ZOMBIE_CURE_SERUM, "serum_third_person", 34);
+			animate(ModItems.BANDAGE, "bandage_third_person", 30);
+			animate(ModItems.ZOMBIE_CURE_SERUM, "serum_third_person", 45);
 		} finally {
 			this.context.runOnClient(mc -> {
 				mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
@@ -1217,7 +1217,7 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 		SoundLog.PLAYED.clear();
 		this.context.getInput().holdKey(options -> options.keyUse);
 		try {
-			for (int frame = 0; frame < 80; frame++) {
+			for (int frame = 0; frame < 120; frame++) {
 				int useTicks = this.context.computeOnClient(mc -> mc.player.isUsingItem() ? mc.player.getTicksUsingItem() : -1);
 				this.context.takeScreenshot("sound_" + name + "_" + String.format(java.util.Locale.ROOT, "%03d", frame));
 				LOG.info("FRAME {} {} {}", name, frame, useTicks);
@@ -1255,14 +1255,14 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 	private void testMedicalSounds() {
 		cmd("gamemode survival @a");
 		cmd("time set 6000");
-		checkCues(useAndRecord(ModItems.BANDAGE, "bandage"), "bandage",
-			"bandage_tear", 1, "bandage_wrap", 9, "bandage_wrap", 19, "bandage_wrap", 29, "bandage_tighten", 37);
-		checkCues(useAndRecord(ModItems.DISINFECTANT, "disinfectant"), "disinfectant",
-			"disinfectant_uncap", 1, "disinfectant_pour", 12);
 		checkCues(useAndRecord(ModItems.ANTIBIOTICS, "antibiotics"), "antibiotics",
-			"antibiotics_rattle", 0, "antibiotics_swallow", 14);
+			"disinfectant_uncap", 10, "antibiotics_rattle", 22, "antibiotics_swallow", 41);
+		checkCues(useAndRecord(ModItems.DISINFECTANT, "disinfectant"), "disinfectant",
+			"disinfectant_uncap", 10, "disinfectant_pour", 28);
+		checkCues(useAndRecord(ModItems.BANDAGE, "bandage"), "bandage",
+			"bandage_tear", 9, "bandage_wrap", 18, "bandage_wrap", 31, "bandage_wrap", 45, "bandage_tighten", 55);
 		checkCues(useAndRecord(ModItems.ZOMBIE_CURE_SERUM, "serum"), "serum",
-			"serum_flick", 11, "serum_flick", 15, "serum_inject", 20, "serum_withdraw", 44);
+			"serum_withdraw", 11, "serum_flick", 18, "serum_flick", 22, "serum_inject", 34, "serum_withdraw", 57);
 	}
 
 	private void testDeathAndRise() {

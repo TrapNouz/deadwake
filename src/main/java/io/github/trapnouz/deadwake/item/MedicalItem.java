@@ -33,20 +33,30 @@ public class MedicalItem extends Item {
 		this.kind = kind;
 	}
 
+	/** A sound and the tick of the use animation it belongs to. */
+	private record Cue(int tick, net.minecraft.core.Holder<net.minecraft.sounds.SoundEvent> sound) {
+	}
+
 	/**
-	 * Sounds timed to the use animation (the client's MedicalAnimations): each one plays on the tick
-	 * its moment happens, from the player's position, so people nearby hear it in 3D. Ticks are
-	 * counted from the start of use.
+	 * Sounds timed to the two-handed use animation (client/anim/MedicalTimelines): each plays on the
+	 * tick its moment happens, from the player's position, so people nearby hear it in 3D. Ticks
+	 * are counted from the start of use.
 	 */
-	private static final java.util.Map<Kind, int[][]> SOUND_CUES = java.util.Map.of(
-		// tear the bandage, three turns round the arm, pull it tight
-		Kind.BANDAGE, new int[][] {{1, 0}, {9, 1}, {19, 1}, {29, 1}, {37, 2}},
-		// open the cap, then pour as the bottle tips over
-		Kind.DISINFECTANT, new int[][] {{1, 0}, {12, 1}},
-		// shake, then tip back and swallow
-		Kind.ANTIBIOTICS, new int[][] {{0, 0}, {14, 1}},
-		// two flicks, the needle in and the plunger down, then out
-		Kind.SERUM, new int[][] {{11, 0}, {15, 0}, {20, 1}, {44, 2}});
+	private static java.util.List<Cue> cues(Kind kind) {
+		return switch (kind) {
+			// the end of the roll goes on the wrist, three turns round the arm, pulled tight
+			case BANDAGE -> java.util.List.of(new Cue(9, ModSounds.BANDAGE_TEAR), new Cue(18, ModSounds.BANDAGE_WRAP),
+				new Cue(31, ModSounds.BANDAGE_WRAP), new Cue(45, ModSounds.BANDAGE_WRAP), new Cue(55, ModSounds.BANDAGE_TIGHTEN));
+			// the cap is twisted off, then the bottle tips and pours over the forearm
+			case DISINFECTANT -> java.util.List.of(new Cue(10, ModSounds.DISINFECTANT_UNCAP), new Cue(28, ModSounds.DISINFECTANT_POUR));
+			// the cap is twisted off, pills shaken into the palm, then swallowed
+			case ANTIBIOTICS -> java.util.List.of(new Cue(10, ModSounds.DISINFECTANT_UNCAP), new Cue(22, ModSounds.ANTIBIOTICS_RATTLE),
+				new Cue(41, ModSounds.ANTIBIOTICS_SWALLOW));
+			// needle cap pulled off, two flicks, injected with the plunger down, pulled out
+			case SERUM -> java.util.List.of(new Cue(11, ModSounds.SERUM_WITHDRAW), new Cue(18, ModSounds.SERUM_FLICK),
+				new Cue(22, ModSounds.SERUM_FLICK), new Cue(34, ModSounds.SERUM_INJECT), new Cue(57, ModSounds.SERUM_WITHDRAW));
+		};
+	}
 
 	@Override
 	public void onUseTick(Level level, LivingEntity entity, ItemStack stack, int ticksRemaining) {
@@ -54,22 +64,12 @@ public class MedicalItem extends Item {
 			return;
 		}
 		int used = stack.getUseDuration(entity) - ticksRemaining;
-		for (int[] cue : SOUND_CUES.get(this.kind)) {
-			if (cue[0] == used) {
-				net.minecraft.core.Holder<net.minecraft.sounds.SoundEvent> sound = soundFor(this.kind, cue[1]);
+		for (Cue cue : cues(this.kind)) {
+			if (cue.tick() == used) {
 				float pitch = 0.94F + entity.getRandom().nextFloat() * 0.12F;
-				level.playSound(null, entity.getX(), entity.getEyeY() - 0.4, entity.getZ(), sound, net.minecraft.sounds.SoundSource.PLAYERS, 0.9F, pitch);
+				level.playSound(null, entity.getX(), entity.getEyeY() - 0.4, entity.getZ(), cue.sound(), net.minecraft.sounds.SoundSource.PLAYERS, 0.9F, pitch);
 			}
 		}
-	}
-
-	private static net.minecraft.core.Holder<net.minecraft.sounds.SoundEvent> soundFor(Kind kind, int step) {
-		return switch (kind) {
-			case BANDAGE -> step == 0 ? ModSounds.BANDAGE_TEAR : step == 1 ? ModSounds.BANDAGE_WRAP : ModSounds.BANDAGE_TIGHTEN;
-			case DISINFECTANT -> step == 0 ? ModSounds.DISINFECTANT_UNCAP : ModSounds.DISINFECTANT_POUR;
-			case ANTIBIOTICS -> step == 0 ? ModSounds.ANTIBIOTICS_RATTLE : ModSounds.ANTIBIOTICS_SWALLOW;
-			case SERUM -> step == 0 ? ModSounds.SERUM_FLICK : step == 1 ? ModSounds.SERUM_INJECT : ModSounds.SERUM_WITHDRAW;
-		};
 	}
 
 	@Override

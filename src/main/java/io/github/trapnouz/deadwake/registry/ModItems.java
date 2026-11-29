@@ -20,20 +20,20 @@ public final class ModItems {
 	public static final Item BANDAGE = register("bandage",
 		p -> new MedicalItem(MedicalItem.Kind.BANDAGE, p),
 		new Item.Properties().stacksTo(16).component(net.minecraft.core.component.DataComponents.CONSUMABLE,
-			Consumable.builder().consumeSeconds(2.0F).animation(ItemUseAnimation.NONE).sound(ModSounds.SILENT).hasConsumeParticles(false).build()));
+			Consumable.builder().consumeSeconds(3.5F).animation(ItemUseAnimation.NONE).sound(ModSounds.SILENT).hasConsumeParticles(false).build()));
 	public static final Item DISINFECTANT = register("disinfectant",
 		p -> new MedicalItem(MedicalItem.Kind.DISINFECTANT, p),
 		new Item.Properties().stacksTo(16).craftRemainder(Items.GLASS_BOTTLE).usingConvertsTo(Items.GLASS_BOTTLE)
-			.component(net.minecraft.core.component.DataComponents.CONSUMABLE, drink(1.6F)));
+			.component(net.minecraft.core.component.DataComponents.CONSUMABLE, drink(3.0F)));
 	public static final Item ANTIBIOTICS = register("antibiotics",
 		p -> new MedicalItem(MedicalItem.Kind.ANTIBIOTICS, p),
 		new Item.Properties().stacksTo(16).rarity(Rarity.UNCOMMON)
 			.component(net.minecraft.core.component.DataComponents.CONSUMABLE,
-				Consumable.builder().consumeSeconds(1.0F).animation(ItemUseAnimation.NONE).sound(ModSounds.SILENT).hasConsumeParticles(false).build()));
+				Consumable.builder().consumeSeconds(2.5F).animation(ItemUseAnimation.NONE).sound(ModSounds.SILENT).hasConsumeParticles(false).build()));
 	public static final Item ZOMBIE_CURE_SERUM = register("zombie_cure_serum",
 		p -> new MedicalItem(MedicalItem.Kind.SERUM, p),
 		new Item.Properties().stacksTo(4).rarity(Rarity.RARE).usingConvertsTo(Items.GLASS_BOTTLE)
-			.component(net.minecraft.core.component.DataComponents.CONSUMABLE, drink(2.5F)));
+			.component(net.minecraft.core.component.DataComponents.CONSUMABLE, drink(3.5F)));
 	public static final Item ZOMBIE_BLOOD = register("zombie_blood", Item::new, new Item.Properties());
 
 	private ModItems() {

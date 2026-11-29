@@ -70,6 +70,9 @@ swatch("blood", 6, 1, (110, 12, 14), 10, liquid_shine)
 swatch("cork", 7, 1, (150, 110, 70), 14, edge_shade)
 swatch("glass_top", 0, 2, (220, 236, 240), 5)
 swatch("serum_dark", 1, 2, (60, 150, 60), 8)
+swatch("glass_clear", 2, 2, (205, 230, 236, 120), 5, liquid_shine)
+swatch("needle_cap", 3, 2, (235, 140, 40), 8, edge_shade)
+swatch("pill", 4, 2, (245, 242, 236), 4, lambda x, y, c: (205, 60, 50, 255) if x >= 4 else c)
 img.save(os.path.join(TEX_DIR, "medical.png"))
 
 def uv(name):
@@ -182,10 +185,10 @@ def staged(prefix, thresholds):
                                     for i, t in enumerate(thresholds)]}}
 
 defs = {
-    "bandage": gui_flat("bandage", staged("bandage_3d", [12, 22, 32])),
+    "bandage": gui_flat("bandage", staged("bandage_3d", [25, 38, 52])),
     "disinfectant": gui_flat("disinfectant", {"type": "minecraft:model", "model": "deadwake:item/disinfectant_3d"}),
     "antibiotics": gui_flat("antibiotics", {"type": "minecraft:model", "model": "deadwake:item/antibiotics_3d"}),
-    "zombie_cure_serum": gui_flat("zombie_cure_serum", staged("zombie_cure_serum_3d", [26, 32, 38])),
+    "zombie_cure_serum": gui_flat("zombie_cure_serum", staged("zombie_cure_serum_3d", [40, 46, 52])),
     "zombie_blood": gui_flat("zombie_blood", {"type": "minecraft:model", "model": "deadwake:item/zombie_blood_3d"}),
 }
 for name, d in defs.items():
@@ -193,3 +196,65 @@ for name, d in defs.items():
         json.dump(d, f, indent=2)
         f.write("\n")
 print("models written")
+
+
+# ---- Parts for the two-handed first-person animations (client/anim). Drawn on their own at the
+# player arm's scale (the arm is 4 units wide), centred on the model's middle so they turn about it.
+PART_MODEL_DIR = os.path.join(MODEL_DIR, "anim")
+PART_ITEMS_DIR = os.path.join(ITEMS_DIR, "anim")
+os.makedirs(PART_MODEL_DIR, exist_ok=True)
+os.makedirs(PART_ITEMS_DIR, exist_ok=True)
+
+def write_part(name, elements):
+    model = {"textures": {"all": "deadwake:item/model/medical", "particle": "deadwake:item/model/medical"}, "elements": elements}
+    with open(os.path.join(PART_MODEL_DIR, name + ".json"), "w") as f:
+        json.dump(model, f, indent=1)
+    with open(os.path.join(PART_ITEMS_DIR, name + ".json"), "w") as f:
+        json.dump({"model": {"type": "minecraft:model", "model": "deadwake:item/anim/" + name}}, f, indent=2)
+        f.write("\n")
+
+C = 8.0  # model centre
+def cbox(cx, cy, cz, w, h, d, side, **faces):
+    return box([cx - w / 2, cy - h / 2, cz - d / 2], [cx + w / 2, cy + h / 2, cz + d / 2], side, **faces)
+
+# Disinfectant: the bottle without its cap (neck open), and the cap on its own.
+write_part("disinfectant_bottle", [
+    cbox(C, C - 0.6, C, 3.4, 4.6, 3.4, "amber", top="amber_dark", bottom="amber_dark", north="label_white", south="label_white"),
+    cbox(C, C + 1.95, C, 2.6, 0.5, 2.6, "amber"),
+    cbox(C, C + 2.6, C, 1.2, 0.9, 1.2, "amber_dark"),
+])
+write_part("disinfectant_cap", [cbox(C, C, C, 1.7, 1.1, 1.7, "cap_white")])
+
+# Antibiotics: the pill bottle without its cap, the cap, and one pill.
+write_part("antibiotics_bottle", [
+    cbox(C, C - 0.5, C, 3.0, 4.2, 3.0, "orange", north="orange_label", south="orange_label"),
+    cbox(C, C - 0.5, C, 3.3, 3.6, 2.4, "orange"),
+    cbox(C, C - 0.5, C, 2.4, 3.6, 3.3, "orange", north="orange_label", south="orange_label"),
+])
+write_part("antibiotics_cap", [cbox(C, C, C, 3.4, 1.3, 3.4, "cap_white")])
+write_part("pill", [cbox(C, C, C, 0.9, 0.9, 1.9, "pill")])
+
+# Bandage: the roll (axis along X), and the wrapping round the forearm (along Z, the arm's length).
+write_part("bandage_roll", [
+    cbox(C, C, C, 2.6, 2.4, 1.6, "gauze", north="gauze_stain"),
+    cbox(C, C, C, 2.6, 1.6, 2.4, "gauze"),
+    cbox(C, C, C, 2.7, 0.7, 0.7, "gauze_end"),
+])
+write_part("bandage_wrap", [cbox(C, C, C, 4.6, 4.6, 1.0, "gauze")])
+
+# Serum syringe: barrel and needle (needle points down -Y), the serum inside, the plunger, the needle cap.
+write_part("syringe_body", [
+    cbox(C, C, C, 1.3, 6.0, 1.3, "glass_clear", top="glass_top"),
+    cbox(C, C - 3.25, C, 0.8, 0.5, 0.8, "steel"),
+    cbox(C, C - 5.0, C, 0.22, 3.0, 0.22, "steel"),
+    cbox(C, C + 3.15, C, 3.4, 0.3, 0.9, "steel"),
+])
+write_part("syringe_serum", [cbox(C, C, C, 1.1, 1.0, 1.1, "serum", bottom="serum_dark")])
+write_part("syringe_plunger", [
+    cbox(C, C, C, 1.1, 0.35, 1.1, "rubber"),
+    cbox(C, C + 3.0, C, 0.4, 5.6, 0.4, "plunger"),
+    cbox(C, C + 5.9, C, 1.9, 0.3, 1.9, "plunger"),
+])
+write_part("needle_cap", [cbox(C, C, C, 0.7, 3.4, 0.7, "needle_cap")])
+print("animation parts written")
+

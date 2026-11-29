@@ -150,6 +150,7 @@ State lives in a Fabric **data attachment** on the player (persistent and synced
 | 15 | Glass settings screen: sidebar, search, cards, animated controls | Done |
 | 16 | 3D medical items with use animations (first and third person) | Done |
 | 17 | Medical item sounds timed to the animations | Done |
+| 18 | Two-handed, step-by-step first-person medical animations | Done |
 
 Trapdoors and fence gates are not breakable yet; zombies treat them as walls.
 

@@ -1,0 +1,76 @@
+{
+ "textures": {
+  "all": "deadwake:item/model/medical",
+  "particle": "deadwake:item/model/medical"
+ },
+ "elements": [
+  {
+   "from": [
+    7.45,
+    7.5,
+    7.45
+   ],
+   "to": [
+    8.55,
+    8.5,
+    8.55
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      4,
+      2,
+      6,
+      4
+     ],
+     "texture": "#all"
+    },
+    "south": {
+     "uv": [
+      4,
+      2,
+      6,
+      4
+     ],
+     "texture": "#all"
+    },
+    "east": {
+     "uv": [
+      4,
+      2,
+      6,
+      4
+     ],
+     "texture": "#all"
+    },
+    "west": {
+     "uv": [
+      4,
+      2,
+      6,
+      4
+     ],
+     "texture": "#all"
+    },
+    "up": {
+     "uv": [
+      4,
+      2,
+      6,
+      4
+     ],
+     "texture": "#all"
+    },
+    "down": {
+     "uv": [
+      2,
+      4,
+      4,
+      6
+     ],
+     "texture": "#all"
+    }
+   }
+  }
+ ]
+}

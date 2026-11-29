@@ -5,6 +5,17 @@ version; raising `version` in `gradle.properties` (with a new section below) sta
 
 Versions count 3.1, 3.2 … 3.10, then 4.0, 4.1 … 4.10, then 5.0. Versions before 3.1 used 0.x.y.
 
+## 3.5
+
+- **Using a medical item is now done with both of your hands**, in your own skin and sleeves, step by step:
+  - **Antibiotics:** bring the bottle up, twist the cap off with the other hand and flick it away, tip the bottle and shake two pills into your palm, put the bottle down, pills to your mouth.
+  - **Disinfectant:** twist the cap off and toss it, hold your forearm out, tip the bottle and pour it over the arm (which flinches at the sting), stand the bottle back up.
+  - **Bandage:** hold your forearm out, start the roll at the wrist and wind it round three times working up the arm (the roll shrinks, the wrapping builds up on your arm), then pull it tight.
+  - **Zombie Cure Serum:** bring the syringe up, pull the needle cap off and throw it, flick it twice, hold your forearm out, inject, press the plunger down as the serum empties, pull it out.
+- The caps you throw away really fly off and tumble out of view. Each step's sound is re-timed to land on it.
+- Taking care of yourself takes longer, so the motions have room: bandage 3.5 s, disinfectant 3 s, antibiotics 2.5 s, serum 3.5 s.
+- For left-handed players the whole thing is mirrored. With Punchy! installed, Deadwake's hands take over while you use a medical item.
+
 ## 3.4
 
 - **Sound for every medical item**, timed to its animation:

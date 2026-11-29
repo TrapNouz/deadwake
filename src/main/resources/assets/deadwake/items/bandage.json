@@ -30,21 +30,21 @@
         },
         "entries": [
           {
-            "threshold": 12,
+            "threshold": 25,
             "model": {
               "type": "minecraft:model",
               "model": "deadwake:item/bandage_3d_1"
             }
           },
           {
-            "threshold": 22,
+            "threshold": 38,
             "model": {
               "type": "minecraft:model",
               "model": "deadwake:item/bandage_3d_2"
             }
           },
           {
-            "threshold": 32,
+            "threshold": 52,
             "model": {
               "type": "minecraft:model",
               "model": "deadwake:item/bandage_3d_3"
