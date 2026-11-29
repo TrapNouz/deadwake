@@ -5,6 +5,11 @@ version; raising `version` in `gradle.properties` (with a new section below) sta
 
 Versions count 3.1, 3.2 … 3.10, then 4.0, 4.1 … 4.10, then 5.0. Versions before 3.1 used 0.x.y.
 
+## 3.3
+
+- **Works with Punchy!** (first-person animations and visible hands). The 3D medical items show in Punchy!'s hands, and while you use one, Deadwake's own animation plays instead of the item being drawn twice. Punchy! takes over again as soon as you stop. Nothing extra to install; Deadwake still runs the same without Punchy!.
+- More reliable automated tests: a zombie in the daylight test could kill the test player now that day-1 zombies are faster, which made later tests fail. The test keeps the player safe, and the test runner now respawns the player if a test ever kills them by accident.
+
 ## 3.2
 
 - **3D medical items.** Bandages, disinfectant, antibiotics, the Zombie Cure Serum and zombie blood are real 3D objects in your hand, on the ground and in item frames: a cloth roll with a loose end, an amber bottle with a red-cross label, an orange pill bottle, a syringe with a needle and green serum, and a corked vial of blood. The inventory keeps the flat icons so the hotbar stays easy to read.

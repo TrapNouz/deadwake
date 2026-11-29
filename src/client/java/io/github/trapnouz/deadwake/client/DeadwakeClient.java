@@ -9,5 +9,6 @@ public class DeadwakeClient implements ClientModInitializer {
 		ConditionHud.init();
 		MedicalTooltips.init();
 		MedicalAnimations.init();
+		io.github.trapnouz.deadwake.client.compat.PunchyCompat.init();
 	}
 }

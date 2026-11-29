@@ -19,7 +19,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /** While a medical item is being used, the hand holding it plays that item's animation instead of vanilla's. */
-@Mixin(FirstPersonHandsAndItemsRenderer.class)
+@Mixin(value = FirstPersonHandsAndItemsRenderer.class, priority = 500)
 public abstract class FirstPersonMedicalMixin {
 	@Shadow
 	protected abstract void applyItemArmTransform(PoseStack poseStack, HumanoidArm arm, float inverseArmHeight);

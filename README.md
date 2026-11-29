@@ -140,6 +140,11 @@ The medical items are 3D in your hand, and each one has its own animation when y
 
 Medical supplies also turn up in village houses, temples, dungeons, mineshafts, shipwrecks, igloos, outposts, pyramids, jungle temples, strongholds and ancient cities.
 
+## Compatibility
+
+- **Mod Menu** (optional): adds the settings screen.
+- **Punchy!** (first-person animations): works together. The 3D medical items show in Punchy!'s hands, and Deadwake's use animations play while you use them.
+
 ## Settings
 
 Every number lives in `config/deadwake.json`. With [Mod Menu](https://modrinth.com/mod/modmenu) installed (optional), open **Mods → Deadwake →** the settings button to change the main ones in game. Hover over a setting to see what it does. Changes are saved when you close the screen and apply right away in a world you host. On a server, the server's own config file is what counts. After editing the file by hand, use `/deadwake reload`. Changes to vanilla spawn replacement and medical loot need a restart.

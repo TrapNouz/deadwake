@@ -143,6 +143,15 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 	}
 
 	private void resetPlayer() {
+		// A test that killed the player by accident must not break every test after it.
+		boolean dead = this.context.computeOnClient(mc -> mc.gui.screen() instanceof DeathScreen);
+		if (dead) {
+			LOG.warn("player was dead after a test; respawning");
+			// The respawn button only becomes clickable a moment after the death screen opens.
+			this.context.waitTicks(30);
+			this.context.clickScreenButton("deathScreen.respawn");
+			this.context.waitFor(mc -> mc.gui.screen() == null && mc.player != null && mc.player.isAlive(), 600);
+		}
 		this.context.runOnClient(mc -> {
 			if (mc.gui.screen() != null && !(mc.gui.screen() instanceof DeathScreen)) {
 				mc.gui.setScreen(null);
@@ -298,6 +307,8 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 	}
 
 	private void testNoSunBurn() {
+		// Creative, so the zombie (day-1 zombies are quick enough to reach you) leaves the player alone.
+		cmd("gamemode creative @a");
 		cmd("time set 6000");
 		waitTicks(10);
 		int id = onServer(s -> {
