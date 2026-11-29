@@ -3,7 +3,11 @@
 Each version here becomes a GitHub release. Pushing to `main` rebuilds the jar for the current
 version; raising `version` in `gradle.properties` (with a new section below) starts a new release.
 
-## 0.3.0
+Versions count 3.1, 3.2 … 3.10, then 4.0, 4.1 … 4.10, then 5.0. Versions before 3.1 used 0.x.y.
+
+## 3.1
+
+The first release with the new version numbers (3.1, 3.2 … 3.10, then 4.0).
 
 - **A new settings screen.** Frosted dark glass over the blurred game, in the style of OneConfig:
   - A sidebar with Deadwake's icon and version, a search box (Ctrl+F) and six categories with icons. A red highlight glides to the one you pick.

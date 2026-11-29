@@ -195,6 +195,8 @@ Releases are automatic. Every push to `main` is built and tested in a real game 
 - To ship fixes for the current version, just push to `main`: the release's jar is replaced.
 - To start a new version, raise `version` in `gradle.properties` and add a section for it at the top of `CHANGELOG.md`. The next push to `main` creates that release, with the changelog section as its notes.
 
+**Version numbers** go up by one each release, from `.1` to `.10`, then the first number goes up: 3.1, 3.2, 3.3 … 3.9, 3.10, then 4.0, 4.1 … 4.10, then 5.0, and so on. The release step refuses any other format. (Releases before 3.1 used the older 0.x.y numbers.)
+
 ## Contributing
 
 Issues and pull requests are welcome. Please run `./gradlew build runClientGameTest` before opening a pull request; the same checks run on every pull request.

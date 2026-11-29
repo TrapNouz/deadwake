@@ -53,6 +53,9 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 	@Override
 	public void runTest(ClientGameTestContext context) {
 		this.context = context;
+		// A window losing focus would open the pause menu, which freezes the singleplayer server and
+		// with it every timer these checks wait on (this happens on busy CI machines).
+		context.runOnClient(mc -> mc.options.pauseOnLostFocus = false);
 		try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
 			this.server = singleplayer.getServer();
 			singleplayer.getConnection().waitForChunksDownload();
@@ -112,6 +115,8 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 			LOG.info("PASS: {}", name);
 		} catch (Throwable t) {
 			this.failures.add(name + ": " + t.getMessage());
+			LOG.error("state at failure: screen {}, paused {}", (Object) this.context.computeOnClient(mc -> String.valueOf(mc.gui.screen())),
+				(Object) this.context.computeOnClient(mc -> mc.isPaused()));
 			LOG.error("FAIL: {}", name, t);
 		} finally {
 			resetPlayer();
@@ -162,7 +167,7 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 			}
 		});
 		cmd("gamemode survival @a");
-		this.context.waitTicks(5);
+		waitTicks(5);
 	}
 
 	/** Puts an item in the selected hotbar slot and holds right-click until it's used up. */
@@ -172,11 +177,33 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 			p.getInventory().setSelectedSlot(0);
 			p.getInventory().setItem(0, new ItemStack(item));
 		});
-		this.context.waitTicks(5);
+		waitTicks(5);
 		this.context.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(0));
-		this.context.waitTicks(2);
-		this.context.getInput().holdKeyFor(options -> options.keyUse, holdTicks);
-		this.context.waitTicks(5);
+		waitTicks(2);
+		// Hold right-click until the server has really used the item up (it lags behind the client
+		// on slow machines), rather than for a fixed time.
+		this.context.getInput().holdKey(options -> options.keyUse);
+		try {
+			this.server.waitFor(srv -> !player(srv).getInventory().getItem(0).is(item), holdTicks * 6 + 200);
+		} finally {
+			this.context.getInput().releaseKey(options -> options.keyUse);
+		}
+		this.waitTicks(5);
+	}
+
+	/**
+	 * Waits for game ticks on both sides: the client's, and then until the server has also run that
+	 * many. The integrated server can fall behind the client on a slow machine, and most checks here
+	 * are about things the server does on a timer.
+	 */
+	private void waitTicks(int ticks) {
+		int start = onServer(MinecraftServer::getTickCount);
+		this.context.waitTicks(ticks);
+		// Singleplayer pauses the server behind pause screens (like the settings screen).
+		boolean paused = this.context.computeOnClient(mc -> mc.isPaused());
+		if (!paused) {
+			this.server.waitFor(srv -> srv.getTickCount() >= start + ticks, ticks * 10 + 400);
+		}
 	}
 
 	private InfectionData data() {
@@ -185,7 +212,7 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 
 	private void setPlayerPos(double x, double y, double z) {
 		cmd("tp @a " + x + " " + y + " " + z + " 180 15");
-		this.context.waitTicks(5);
+		waitTicks(5);
 	}
 
 	// ------------------------------------------------------------------ tests
@@ -245,7 +272,7 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 
 	private void testTiers() {
 		cmd("time set " + (24000L * 5 + 1000)); // day 6 -> tier 2
-		this.context.waitTicks(60);
+		waitTicks(60);
 		double[] stats = onServer(s -> {
 			ServerPlayer p = player(s);
 			Zombie z = EntityTypes.ZOMBIE.spawn(p.level(), p.blockPosition().offset(6, 0, 0), EntitySpawnReason.COMMAND);
@@ -259,7 +286,7 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 		check(Math.abs(stats[2] - 4) < 1e-6, "day 6 zombie damage should be 4, was " + stats[2]);
 
 		cmd("time set 1000"); // back to day 1: loaded zombies are refreshed
-		this.context.waitTicks(60);
+		waitTicks(60);
 		double speed = onServer(s -> {
 			ServerPlayer p = player(s);
 			Zombie z = p.level().getEntitiesOfClass(Zombie.class, p.getBoundingBox().inflate(16)).getFirst();
@@ -271,14 +298,14 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 
 	private void testNoSunBurn() {
 		cmd("time set 6000");
-		this.context.waitTicks(10);
+		waitTicks(10);
 		int id = onServer(s -> {
 			ServerPlayer p = player(s);
 			Zombie z = EntityTypes.ZOMBIE.spawn(p.level(), p.blockPosition().offset(8, 0, 8), EntitySpawnReason.COMMAND);
 			z.setBaby(false);
 			return z.getId();
 		});
-		this.context.waitTicks(200);
+		waitTicks(200);
 		boolean ok = onServer(s -> {
 			var e = player(s).level().getEntity(id);
 			return e instanceof Zombie z && z.isAlive() && !z.isOnFire() && z.getHealth() >= z.getMaxHealth();
@@ -328,11 +355,11 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 
 	private void testBleedingAndBandage() {
 		cmd("execute as @p run deadwake bleed");
-		this.context.waitTicks(30);
+		waitTicks(30);
 		check(data().bleedTicks() > 0, "player should be bleeding");
 		check(onServer(s -> player(s).hasEffect(ModEffects.BLEEDING)), "Bleeding icon should show");
 		float before = onServer(s -> player(s).getHealth());
-		this.context.waitTicks(180);
+		waitTicks(180);
 		float after = onServer(s -> player(s).getHealth());
 		check(after < before, "bleeding should hurt the player (" + before + " -> " + after + ")");
 		this.context.takeScreenshot("bleeding_hud");
@@ -345,7 +372,7 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 
 	private void testAntibiotics() {
 		cmd("execute as @p run deadwake infect fever");
-		this.context.waitTicks(40);
+		waitTicks(40);
 		check(data().stage() == InfectionStage.FEVER, "should be in fever");
 		check(onServer(s -> player(s).hasEffect(ModEffects.INFECTED)), "Infected icon should show during fever");
 		check(onServer(s -> player(s).hasEffect(MobEffects.HUNGER)), "fever should cause hunger");
@@ -355,21 +382,21 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 		check(!onServer(s -> player(s).hasEffect(ModEffects.INFECTED)), "Infected icon should be removed after cure");
 
 		cmd("execute as @p run deadwake infect sickness");
-		this.context.waitTicks(40);
+		waitTicks(40);
 		check(data().stage() == InfectionStage.SICKNESS, "should be sick");
 		check(onServer(s -> player(s).hasEffect(MobEffects.WEAKNESS)), "sickness should cause weakness");
 		useItem(ModItems.ANTIBIOTICS, 30);
 		check(data().stage() == InfectionStage.FEVER, "antibiotics should push sickness back to fever, was " + data().stage());
 
 		cmd("execute as @p run deadwake infect terminal");
-		this.context.waitTicks(40);
+		waitTicks(40);
 		useItem(ModItems.ANTIBIOTICS, 30);
 		check(data().stage() == InfectionStage.TERMINAL, "antibiotics should not help a terminal infection");
 	}
 
 	private void testSerum() {
 		cmd("execute as @p run deadwake infect terminal");
-		this.context.waitTicks(40);
+		waitTicks(40);
 		check(onServer(s -> player(s).hasEffect(ModEffects.INFECTED)), "terminal infection should show the icon");
 		this.context.takeScreenshot("terminal_hud");
 		useItem(ModItems.ZOMBIE_CURE_SERUM, 70);
@@ -380,9 +407,9 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 
 	private void testMilk() {
 		cmd("execute as @p run deadwake infect sickness");
-		this.context.waitTicks(40);
+		waitTicks(40);
 		useItem(Items.MILK_BUCKET, 50);
-		this.context.waitTicks(30);
+		waitTicks(30);
 		check(data().stage() == InfectionStage.SICKNESS, "milk must not cure the infection");
 		check(onServer(s -> player(s).hasEffect(ModEffects.INFECTED)), "Infected icon should come back after milk");
 	}
@@ -401,7 +428,7 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 			}
 			return 0;
 		});
-		this.context.waitTicks(10);
+		waitTicks(10);
 		found = onServer(s -> {
 			int n = 0;
 			for (ItemEntity item : player(s).level().getEntitiesOfClass(ItemEntity.class, player(s).getBoundingBox().inflate(16))) {
@@ -428,7 +455,7 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 			far.setPersistenceRequired();
 			return new int[] {near.getId(), far.getId()};
 		});
-		this.context.waitTicks(5);
+		waitTicks(5);
 		this.server.runOnServer(s -> {
 			ServerPlayer p = player(s);
 			io.github.trapnouz.deadwake.noise.NoiseSystem.makeNoise(p.level(), p.position(), 20.0);
@@ -436,7 +463,7 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 		// Track the closest each zombie gets: once it arrives it looks around and may wander off again.
 		double[] dist = {Double.MAX_VALUE, Double.MAX_VALUE};
 		for (int i = 0; i < 40; i++) {
-			this.context.waitTicks(10);
+			waitTicks(10);
 			double[] now = onServer(s -> {
 				ServerPlayer p = player(s);
 				var near = p.level().getEntity(ids[0]);
@@ -462,23 +489,23 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 		BlockPos door = hut.offset(0, 0, -5);
 		// Watch from inside the hut, facing the door.
 		cmd("tp @a " + (door.getX() + 1.5) + " " + door.getY() + " " + (door.getZ() - 3.5) + " 0 10");
-		this.context.waitTicks(20);
+		waitTicks(20);
 		this.context.getInput().lookAt(door.above());
-		this.context.waitTicks(160);
+		waitTicks(160);
 		this.context.takeScreenshot("door_cracking_early");
-		this.context.waitTicks(120);
+		waitTicks(120);
 		this.context.takeScreenshot("door_cracking_late");
 		int ticks = 0;
 		boolean broken = false;
 		while (ticks < 1200) {
-			this.context.waitTicks(10);
+			waitTicks(10);
 			ticks += 10;
 			broken = onServer(s -> !(player(s).level().getBlockState(door).getBlock() instanceof DoorBlock));
 			if (broken) {
 				break;
 			}
 		}
-		this.context.waitTicks(30);
+		waitTicks(30);
 		this.context.takeScreenshot("door_broken");
 		check(broken, "12 zombies should break a wooden door within a minute");
 		this.server.runOnServer(s -> {
@@ -502,7 +529,7 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 		int maxNearby = 0;
 		// Poll every 2 ticks so a zombie is measured right where it spawned.
 		for (int i = 0; i < 300; i++) {
-			this.context.waitTicks(2);
+			waitTicks(2);
 			int[] result = onServer(s -> {
 				ServerPlayer p = player(s);
 				List<Zombie> zombies = p.level().getEntitiesOfClass(Zombie.class, p.getBoundingBox().inflate(80));
@@ -541,7 +568,7 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 		BlockPos spawn = onServer(s -> s.overworld().getRespawnData().pos());
 		// A big dark cave far from world spawn, deep underground.
 		setPlayerPos(spawn.getX() + 300.5, 100, spawn.getZ() + 300.5);
-		this.context.waitTicks(40);
+		waitTicks(40);
 		// Works on flat and normal worlds: the cave sits 25 blocks down when there's room,
 		// otherwise it's buried under a thick rock layer.
 		BlockPos c = onServer(s -> {
@@ -567,8 +594,8 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 		cmd("gamerule spawn_mobs true");
 		cmd("time set 6000"); // midday: caves are dark anyway
 		int found = 0;
-		for (int i = 0; i < 30 && found == 0; i++) {
-			this.context.waitTicks(10);
+		for (int i = 0; i < 60 && found == 0; i++) {
+			waitTicks(10);
 			found = onServer(s -> {
 				ServerPlayer p = player(s);
 				int n = 0;
@@ -597,7 +624,7 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 			}
 			return new int[] {cave.getId(), surface.getId()};
 		});
-		this.context.waitTicks(45);
+		waitTicks(45);
 		double[] stats = onServer(s -> {
 			ServerLevel level = player(s).level();
 			Zombie cave = (Zombie) level.getEntity(ids[0]);
@@ -624,7 +651,7 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 			Zombie surface = (Zombie) level.getEntity(ids[1]);
 			cave.teleportTo(surface.getX() + 1, surface.getY(), surface.getZ());
 		});
-		this.context.waitTicks(45);
+		waitTicks(45);
 		double[] after = onServer(s -> {
 			ServerLevel level = player(s).level();
 			Zombie cave = (Zombie) level.getEntity(ids[0]);
@@ -650,7 +677,7 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 			z.yBodyRot = 0.0F;
 			return z.getId();
 		});
-		this.context.waitTicks(5);
+		waitTicks(5);
 		return id;
 	}
 
@@ -671,7 +698,7 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 			p.attack(z);
 		});
 		// Let the attack cooldown recharge so the next swing lands at full strength.
-		this.context.waitTicks(waitAfter);
+		waitTicks(waitAfter);
 	}
 
 	private void testInjuries() {
@@ -679,7 +706,7 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 		BlockPos spawn = onServer(s -> s.overworld().getRespawnData().pos());
 		// Go there first so the chunk is loaded before reading the ground height.
 		setPlayerPos(spawn.getX() + 20.5, 120, spawn.getZ() + 0.5);
-		this.context.waitTicks(20);
+		waitTicks(20);
 		BlockPos top = onServer(s -> s.overworld().getHeightmapPos(
 			net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, spawn.offset(20, 0, 0)));
 		setPlayerPos(top.getX() + 0.5, top.getY(), top.getZ() + 0.5);
@@ -697,7 +724,7 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 			return !(e instanceof Zombie z) || !z.isDeadOrDying() || io.github.trapnouz.deadwake.zombie.ZombieInjuries.get(z).headless();
 		});
 		check(!bodyHeadless, "a killing blow to the body should kill without decapitating");
-		this.context.waitTicks(30);
+		waitTicks(30);
 
 		// A killing blow to the head does, and the helmet falls off.
 		int head = frozenZombieInFront();
@@ -715,7 +742,7 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 		});
 		check(headResult[0], "a killing blow to the head should decapitate the zombie");
 		check(headResult[1], "the helmet should fall off with the head");
-		this.context.waitTicks(40);
+		waitTicks(40);
 
 		// Hard blows to an arm cut it off (the chance is random, so swing a few times).
 		int arms = frozenZombieInFront();
@@ -724,7 +751,7 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 			p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND_SWORD));
 			((Zombie) p.level().getEntity(arms)).setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_SHOVEL));
 		});
-		this.context.waitTicks(3);
+		waitTicks(3);
 		boolean rightGone = false;
 		boolean leftGone = false;
 		for (int i = 0; i < 40 && !(rightGone && leftGone); i++) {
@@ -764,7 +791,7 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 			p.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, z.position().add(0, 1.2, 0));
 		});
 		this.context.runOnClient(mc -> { if (!mc.gui.hud.isHidden()) mc.gui.hud.toggle(); });
-		this.context.waitTicks(40);
+		waitTicks(40);
 		this.context.takeScreenshot("zombie_armless_bloodied");
 		this.context.runOnClient(mc -> { if (mc.gui.hud.isHidden()) mc.gui.hud.toggle(); });
 	}
@@ -774,7 +801,7 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 		cmd("gamemode survival @a");
 		BlockPos spawn = onServer(s -> s.overworld().getRespawnData().pos());
 		setPlayerPos(spawn.getX() - 19.5, 120, spawn.getZ() + 0.5);
-		this.context.waitTicks(20);
+		waitTicks(20);
 		BlockPos top = onServer(s -> s.overworld().getHeightmapPos(
 			net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, spawn.offset(-20, 0, 0)));
 		cmd("fill " + (top.getX() - 6) + " " + (top.getY() - 1) + " " + (top.getZ() - 8) + " " + (top.getX() + 6) + " "
@@ -799,9 +826,9 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 			return new double[] {z.getX(), z.getY(), z.getZ()};
 		});
 		cmd("tp @a " + (zp[0] + 4.5) + " " + (zp[1] + 1.2) + " " + (zp[2] - 1.0) + " facing " + zp[0] + " " + (zp[1] + 0.4) + " " + (zp[2] - 1.0));
-		this.context.waitTicks(5);
+		waitTicks(5);
 		this.context.takeScreenshot("death_falling");
-		this.context.waitTicks(9);
+		waitTicks(9);
 		this.context.takeScreenshot("death_landed");
 
 		int[] parts = onServer(s -> {
@@ -816,7 +843,7 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 		boolean fell = onServer(s -> player(s).level().getEntity(id).getAttached(io.github.trapnouz.deadwake.zombie.ZombieInjuries.DEATH_FALL) != null);
 		check(fell, "the fall direction should be recorded");
 
-		this.context.waitTicks(40);
+		waitTicks(40);
 		this.context.takeScreenshot("death_corpse");
 		int deathTime = onServer(s -> {
 			var e = player(s).level().getEntity(id);
@@ -831,7 +858,7 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 		LOG.info("head landed={} speed={} distance from body={}", head[0], head[1], head[2]);
 		check(head[0] == 1 && head[1] < 0.05, "the head should come to rest on the ground");
 		check(head[2] > 0.5, "the head should have flown away from the body, only " + head[2]);
-		this.context.waitTicks(40);
+		waitTicks(40);
 		boolean gone = onServer(s -> player(s).level().getEntity(id) == null);
 		check(gone, "the corpse should disappear after " + io.github.trapnouz.deadwake.zombie.ZombieInjuries.CORPSE_TICKS + " ticks");
 
@@ -850,7 +877,7 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 			Zombie z = (Zombie) p.level().getEntity(armZombie);
 			io.github.trapnouz.deadwake.zombie.ZombieInjuries.severArm(p.level(), z, true, z.position().add(0, 1.2, 0));
 		});
-		this.context.waitTicks(60);
+		waitTicks(60);
 		boolean[] arm = onServer(s -> {
 			ServerPlayer p = player(s);
 			var list = p.level().getEntitiesOfClass(io.github.trapnouz.deadwake.zombie.BodyPartEntity.class, p.getBoundingBox().inflate(16));
@@ -870,7 +897,7 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 			InfectionManager.set(p, InfectionManager.get(p).withWound(InfectionData.SCRATCH, DeadwakeConfig.get().woundOpenTicks));
 			InfectionManager.syncIndicators(p, InfectionManager.get(p));
 		});
-		this.context.waitTicks(5);
+		waitTicks(5);
 		int scratch = this.context.computeOnClient(mc -> {
 			var e = mc.player.getEffect(ModEffects.SCRATCHED);
 			return e == null ? -1 : e.getDuration();
@@ -888,7 +915,7 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 			InfectionManager.forceBleed(p, 900);
 			InfectionManager.forceInfect(p, DeadwakeConfig.get().infectionFeverStartTicks + 100);
 		});
-		this.context.waitTicks(5);
+		waitTicks(5);
 		int[] timers = this.context.computeOnClient(mc -> new int[] {
 			mc.player.hasEffect(ModEffects.BLEEDING) ? mc.player.getEffect(ModEffects.BLEEDING).getDuration() : -1,
 			mc.player.hasEffect(ModEffects.INFECTED) ? mc.player.getEffect(ModEffects.INFECTED).getDuration() : -1,
@@ -897,12 +924,12 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 		check(timers[0] > 800 && timers[0] <= 900, "bleeding should count down from 45 s, got " + timers[0]);
 		check(Math.abs(timers[1] - toSickness) < 60, "the Infected timer should count to the next stage (" + toSickness + "), got " + timers[1]);
 		check(timers[2] == 1, "a laceration should show");
-		this.context.waitTicks(10);
+		waitTicks(10);
 		this.context.takeScreenshot("hud_conditions");
 
 		// Hovering the effect in the inventory explains it.
 		this.context.runOnClient(mc -> mc.gui.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player)));
-		this.context.waitTicks(5);
+		waitTicks(5);
 		double[] hover = this.context.computeOnClient(mc -> {
 			var screen = mc.gui.screen();
 			double scale = mc.getWindow().getGuiScale();
@@ -911,12 +938,12 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 			return new double[] {(left + 176 + 2 + 12) * scale, (top + 12) * scale, (left + 8 + 8) * scale, (top + 142 + 8) * scale};
 		});
 		this.context.getInput().setCursorPos(hover[0], hover[1]);
-		this.context.waitTicks(5);
+		waitTicks(5);
 		this.context.takeScreenshot("hud_effect_tooltip");
 		this.server.runOnServer(s -> player(s).getInventory().setItem(0, new ItemStack(ModItems.ANTIBIOTICS)));
-		this.context.waitTicks(5);
+		waitTicks(5);
 		this.context.getInput().setCursorPos(hover[2], hover[3]);
-		this.context.waitTicks(5);
+		waitTicks(5);
 		this.context.takeScreenshot("hud_item_tooltip");
 		this.context.runOnClient(mc -> mc.gui.setScreen(null));
 
@@ -977,12 +1004,12 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 			EntityTypes.CREEPER.spawn(p.level(), p.blockPosition().offset(5, 0, -8), EntitySpawnReason.COMMAND).setNoAi(true);
 			return out;
 		});
-		this.context.waitTicks(30);
+		waitTicks(30);
 		Integer threat = this.context.computeOnClient(mc -> mc.level.getEntity(ids[0]).getAttached(io.github.trapnouz.deadwake.zombie.CaveZombies.THREAT));
 		check(threat != null && threat == 1, "a day-1 surface zombie should have danger 1 on the client, got " + threat);
 		this.context.runOnClient(mc -> { if (!mc.gui.hud.isHidden()) mc.gui.hud.toggle(); });
 		this.context.getInput().lookAt(onServer(s -> player(s).blockPosition().offset(0, 2, -5)));
-		this.context.waitTicks(10);
+		waitTicks(10);
 		this.context.takeScreenshot("health_bars");
 		this.context.runOnClient(mc -> { if (mc.gui.hud.isHidden()) mc.gui.hud.toggle(); });
 		this.server.runOnServer(s -> {
@@ -1014,10 +1041,10 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 				throw new RuntimeException(e);
 			}
 		});
-		this.context.waitTicks(10);
+		waitTicks(10);
 		boolean open = this.context.computeOnClient(mc -> mc.gui.screen() instanceof io.github.trapnouz.deadwake.client.DeadwakeConfigScreen);
 		check(open, "the Deadwake settings screen should open");
-		this.context.waitTicks(10);
+		waitTicks(10);
 		this.context.takeScreenshot("modmenu_settings");
 
 		// Real mouse input: click a switch, drag a slider, then reset the slider with its arrow.
@@ -1029,35 +1056,35 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 		check(toggle != null, "the No Baby Zombies switch should be on screen");
 		this.context.getInput().setCursorPos((toggle[0] + 12) * scale, toggle[1] * scale);
 		this.context.getInput().pressMouse(0);
-		this.context.waitTicks(10);
+		waitTicks(10);
 		check(cfg.noBabyZombies != babiesBefore, "clicking the switch should flip the setting");
 		this.context.getInput().pressMouse(0);
-		this.context.waitTicks(10);
+		waitTicks(10);
 		check(cfg.noBabyZombies == babiesBefore, "clicking again should flip it back");
 
 		this.context.runOnClient(mc -> ((io.github.trapnouz.deadwake.client.DeadwakeConfigScreen) mc.gui.screen()).scrollTo("headDropChance"));
-		this.context.waitTicks(15);
+		waitTicks(15);
 		int[] slider = this.context.computeOnClient(mc -> ((io.github.trapnouz.deadwake.client.DeadwakeConfigScreen) mc.gui.screen()).controlBounds("headDropChance"));
 		check(slider != null, "the Head Drop slider should be on screen");
 		this.context.getInput().setCursorPos((slider[0] + 2) * scale, (slider[1] + 4) * scale);
 		this.context.getInput().holdMouse(0);
-		this.context.waitTicks(2);
+		waitTicks(2);
 		this.context.getInput().setCursorPos((slider[0] + (slider[2] - slider[0]) * 0.75) * scale, (slider[1] + 4) * scale);
-		this.context.waitTicks(2);
+		waitTicks(2);
 		this.context.getInput().releaseMouse(0);
-		this.context.waitTicks(15);
+		waitTicks(15);
 		LOG.info("head drop after drag: {}", cfg.headDropChance);
 		check(Math.abs(cfg.headDropChance - 0.75) < 0.03, "dragging the slider to 3/4 should set about 75%, got " + cfg.headDropChance);
 		this.context.takeScreenshot("modmenu_changed");
 		// The reset arrow sits 16px left of the slider track.
 		this.context.getInput().setCursorPos((slider[0] - 13) * scale, (slider[1] + 3) * scale);
 		this.context.getInput().pressMouse(0);
-		this.context.waitTicks(5);
+		waitTicks(5);
 		check(Math.abs(cfg.headDropChance - headBefore) < 1e-9, "the reset arrow should restore the default, got " + cfg.headDropChance);
 
 		// Switching category and searching.
 		this.context.runOnClient(mc -> ((io.github.trapnouz.deadwake.client.DeadwakeConfigScreen) mc.gui.screen()).selectCategory("caves"));
-		this.context.waitTicks(15);
+		waitTicks(15);
 		this.context.takeScreenshot("modmenu_caves");
 		this.context.getInput().pressKey(options -> options.keyChat); // harmless: no chat opens in a screen
 		this.context.runOnClient(mc -> {
@@ -1065,7 +1092,7 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 			screen.setFocused(screen.children().getFirst());
 		});
 		this.context.getInput().typeChars("door");
-		this.context.waitTicks(15);
+		waitTicks(15);
 		this.context.takeScreenshot("modmenu_search");
 		boolean stillOpen = this.context.computeOnClient(mc -> mc.gui.screen() instanceof io.github.trapnouz.deadwake.client.DeadwakeConfigScreen);
 		check(stillOpen, "typing in search must not close the screen");
@@ -1076,7 +1103,7 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 			DeadwakeConfig.get().healthBarRange = 31.0;
 			mc.gui.screen().onClose();
 		});
-		this.context.waitTicks(5);
+		waitTicks(5);
 		String saved = java.nio.file.Files.readString(DeadwakeConfig.path());
 		DeadwakeConfig.get().healthBarRange = before;
 		DeadwakeConfig.save();
@@ -1091,9 +1118,9 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 				throw new RuntimeException(e);
 			}
 		});
-		this.context.waitTicks(10);
+		waitTicks(10);
 		this.context.getInput().typeChars("deadwake");
-		this.context.waitTicks(10);
+		waitTicks(10);
 		this.context.takeScreenshot("modmenu_list");
 		this.context.runOnClient(mc -> mc.gui.setScreen(null));
 	}
@@ -1110,17 +1137,17 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 		});
 		cmd("execute as @p run deadwake infect dying");
 		this.context.waitFor(mc -> mc.gui.screen() instanceof DeathScreen, 2400);
-		this.context.waitTicks(20);
+		waitTicks(20);
 		this.context.takeScreenshot("death_screen");
 
 		net.minecraft.world.phys.Vec3 deathPos = onServer(s -> player(s).position());
 		// The death chunk unloads while the player is on the death screen; look after respawning.
-		this.context.waitTicks(30);
+		waitTicks(30);
 		this.context.clickScreenButton("deathScreen.respawn");
 		this.context.waitFor(mc -> mc.gui.screen() == null && mc.player != null && mc.player.isAlive(), 600);
 		cmd("gamemode spectator @a");
 		cmd("tp @a " + deathPos.x + " " + (deathPos.y + 3) + " " + (deathPos.z + 4) + " 180 30");
-		this.context.waitTicks(40);
+		waitTicks(40);
 		this.context.takeScreenshot("risen_zombie");
 		String[] report = onServer(s -> {
 			ServerPlayer p = player(s);
