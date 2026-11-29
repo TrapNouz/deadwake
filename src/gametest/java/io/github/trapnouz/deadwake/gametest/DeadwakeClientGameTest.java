@@ -1017,7 +1017,58 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 		this.context.waitTicks(10);
 		boolean open = this.context.computeOnClient(mc -> mc.gui.screen() instanceof io.github.trapnouz.deadwake.client.DeadwakeConfigScreen);
 		check(open, "the Deadwake settings screen should open");
+		this.context.waitTicks(10);
 		this.context.takeScreenshot("modmenu_settings");
+
+		// Real mouse input: click a switch, drag a slider, then reset the slider with its arrow.
+		DeadwakeConfig cfg = DeadwakeConfig.get();
+		boolean babiesBefore = cfg.noBabyZombies;
+		double headBefore = cfg.headDropChance;
+		double scale = this.context.computeOnClient(mc -> mc.getWindow().getGuiScale());
+		int[] toggle = this.context.computeOnClient(mc -> ((io.github.trapnouz.deadwake.client.DeadwakeConfigScreen) mc.gui.screen()).controlBounds("noBabyZombies"));
+		check(toggle != null, "the No Baby Zombies switch should be on screen");
+		this.context.getInput().setCursorPos((toggle[0] + 12) * scale, toggle[1] * scale);
+		this.context.getInput().pressMouse(0);
+		this.context.waitTicks(10);
+		check(cfg.noBabyZombies != babiesBefore, "clicking the switch should flip the setting");
+		this.context.getInput().pressMouse(0);
+		this.context.waitTicks(10);
+		check(cfg.noBabyZombies == babiesBefore, "clicking again should flip it back");
+
+		this.context.runOnClient(mc -> ((io.github.trapnouz.deadwake.client.DeadwakeConfigScreen) mc.gui.screen()).scrollTo("headDropChance"));
+		this.context.waitTicks(15);
+		int[] slider = this.context.computeOnClient(mc -> ((io.github.trapnouz.deadwake.client.DeadwakeConfigScreen) mc.gui.screen()).controlBounds("headDropChance"));
+		check(slider != null, "the Head Drop slider should be on screen");
+		this.context.getInput().setCursorPos((slider[0] + 2) * scale, (slider[1] + 4) * scale);
+		this.context.getInput().holdMouse(0);
+		this.context.waitTicks(2);
+		this.context.getInput().setCursorPos((slider[0] + (slider[2] - slider[0]) * 0.75) * scale, (slider[1] + 4) * scale);
+		this.context.waitTicks(2);
+		this.context.getInput().releaseMouse(0);
+		this.context.waitTicks(15);
+		LOG.info("head drop after drag: {}", cfg.headDropChance);
+		check(Math.abs(cfg.headDropChance - 0.75) < 0.03, "dragging the slider to 3/4 should set about 75%, got " + cfg.headDropChance);
+		this.context.takeScreenshot("modmenu_changed");
+		// The reset arrow sits 16px left of the slider track.
+		this.context.getInput().setCursorPos((slider[0] - 13) * scale, (slider[1] + 3) * scale);
+		this.context.getInput().pressMouse(0);
+		this.context.waitTicks(5);
+		check(Math.abs(cfg.headDropChance - headBefore) < 1e-9, "the reset arrow should restore the default, got " + cfg.headDropChance);
+
+		// Switching category and searching.
+		this.context.runOnClient(mc -> ((io.github.trapnouz.deadwake.client.DeadwakeConfigScreen) mc.gui.screen()).selectCategory("caves"));
+		this.context.waitTicks(15);
+		this.context.takeScreenshot("modmenu_caves");
+		this.context.getInput().pressKey(options -> options.keyChat); // harmless: no chat opens in a screen
+		this.context.runOnClient(mc -> {
+			var screen = (io.github.trapnouz.deadwake.client.DeadwakeConfigScreen) mc.gui.screen();
+			screen.setFocused(screen.children().getFirst());
+		});
+		this.context.getInput().typeChars("door");
+		this.context.waitTicks(15);
+		this.context.takeScreenshot("modmenu_search");
+		boolean stillOpen = this.context.computeOnClient(mc -> mc.gui.screen() instanceof io.github.trapnouz.deadwake.client.DeadwakeConfigScreen);
+		check(stillOpen, "typing in search must not close the screen");
 
 		// Changes are written to config/deadwake.json when the screen closes.
 		double before = DeadwakeConfig.get().healthBarRange;

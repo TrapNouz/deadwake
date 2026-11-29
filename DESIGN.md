@@ -147,6 +147,7 @@ State lives in a Fabric **data attachment** on the player (persistent and synced
 | 12 | Physics death fall and flying body parts | Done |
 | 13 | Wound HUD with timers, effect and item tooltips, health bars with danger skulls, no baby zombies | Done |
 | 14 | Mod Menu entry, icon and in-game settings screen | Done |
+| 15 | Glass settings screen: sidebar, search, cards, animated controls | Done |
 
 Trapdoors and fence gates are not breakable yet; zombies treat them as walls.
 

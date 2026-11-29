@@ -3,6 +3,16 @@
 Each version here becomes a GitHub release. Pushing to `main` rebuilds the jar for the current
 version; raising `version` in `gradle.properties` (with a new section below) starts a new release.
 
+## 0.3.0
+
+- **A new settings screen.** Frosted dark glass over the blurred game, in the style of OneConfig:
+  - A sidebar with Deadwake's icon and version, a search box (Ctrl+F) and six categories with icons. A red highlight glides to the one you pick.
+  - Every setting is its own card with a short description, a sliding switch or a draggable slider, and tags for settings that need a restart or only change your screen.
+  - Changed settings show a reset arrow; "Reset page" resets the whole category.
+  - Search finds settings by name or description across every category.
+  - Smooth everything: the panel fades and grows in, pages and cards slide in, cards light up under the mouse, switches slide, sliders ease and scrolling glides.
+- Still opened from Mod Menu (Mods → Deadwake → settings button), still optional, and nothing else to install.
+
 ## 0.2.0
 
 - **Mod Menu support.** Deadwake shows up in Mod Menu (and mod lists that use its API) with its icon, description and links, and has a **settings screen**: zombies, caves, spawning, hordes and doors, wounds and infection, and health bars. Hover over a setting to see what it does. Changes are saved when you close the screen and apply right away in a world you host.
