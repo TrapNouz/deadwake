@@ -1,0 +1,85 @@
+{
+  "item.medical.bandage_tear": {
+    "subtitle": "subtitles.deadwake.item.medical.bandage_tear",
+    "sounds": [
+      "deadwake:item/medical/bandage_tear_1",
+      "deadwake:item/medical/bandage_tear_2",
+      "deadwake:item/medical/bandage_tear_3"
+    ]
+  },
+  "item.medical.bandage_wrap": {
+    "subtitle": "subtitles.deadwake.item.medical.bandage_wrap",
+    "sounds": [
+      "deadwake:item/medical/bandage_wrap_1",
+      "deadwake:item/medical/bandage_wrap_2",
+      "deadwake:item/medical/bandage_wrap_3"
+    ]
+  },
+  "item.medical.bandage_tighten": {
+    "subtitle": "subtitles.deadwake.item.medical.bandage_tighten",
+    "sounds": [
+      "deadwake:item/medical/bandage_tighten_1",
+      "deadwake:item/medical/bandage_tighten_2",
+      "deadwake:item/medical/bandage_tighten_3"
+    ]
+  },
+  "item.medical.disinfectant_uncap": {
+    "subtitle": "subtitles.deadwake.item.medical.disinfectant_uncap",
+    "sounds": [
+      "deadwake:item/medical/disinfectant_uncap_1",
+      "deadwake:item/medical/disinfectant_uncap_2",
+      "deadwake:item/medical/disinfectant_uncap_3"
+    ]
+  },
+  "item.medical.disinfectant_pour": {
+    "subtitle": "subtitles.deadwake.item.medical.disinfectant_pour",
+    "sounds": [
+      "deadwake:item/medical/disinfectant_pour_1",
+      "deadwake:item/medical/disinfectant_pour_2",
+      "deadwake:item/medical/disinfectant_pour_3"
+    ]
+  },
+  "item.medical.antibiotics_rattle": {
+    "subtitle": "subtitles.deadwake.item.medical.antibiotics_rattle",
+    "sounds": [
+      "deadwake:item/medical/antibiotics_rattle_1",
+      "deadwake:item/medical/antibiotics_rattle_2",
+      "deadwake:item/medical/antibiotics_rattle_3"
+    ]
+  },
+  "item.medical.antibiotics_swallow": {
+    "subtitle": "subtitles.deadwake.item.medical.antibiotics_swallow",
+    "sounds": [
+      "deadwake:item/medical/antibiotics_swallow_1",
+      "deadwake:item/medical/antibiotics_swallow_2",
+      "deadwake:item/medical/antibiotics_swallow_3"
+    ]
+  },
+  "item.medical.serum_flick": {
+    "subtitle": "subtitles.deadwake.item.medical.serum_flick",
+    "sounds": [
+      "deadwake:item/medical/serum_flick_1",
+      "deadwake:item/medical/serum_flick_2",
+      "deadwake:item/medical/serum_flick_3"
+    ]
+  },
+  "item.medical.serum_inject": {
+    "subtitle": "subtitles.deadwake.item.medical.serum_inject",
+    "sounds": [
+      "deadwake:item/medical/serum_inject_1",
+      "deadwake:item/medical/serum_inject_2",
+      "deadwake:item/medical/serum_inject_3"
+    ]
+  },
+  "item.medical.serum_withdraw": {
+    "subtitle": "subtitles.deadwake.item.medical.serum_withdraw",
+    "sounds": [
+      "deadwake:item/medical/serum_withdraw_1",
+      "deadwake:item/medical/serum_withdraw_2",
+      "deadwake:item/medical/serum_withdraw_3"
+    ]
+  },
+  "item.medical.silent": {
+    "sounds": []
+  }
+}

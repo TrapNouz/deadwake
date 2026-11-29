@@ -5,6 +5,16 @@ version; raising `version` in `gradle.properties` (with a new section below) sta
 
 Versions count 3.1, 3.2 … 3.10, then 4.0, 4.1 … 4.10, then 5.0. Versions before 3.1 used 0.x.y.
 
+## 3.4
+
+- **Sound for every medical item**, timed to its animation:
+  - **Bandage:** the cloth tears, three swishes as it's wound round your arm, then a tug and creak as it's pulled tight.
+  - **Disinfectant:** the cap clicks open, then it glugs out onto the wound and fizzes.
+  - **Antibiotics:** pills rattle as the bottle is shaken, then a gulp.
+  - **Zombie Cure Serum:** two glass ticks as it's flicked, a prick and a squeaking plunger with the serum hissing through, then a click as it's pulled out.
+- Each sound has three variations and a slight random pitch, so repeated use doesn't sound copied. Other players hear them from where you stand. The old repeating eat/drink noise is gone.
+- Subtitles for all of them. The sounds are made from scratch by `tools/generate_medical_sounds.py`, so there's nothing to credit or license.
+
 ## 3.3
 
 - **Works with Punchy!** (first-person animations and visible hands). The 3D medical items show in Punchy!'s hands, and while you use one, Deadwake's own animation plays instead of the item being drawn twice. Punchy! takes over again as soon as you stop. Nothing extra to install; Deadwake still runs the same without Punchy!.

@@ -3,6 +3,7 @@ package io.github.trapnouz.deadwake.item;
 import io.github.trapnouz.deadwake.infection.InfectionData;
 import io.github.trapnouz.deadwake.infection.InfectionManager;
 import io.github.trapnouz.deadwake.infection.InfectionStage;
+import io.github.trapnouz.deadwake.registry.ModSounds;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -30,6 +31,45 @@ public class MedicalItem extends Item {
 	public MedicalItem(Kind kind, Properties properties) {
 		super(properties);
 		this.kind = kind;
+	}
+
+	/**
+	 * Sounds timed to the use animation (the client's MedicalAnimations): each one plays on the tick
+	 * its moment happens, from the player's position, so people nearby hear it in 3D. Ticks are
+	 * counted from the start of use.
+	 */
+	private static final java.util.Map<Kind, int[][]> SOUND_CUES = java.util.Map.of(
+		// tear the bandage, three turns round the arm, pull it tight
+		Kind.BANDAGE, new int[][] {{1, 0}, {9, 1}, {19, 1}, {29, 1}, {37, 2}},
+		// open the cap, then pour as the bottle tips over
+		Kind.DISINFECTANT, new int[][] {{1, 0}, {12, 1}},
+		// shake, then tip back and swallow
+		Kind.ANTIBIOTICS, new int[][] {{0, 0}, {14, 1}},
+		// two flicks, the needle in and the plunger down, then out
+		Kind.SERUM, new int[][] {{11, 0}, {15, 0}, {20, 1}, {44, 2}});
+
+	@Override
+	public void onUseTick(Level level, LivingEntity entity, ItemStack stack, int ticksRemaining) {
+		if (level.isClientSide()) {
+			return;
+		}
+		int used = stack.getUseDuration(entity) - ticksRemaining;
+		for (int[] cue : SOUND_CUES.get(this.kind)) {
+			if (cue[0] == used) {
+				net.minecraft.core.Holder<net.minecraft.sounds.SoundEvent> sound = soundFor(this.kind, cue[1]);
+				float pitch = 0.94F + entity.getRandom().nextFloat() * 0.12F;
+				level.playSound(null, entity.getX(), entity.getEyeY() - 0.4, entity.getZ(), sound, net.minecraft.sounds.SoundSource.PLAYERS, 0.9F, pitch);
+			}
+		}
+	}
+
+	private static net.minecraft.core.Holder<net.minecraft.sounds.SoundEvent> soundFor(Kind kind, int step) {
+		return switch (kind) {
+			case BANDAGE -> step == 0 ? ModSounds.BANDAGE_TEAR : step == 1 ? ModSounds.BANDAGE_WRAP : ModSounds.BANDAGE_TIGHTEN;
+			case DISINFECTANT -> step == 0 ? ModSounds.DISINFECTANT_UNCAP : ModSounds.DISINFECTANT_POUR;
+			case ANTIBIOTICS -> step == 0 ? ModSounds.ANTIBIOTICS_RATTLE : ModSounds.ANTIBIOTICS_SWALLOW;
+			case SERUM -> step == 0 ? ModSounds.SERUM_FLICK : step == 1 ? ModSounds.SERUM_INJECT : ModSounds.SERUM_WITHDRAW;
+		};
 	}
 
 	@Override

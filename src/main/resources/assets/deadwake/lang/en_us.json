@@ -124,5 +124,15 @@
   "config.deadwake.tag.restart": "RESTART",
   "config.deadwake.tag.client": "YOUR SCREEN",
   "config.deadwake.resetPage": "Reset page",
-  "config.deadwake.resetAll": "Reset shown"
+  "config.deadwake.resetAll": "Reset shown",
+  "subtitles.deadwake.item.medical.bandage_tear": "Bandage tears",
+  "subtitles.deadwake.item.medical.bandage_wrap": "Bandage wraps",
+  "subtitles.deadwake.item.medical.bandage_tighten": "Bandage tightens",
+  "subtitles.deadwake.item.medical.disinfectant_uncap": "Bottle opens",
+  "subtitles.deadwake.item.medical.disinfectant_pour": "Disinfectant pours",
+  "subtitles.deadwake.item.medical.antibiotics_rattle": "Pills rattle",
+  "subtitles.deadwake.item.medical.antibiotics_swallow": "Pills swallowed",
+  "subtitles.deadwake.item.medical.serum_flick": "Syringe flicked",
+  "subtitles.deadwake.item.medical.serum_inject": "Serum injected",
+  "subtitles.deadwake.item.medical.serum_withdraw": "Syringe withdrawn"
 }

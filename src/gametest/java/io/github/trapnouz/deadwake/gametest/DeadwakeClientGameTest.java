@@ -86,6 +86,7 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 			run("wounds show with timers, tooltips explain them, no baby zombies, health bars", this::testHudAndBars);
 			run("Mod Menu lists Deadwake and opens its settings, which save", this::testModMenu);
 			run("medical items are 3D and animate when used", this::testMedicalAnimations);
+			run("medical sounds play on the animation's beats", this::testMedicalSounds);
 			run("infected death rises as a zombie without duplicating gear", this::testDeathAndRise);
 		}
 
@@ -1197,6 +1198,71 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 		});
 		waitTicks(10);
 		this.context.takeScreenshot("medical_hotbar");
+	}
+
+
+	/**
+	 * Uses one medical item all the way through, taking a screenshot every tick (frames for the
+	 * sound demo video), and returns the Deadwake sounds the server played with their use tick.
+	 */
+	private List<SoundLog.Played> useAndRecord(Item item, String name) {
+		this.server.runOnServer(s -> {
+			ServerPlayer p = player(s);
+			p.getInventory().setSelectedSlot(0);
+			p.getInventory().setItem(0, new ItemStack(item));
+		});
+		waitTicks(10);
+		this.context.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(0));
+		waitTicks(2);
+		SoundLog.PLAYED.clear();
+		this.context.getInput().holdKey(options -> options.keyUse);
+		try {
+			for (int frame = 0; frame < 80; frame++) {
+				int useTicks = this.context.computeOnClient(mc -> mc.player.isUsingItem() ? mc.player.getTicksUsingItem() : -1);
+				this.context.takeScreenshot("sound_" + name + "_" + String.format(java.util.Locale.ROOT, "%03d", frame));
+				LOG.info("FRAME {} {} {}", name, frame, useTicks);
+				if (useTicks < 0 && frame > 5) {
+					break;
+				}
+				// One client tick per frame (not waitTicks, which also waits for the server and so
+				// lets the client run on), giving a frame for every tick of the animation.
+				this.context.waitTicks(1);
+			}
+		} finally {
+			this.context.getInput().releaseKey(options -> options.keyUse);
+		}
+		waitTicks(5);
+		// The silent placeholder stands in for vanilla's repeating eat/drink sound; skip it.
+		List<SoundLog.Played> played = new ArrayList<>(SoundLog.PLAYED.stream().filter(p -> !p.id().endsWith(".silent")).toList());
+		for (SoundLog.Played p : played) {
+			LOG.info("SOUND {} {} {}", name, p.id(), p.useTicks());
+		}
+		return played;
+	}
+
+	/** Checks the sounds came in this order, each within a tick of its beat. */
+	private static void checkCues(List<SoundLog.Played> played, String item, Object... cues) {
+		check(played.size() == cues.length / 2, item + " should play " + cues.length / 2 + " sounds, played " + played);
+		for (int i = 0; i < played.size(); i++) {
+			String id = "deadwake:item.medical." + cues[i * 2];
+			int tick = (Integer) cues[i * 2 + 1];
+			SoundLog.Played p = played.get(i);
+			check(p.id().equals(id) && Math.abs(p.useTicks() - tick) <= 1,
+				item + " sound " + (i + 1) + " should be " + id + " at tick " + tick + ", was " + p);
+		}
+	}
+
+	private void testMedicalSounds() {
+		cmd("gamemode survival @a");
+		cmd("time set 6000");
+		checkCues(useAndRecord(ModItems.BANDAGE, "bandage"), "bandage",
+			"bandage_tear", 1, "bandage_wrap", 9, "bandage_wrap", 19, "bandage_wrap", 29, "bandage_tighten", 37);
+		checkCues(useAndRecord(ModItems.DISINFECTANT, "disinfectant"), "disinfectant",
+			"disinfectant_uncap", 1, "disinfectant_pour", 12);
+		checkCues(useAndRecord(ModItems.ANTIBIOTICS, "antibiotics"), "antibiotics",
+			"antibiotics_rattle", 0, "antibiotics_swallow", 14);
+		checkCues(useAndRecord(ModItems.ZOMBIE_CURE_SERUM, "serum"), "serum",
+			"serum_flick", 11, "serum_flick", 15, "serum_inject", 20, "serum_withdraw", 44);
 	}
 
 	private void testDeathAndRise() {

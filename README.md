@@ -138,6 +138,8 @@ The medical items are 3D in your hand, and each one has its own animation when y
 
 ![Using a bandage, disinfectant, antibiotics and the serum](docs/screenshots/medical_animations.png)
 
+Each one has its own sounds, timed to the animation: the bandage tears, swishes round your arm and is pulled tight; the disinfectant cap clicks open and the liquid glugs and fizzes on the wound; the pills rattle before you swallow; the syringe is flicked, pricks, and its plunger squeaks down. [Watch and listen (12 s video)](docs/media/medical_sounds.mp4).
+
 Medical supplies also turn up in village houses, temples, dungeons, mineshafts, shipwrecks, igloos, outposts, pyramids, jungle temples, strongholds and ancient cities.
 
 ## Compatibility

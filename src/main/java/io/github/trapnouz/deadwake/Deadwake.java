@@ -39,6 +39,7 @@ public class Deadwake implements ModInitializer {
 	public void onInitialize() {
 		DeadwakeConfig.load();
 		ModEffects.init();
+		io.github.trapnouz.deadwake.registry.ModSounds.init();
 		ModItems.init();
 		io.github.trapnouz.deadwake.registry.ModEntities.init();
 		InfectionManager.init();

@@ -7,7 +7,6 @@ import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemUseAnimation;
@@ -21,7 +20,7 @@ public final class ModItems {
 	public static final Item BANDAGE = register("bandage",
 		p -> new MedicalItem(MedicalItem.Kind.BANDAGE, p),
 		new Item.Properties().stacksTo(16).component(net.minecraft.core.component.DataComponents.CONSUMABLE,
-			Consumable.builder().consumeSeconds(2.0F).animation(ItemUseAnimation.NONE).sound(SoundEvents.ARMOR_EQUIP_LEATHER).hasConsumeParticles(false).build()));
+			Consumable.builder().consumeSeconds(2.0F).animation(ItemUseAnimation.NONE).sound(ModSounds.SILENT).hasConsumeParticles(false).build()));
 	public static final Item DISINFECTANT = register("disinfectant",
 		p -> new MedicalItem(MedicalItem.Kind.DISINFECTANT, p),
 		new Item.Properties().stacksTo(16).craftRemainder(Items.GLASS_BOTTLE).usingConvertsTo(Items.GLASS_BOTTLE)
@@ -30,7 +29,7 @@ public final class ModItems {
 		p -> new MedicalItem(MedicalItem.Kind.ANTIBIOTICS, p),
 		new Item.Properties().stacksTo(16).rarity(Rarity.UNCOMMON)
 			.component(net.minecraft.core.component.DataComponents.CONSUMABLE,
-				Consumable.builder().consumeSeconds(1.0F).animation(ItemUseAnimation.NONE).sound(SoundEvents.GENERIC_EAT).hasConsumeParticles(false).build()));
+				Consumable.builder().consumeSeconds(1.0F).animation(ItemUseAnimation.NONE).sound(ModSounds.SILENT).hasConsumeParticles(false).build()));
 	public static final Item ZOMBIE_CURE_SERUM = register("zombie_cure_serum",
 		p -> new MedicalItem(MedicalItem.Kind.SERUM, p),
 		new Item.Properties().stacksTo(4).rarity(Rarity.RARE).usingConvertsTo(Items.GLASS_BOTTLE)
@@ -42,7 +41,7 @@ public final class ModItems {
 
 	private static Consumable drink(float seconds) {
 		// The client plays Deadwake's own animation for each medical item (MedicalAnimations).
-		return Consumable.builder().consumeSeconds(seconds).animation(ItemUseAnimation.NONE).sound(SoundEvents.GENERIC_DRINK)
+		return Consumable.builder().consumeSeconds(seconds).animation(ItemUseAnimation.NONE).sound(ModSounds.SILENT)
 			.hasConsumeParticles(false).build();
 	}
 
