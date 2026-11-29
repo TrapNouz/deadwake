@@ -7,6 +7,9 @@
 	"authors": [
 		"TrapNouz"
 	],
+	"contributors": [
+		"Claude (Anthropic) - made with Claude; tested by TrapNouz"
+	],
 	"contact": {
 		"homepage": "https://github.com/TrapNouz/deadwake",
 		"sources": "https://github.com/TrapNouz/deadwake",

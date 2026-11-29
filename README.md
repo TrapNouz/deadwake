@@ -4,6 +4,8 @@ A Project Zomboid-style zombie survival mod for **Fabric, Minecraft 26.3**.
 
 Zombies are slow but everywhere, the world gets harder every day, only a real horde can break down your door, and a single bite can kill you three days later. The full design and roadmap are in [DESIGN.md](DESIGN.md).
 
+> **Made with [Claude](https://claude.ai) and tested by [TrapNouz](https://github.com/TrapNouz).**
+
 [![Build and test](https://github.com/TrapNouz/deadwake/actions/workflows/build.yml/badge.svg)](https://github.com/TrapNouz/deadwake/actions/workflows/build.yml)
 [![Latest release](https://img.shields.io/github/v/release/TrapNouz/deadwake)](https://github.com/TrapNouz/deadwake/releases/latest)
 
@@ -192,6 +194,11 @@ Releases are automatic. Every push to `main` is built and tested in a real game 
 ## Contributing
 
 Issues and pull requests are welcome. Please run `./gradlew build runClientGameTest` before opening a pull request; the same checks run on every pull request.
+
+## Credits
+
+- **Code, art and tests:** made with [Claude](https://claude.ai), Anthropic's AI, through Claude Code.
+- **Idea, direction and playtesting:** [TrapNouz](https://github.com/TrapNouz), who plays every version in game and reports what to fix.
 
 ## License
 
