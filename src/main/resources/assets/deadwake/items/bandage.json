@@ -1,6 +1,57 @@
 {
   "model": {
-    "type": "minecraft:model",
-    "model": "deadwake:item/bandage"
+    "type": "minecraft:select",
+    "property": "minecraft:display_context",
+    "cases": [
+      {
+        "when": [
+          "gui"
+        ],
+        "model": {
+          "type": "minecraft:model",
+          "model": "deadwake:item/bandage"
+        }
+      }
+    ],
+    "fallback": {
+      "type": "minecraft:condition",
+      "property": "minecraft:using_item",
+      "on_false": {
+        "type": "minecraft:model",
+        "model": "deadwake:item/bandage_3d_0"
+      },
+      "on_true": {
+        "type": "minecraft:range_dispatch",
+        "property": "minecraft:use_duration",
+        "scale": 1.0,
+        "fallback": {
+          "type": "minecraft:model",
+          "model": "deadwake:item/bandage_3d_0"
+        },
+        "entries": [
+          {
+            "threshold": 12,
+            "model": {
+              "type": "minecraft:model",
+              "model": "deadwake:item/bandage_3d_1"
+            }
+          },
+          {
+            "threshold": 22,
+            "model": {
+              "type": "minecraft:model",
+              "model": "deadwake:item/bandage_3d_2"
+            }
+          },
+          {
+            "threshold": 32,
+            "model": {
+              "type": "minecraft:model",
+              "model": "deadwake:item/bandage_3d_3"
+            }
+          }
+        ]
+      }
+    }
   }
 }

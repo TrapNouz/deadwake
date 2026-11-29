@@ -148,11 +148,12 @@ State lives in a Fabric **data attachment** on the player (persistent and synced
 | 13 | Wound HUD with timers, effect and item tooltips, health bars with danger skulls, no baby zombies | Done |
 | 14 | Mod Menu entry, icon and in-game settings screen | Done |
 | 15 | Glass settings screen: sidebar, search, cards, animated controls | Done |
+| 16 | 3D medical items with use animations (first and third person) | Done |
 
 Trapdoors and fence gates are not breakable yet; zombies treat them as walls.
 
 ### How it's tested
-`./gradlew runClientGameTest` starts a real client, creates a world and runs 20 end-to-end checks, taking screenshots along the way:
+`./gradlew runClientGameTest` starts a real client, creates a world and runs 21 end-to-end checks, taking screenshots along the way:
 - tiers, daylight and the spawner rules
 - noise
 - door breaking

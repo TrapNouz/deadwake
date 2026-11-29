@@ -30,7 +30,7 @@ public final class ModItems {
 		p -> new MedicalItem(MedicalItem.Kind.ANTIBIOTICS, p),
 		new Item.Properties().stacksTo(16).rarity(Rarity.UNCOMMON)
 			.component(net.minecraft.core.component.DataComponents.CONSUMABLE,
-				Consumable.builder().consumeSeconds(1.0F).animation(ItemUseAnimation.EAT).sound(SoundEvents.GENERIC_EAT).hasConsumeParticles(false).build()));
+				Consumable.builder().consumeSeconds(1.0F).animation(ItemUseAnimation.NONE).sound(SoundEvents.GENERIC_EAT).hasConsumeParticles(false).build()));
 	public static final Item ZOMBIE_CURE_SERUM = register("zombie_cure_serum",
 		p -> new MedicalItem(MedicalItem.Kind.SERUM, p),
 		new Item.Properties().stacksTo(4).rarity(Rarity.RARE).usingConvertsTo(Items.GLASS_BOTTLE)
@@ -41,7 +41,8 @@ public final class ModItems {
 	}
 
 	private static Consumable drink(float seconds) {
-		return Consumable.builder().consumeSeconds(seconds).animation(ItemUseAnimation.DRINK).sound(SoundEvents.GENERIC_DRINK)
+		// The client plays Deadwake's own animation for each medical item (MedicalAnimations).
+		return Consumable.builder().consumeSeconds(seconds).animation(ItemUseAnimation.NONE).sound(SoundEvents.GENERIC_DRINK)
 			.hasConsumeParticles(false).build();
 	}
 

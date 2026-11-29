@@ -85,6 +85,7 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 			run("zombie death: the body topples, severed parts fly and land", this::testDeathPhysics);
 			run("wounds show with timers, tooltips explain them, no baby zombies, health bars", this::testHudAndBars);
 			run("Mod Menu lists Deadwake and opens its settings, which save", this::testModMenu);
+			run("medical items are 3D and animate when used", this::testMedicalAnimations);
 			run("infected death rises as a zombie without duplicating gear", this::testDeathAndRise);
 		}
 
@@ -1123,6 +1124,68 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 		waitTicks(10);
 		this.context.takeScreenshot("modmenu_list");
 		this.context.runOnClient(mc -> mc.gui.setScreen(null));
+	}
+
+
+	/** Holds right-click on a medical item and takes screenshots at points through its animation. */
+	private void animate(Item item, String name, int... shotTicks) {
+		this.server.runOnServer(s -> {
+			ServerPlayer p = player(s);
+			p.getInventory().setSelectedSlot(0);
+			p.getInventory().setItem(0, new ItemStack(item, 2));
+		});
+		waitTicks(5);
+		this.context.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(0));
+		waitTicks(2);
+		this.context.getInput().holdKey(options -> options.keyUse);
+		int waited = 0;
+		try {
+			for (int t : shotTicks) {
+				waitTicks(t - waited);
+				waited = t;
+				this.context.takeScreenshot("medical_" + name + "_" + t);
+			}
+		} finally {
+			this.context.getInput().releaseKey(options -> options.keyUse);
+		}
+		waitTicks(10);
+	}
+
+	private void testMedicalAnimations() {
+		cmd("gamemode survival @a");
+		cmd("time set 6000");
+		try {
+			// Held but not in use: the 3D models.
+			this.server.runOnServer(s -> player(s).getInventory().setItem(0, new ItemStack(ModItems.ZOMBIE_CURE_SERUM)));
+			this.context.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(0));
+			waitTicks(10);
+			this.context.takeScreenshot("medical_held_serum");
+
+			animate(ModItems.BANDAGE, "bandage", 6, 18, 30);
+			animate(ModItems.DISINFECTANT, "disinfectant", 6, 18);
+			animate(ModItems.ANTIBIOTICS, "antibiotics", 5, 16);
+			animate(ModItems.ZOMBIE_CURE_SERUM, "serum", 8, 22, 34);
+
+			// Third person, from the front.
+			this.context.runOnClient(mc -> mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT));
+			animate(ModItems.BANDAGE, "bandage_third_person", 14);
+			animate(ModItems.ZOMBIE_CURE_SERUM, "serum_third_person", 34);
+		} finally {
+			this.context.runOnClient(mc -> {
+				mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+			});
+		}
+		// The inventory keeps the flat icons.
+		this.server.runOnServer(s -> {
+			ServerPlayer p = player(s);
+			p.getInventory().setItem(0, new ItemStack(ModItems.BANDAGE));
+			p.getInventory().setItem(1, new ItemStack(ModItems.DISINFECTANT));
+			p.getInventory().setItem(2, new ItemStack(ModItems.ANTIBIOTICS));
+			p.getInventory().setItem(3, new ItemStack(ModItems.ZOMBIE_CURE_SERUM));
+			p.getInventory().setItem(4, new ItemStack(ModItems.ZOMBIE_BLOOD));
+		});
+		waitTicks(10);
+		this.context.takeScreenshot("medical_hotbar");
 	}
 
 	private void testDeathAndRise() {

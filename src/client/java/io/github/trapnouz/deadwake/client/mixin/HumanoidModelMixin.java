@@ -32,6 +32,7 @@ public abstract class HumanoidModelMixin {
 	@Inject(method = "setupAnim", at = @At("TAIL"))
 	private void deadwake$injuries(HumanoidRenderState state, CallbackInfo ci) {
 		if (!((Object) this instanceof ZombieModel<?>)) {
+			this.deadwake$medicalPose(state);
 			return;
 		}
 		Injuries injuries = state.getData(ZombieVisuals.INJURIES);
@@ -65,6 +66,24 @@ public abstract class HumanoidModelMixin {
 	 * Limbs of a body going down: the arms fling up as it topples (they lag behind the falling torso),
 	 * then slap down and splay out on impact; the legs straighten and part, and the head lolls aside.
 	 */
+	/** Players (and anything else humanoid) using a medical item pose their arms for it. */
+	@Unique
+	private void deadwake$medicalPose(HumanoidRenderState state) {
+		if (!state.isUsingItem) {
+			return;
+		}
+		net.minecraft.world.entity.HumanoidArm arm = state.useItemHand.asArm(state.mainArm);
+		net.minecraft.world.item.ItemStack stack = state.getUseItemStackForArm(arm);
+		io.github.trapnouz.deadwake.client.MedicalAnimations.Kind kind = io.github.trapnouz.deadwake.client.MedicalAnimations.kindOf(stack);
+		if (kind == null) {
+			return;
+		}
+		boolean right = arm == net.minecraft.world.entity.HumanoidArm.RIGHT;
+		float progress = Mth.clamp(state.ticksUsingItem / io.github.trapnouz.deadwake.client.MedicalAnimations.duration(stack), 0, 1);
+		io.github.trapnouz.deadwake.client.MedicalAnimations.thirdPerson(kind, right ? this.rightArm : this.leftArm, right ? this.leftArm : this.rightArm,
+			progress, state.ticksUsingItem, right ? 1 : -1);
+	}
+
 	@Unique
 	private void deadwake$fallPose(HumanoidRenderState state) {
 		float angle = ZombieVisuals.fallAngle(state.deathTime);

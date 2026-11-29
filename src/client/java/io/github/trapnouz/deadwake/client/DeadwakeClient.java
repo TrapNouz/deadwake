@@ -8,5 +8,6 @@ public class DeadwakeClient implements ClientModInitializer {
 		ZombieVisuals.init();
 		ConditionHud.init();
 		MedicalTooltips.init();
+		MedicalAnimations.init();
 	}
 }

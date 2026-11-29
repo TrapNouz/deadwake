@@ -5,6 +5,15 @@ version; raising `version` in `gradle.properties` (with a new section below) sta
 
 Versions count 3.1, 3.2 … 3.10, then 4.0, 4.1 … 4.10, then 5.0. Versions before 3.1 used 0.x.y.
 
+## 3.2
+
+- **3D medical items.** Bandages, disinfectant, antibiotics, the Zombie Cure Serum and zombie blood are real 3D objects in your hand, on the ground and in item frames: a cloth roll with a loose end, an amber bottle with a red-cross label, an orange pill bottle, a syringe with a needle and green serum, and a corked vial of blood. The inventory keeps the flat icons so the hotbar stays easy to read.
+- **Each one has its own animation when you use it**, in first person, with matching arm poses in third person:
+  - **Bandage:** brought across to your other arm and wound round it three times, then pulled tight. The roll gets smaller as it unwinds.
+  - **Disinfectant:** lifted, tipped over and poured on the wound, with drips falling.
+  - **Antibiotics:** the bottle is shaken, then tipped back to your mouth.
+  - **Zombie Cure Serum:** raised, flicked twice, jabbed in, and the plunger pushes down as the serum empties, then it's pulled out.
+
 ## 3.1
 
 The first release with the new version numbers (3.1, 3.2 … 3.10, then 4.0).

@@ -134,6 +134,10 @@ Milk doesn't cure it.
 
 ![Items](docs/screenshots/items.png)
 
+The medical items are 3D in your hand, and each one has its own animation when you use it: the bandage is wound round your arm, disinfectant is poured on the wound, the pill bottle is shaken and tipped back, and the syringe is flicked, jabbed in and pressed.
+
+![Using a bandage, disinfectant, antibiotics and the serum](docs/screenshots/medical_animations.png)
+
 Medical supplies also turn up in village houses, temples, dungeons, mineshafts, shipwrecks, igloos, outposts, pyramids, jungle temples, strongholds and ancient cities.
 
 ## Settings
