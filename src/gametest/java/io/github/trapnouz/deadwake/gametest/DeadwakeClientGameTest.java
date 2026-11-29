@@ -81,6 +81,7 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 			run("zombie injuries: a killing blow to the head decapitates, arms can be cut off", this::testInjuries);
 			run("zombie death: the body topples, severed parts fly and land", this::testDeathPhysics);
 			run("wounds show with timers, tooltips explain them, no baby zombies, health bars", this::testHudAndBars);
+			run("Mod Menu lists Deadwake and opens its settings, which save", this::testModMenu);
 			run("infected death rises as a zombie without duplicating gear", this::testDeathAndRise);
 		}
 
@@ -989,6 +990,61 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 				e.discard();
 			}
 		});
+	}
+
+
+	private void testModMenu() throws Exception {
+		check(net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("modmenu"), "Mod Menu should be loaded in the test client");
+		// Mod Menu finds our config screen through its "modmenu" entrypoint, like any mod list using its API.
+		Object factory = null;
+		for (var container : net.fabricmc.loader.api.FabricLoader.getInstance().getEntrypointContainers("modmenu", Object.class)) {
+			if (container.getProvider().getMetadata().getId().equals("deadwake")) {
+				Object api = container.getEntrypoint();
+				factory = api.getClass().getMethod("getModConfigScreenFactory").invoke(api);
+			}
+		}
+		check(factory != null, "Deadwake should provide a Mod Menu config screen");
+		Object screenFactory = factory;
+		this.context.runOnClient(mc -> {
+			try {
+				var create = screenFactory.getClass().getMethod("create", net.minecraft.client.gui.screens.Screen.class);
+				create.setAccessible(true);
+				mc.gui.setScreen((net.minecraft.client.gui.screens.Screen) create.invoke(screenFactory, (Object) null));
+			} catch (ReflectiveOperationException e) {
+				throw new RuntimeException(e);
+			}
+		});
+		this.context.waitTicks(10);
+		boolean open = this.context.computeOnClient(mc -> mc.gui.screen() instanceof io.github.trapnouz.deadwake.client.DeadwakeConfigScreen);
+		check(open, "the Deadwake settings screen should open");
+		this.context.takeScreenshot("modmenu_settings");
+
+		// Changes are written to config/deadwake.json when the screen closes.
+		double before = DeadwakeConfig.get().healthBarRange;
+		this.context.runOnClient(mc -> {
+			DeadwakeConfig.get().healthBarRange = 31.0;
+			mc.gui.screen().onClose();
+		});
+		this.context.waitTicks(5);
+		String saved = java.nio.file.Files.readString(DeadwakeConfig.path());
+		DeadwakeConfig.get().healthBarRange = before;
+		DeadwakeConfig.save();
+		check(saved.contains("\"healthBarRange\": 31.0"), "closing the settings screen should save them");
+
+		// Mod Menu's own list shows Deadwake with its icon and description.
+		this.context.runOnClient(mc -> {
+			try {
+				var modsScreen = Class.forName("com.terraformersmc.modmenu.gui.ModsScreen").getConstructor(net.minecraft.client.gui.screens.Screen.class);
+				mc.gui.setScreen((net.minecraft.client.gui.screens.Screen) modsScreen.newInstance((Object) null));
+			} catch (ReflectiveOperationException e) {
+				throw new RuntimeException(e);
+			}
+		});
+		this.context.waitTicks(10);
+		this.context.getInput().typeChars("deadwake");
+		this.context.waitTicks(10);
+		this.context.takeScreenshot("modmenu_list");
+		this.context.runOnClient(mc -> mc.gui.setScreen(null));
 	}
 
 	private void testDeathAndRise() {

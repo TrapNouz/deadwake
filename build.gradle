@@ -27,10 +27,26 @@ fabricApi {
 	}
 }
 
+repositories {
+	// Mod Menu, for the in-game config screen (optional at runtime).
+	maven {
+		name = "TerraformersMC"
+		url = "https://maven.terraformersmc.com/releases"
+		content {
+			includeGroup "com.terraformersmc"
+		}
+	}
+}
+
 dependencies {
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
 	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
 	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+
+	// Built against Mod Menu's API but never bundled: it's an optional extra for players.
+	compileOnly "com.terraformersmc:modmenu:${project.modmenu_version}"
+	// Present in the dev client and the game tests, to check the integration.
+	localRuntime "com.terraformersmc:modmenu:${project.modmenu_version}"
 }
 
 processResources {

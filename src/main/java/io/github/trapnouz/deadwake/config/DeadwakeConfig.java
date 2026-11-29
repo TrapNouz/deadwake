@@ -192,8 +192,12 @@ public class DeadwakeConfig {
 		}
 	}
 
+	public static Path path() {
+		return FabricLoader.getInstance().getConfigDir().resolve("deadwake.json");
+	}
+
 	public static void load() {
-		Path path = FabricLoader.getInstance().getConfigDir().resolve("deadwake.json");
+		Path path = path();
 		DeadwakeConfig config = null;
 		if (Files.exists(path)) {
 			try {
@@ -208,6 +212,13 @@ public class DeadwakeConfig {
 			config.validate();
 		}
 		instance = config;
+		save();
+	}
+
+	/** Checks the current settings and writes them to {@code config/deadwake.json}. */
+	public static void save() {
+		instance.validate();
+		Path path = path();
 		try (Writer writer = Files.newBufferedWriter(path)) {
 			GSON.toJson(instance, writer);
 		} catch (IOException e) {

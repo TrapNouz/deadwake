@@ -9,7 +9,7 @@ Zombies are slow but everywhere, the world gets harder every day, only a real ho
 
 ## Download
 
-Get the jar from the [latest release](https://github.com/TrapNouz/deadwake/releases/latest) and put it in your `mods` folder with **Fabric Loader 0.20.1+** and **Fabric API** for **Minecraft 26.3**. It needs **Java 25**. Install it on the server and on every client (the client part draws the wounds, health bars and HUD).
+Get the jar from the [latest release](https://github.com/TrapNouz/deadwake/releases/latest) and put it in your `mods` folder with **Fabric Loader 0.20.1+** and **Fabric API** for **Minecraft 26.3**. It needs **Java 25**. Install it on the server and on every client (the client part draws the wounds, health bars and HUD). [Mod Menu](https://modrinth.com/mod/modmenu) is optional and adds an in-game settings screen.
 
 What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 
@@ -134,6 +134,13 @@ Milk doesn't cure it.
 
 Medical supplies also turn up in village houses, temples, dungeons, mineshafts, shipwrecks, igloos, outposts, pyramids, jungle temples, strongholds and ancient cities.
 
+## Settings
+
+Every number lives in `config/deadwake.json`. With [Mod Menu](https://modrinth.com/mod/modmenu) installed (optional), open **Mods → Deadwake →** the settings button to change the main ones in game. Hover over a setting to see what it does. Changes are saved when you close the screen and apply right away in a world you host. On a server, the server's own config file is what counts. After editing the file by hand, use `/deadwake reload`. Changes to vanilla spawn replacement and medical loot need a restart.
+
+![Deadwake in Mod Menu](docs/screenshots/modmenu_list.png)
+![Deadwake settings](docs/screenshots/modmenu_settings.png)
+
 ## Commands
 
 | Command | Who | What it does |
@@ -146,10 +153,6 @@ Medical supplies also turn up in village houses, temples, dungeons, mineshafts, 
 | `/deadwake bleed` | op | Makes you bleed (for testing) |
 | `/deadwake cure` | op | Cures infection and bleeding |
 | `/deadwake reload` | op | Reloads `config/deadwake.json` |
-
-## Config
-
-Every number lives in `config/deadwake.json`, which is created on first launch. Use `/deadwake reload` after editing it. Changes to loot drop rates and vanilla spawn replacement need a restart.
 
 ## Building and testing
 
@@ -176,6 +179,7 @@ The automated tests create a world and check:
 - decapitation and cutting off arms, with screenshots
 - the death fall and flying body parts, with screenshots
 - wound timers, tooltips, health bars and no baby zombies, with screenshots
+- the Mod Menu entry and settings screen, with screenshots
 
 To run the tests on a machine with no display, use Xvfb and set `DEADWAKE_HEADLESS_TEST=1` and `LIBGL_ALWAYS_SOFTWARE=1`.
 

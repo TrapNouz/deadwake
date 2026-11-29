@@ -3,6 +3,12 @@
 Each version here becomes a GitHub release. Pushing to `main` rebuilds the jar for the current
 version; raising `version` in `gradle.properties` (with a new section below) starts a new release.
 
+## 0.2.0
+
+- **Mod Menu support.** Deadwake shows up in Mod Menu (and mod lists that use its API) with its icon, description and links, and has a **settings screen**: zombies, caves, spawning, hordes and doors, wounds and infection, and health bars. Hover over a setting to see what it does. Changes are saved when you close the screen and apply right away in a world you host.
+- Mod Menu stays optional: Deadwake runs the same without it, and the settings are still in `config/deadwake.json`. The screen's "Open config folder" button gets you to the rarer settings, like the day-by-day difficulty table.
+- Deadwake has an icon.
+
 ## 0.1.1
 
 Day 1 is tougher. Zombies were so slow (about 1 block a second) that players geared up under no pressure at all.

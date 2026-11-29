@@ -4,26 +4,50 @@
 	"version": "${version}",
 	"name": "Deadwake",
 	"description": "Project Zomboid-style zombie survival: slow but relentless zombies, rising difficulty, horde door-breaking, infection and cures.",
-	"authors": ["TrapNouz"],
+	"authors": [
+		"TrapNouz"
+	],
 	"contact": {
 		"homepage": "https://github.com/TrapNouz/deadwake",
 		"sources": "https://github.com/TrapNouz/deadwake",
 		"issues": "https://github.com/TrapNouz/deadwake/issues"
 	},
 	"license": "MIT",
+	"icon": "assets/deadwake/icon.png",
 	"environment": "*",
 	"entrypoints": {
-		"main": ["io.github.trapnouz.deadwake.Deadwake"],
-		"client": ["io.github.trapnouz.deadwake.client.DeadwakeClient"]
+		"main": [
+			"io.github.trapnouz.deadwake.Deadwake"
+		],
+		"client": [
+			"io.github.trapnouz.deadwake.client.DeadwakeClient"
+		],
+		"modmenu": [
+			"io.github.trapnouz.deadwake.client.compat.ModMenuIntegration"
+		]
 	},
 	"mixins": [
 		"deadwake.mixins.json",
-		{"config": "deadwake.client.mixins.json", "environment": "client"}
+		{
+			"config": "deadwake.client.mixins.json",
+			"environment": "client"
+		}
 	],
 	"depends": {
 		"fabricloader": ">=0.20.1",
 		"minecraft": "~26.3",
 		"java": ">=25",
 		"fabric-api": "*"
+	},
+	"suggests": {
+		"modmenu": "*"
+	},
+	"custom": {
+		"modmenu": {
+			"links": {
+				"modmenu.deadwake.releases": "https://github.com/TrapNouz/deadwake/releases",
+				"modmenu.deadwake.changelog": "https://github.com/TrapNouz/deadwake/blob/main/CHANGELOG.md"
+			}
+		}
 	}
 }
