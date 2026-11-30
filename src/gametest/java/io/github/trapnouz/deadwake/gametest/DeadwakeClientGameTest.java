@@ -115,9 +115,13 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 			run("the helicopter circles over you and draws them in", this::testHelicopter);
 			run("guns look right: held, aimed, reloaded, in the inventory", this::testGunVisuals);
 			run("guns fire, hit, reload from your ammo and are loud", this::testGuns);
+			run("your voice draws zombies (only its loudness is sent)", this::testVoice);
 			run("infected death rises as a zombie without duplicating gear", this::testDeathAndRise);
 			if (System.getenv("DEADWAKE_VIDEO") != null) {
 				run("video of the 3.7 features", this::recordVideo);
+			}
+			if (System.getenv("DEADWAKE_GUN_VIDEO") != null) {
+				run("video of the guns", this::recordGunVideo);
 			}
 			if (System.getenv("DEADWAKE_ZOMBOID_VIDEO") != null) {
 				run("video of the 3.10 features", this::recordZomboidVideo);
@@ -2469,6 +2473,209 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 			z.setPersistenceRequired();
 			return z.getId();
 		});
+	}
+
+	private void testVoice() {
+		DeadwakeConfig config = DeadwakeConfig.get();
+		check(!new DeadwakeConfig().voiceDrawsZombies, "voice is off unless you turn it on");
+		check(Math.abs(io.github.trapnouz.deadwake.voice.Voice.radius(0) - config.voiceMinRadius) < 1e-6
+			&& Math.abs(io.github.trapnouz.deadwake.voice.Voice.radius(1) - config.voiceMaxRadius) < 1e-6, "a whisper carries 4 blocks, a shout 24");
+		// The level meter's maths: a full-scale sine is 3 dB under full scale; silence is the floor.
+		byte[] sine = new byte[3200];
+		for (int i = 0; i < 1600; i++) {
+			short v = (short) (Math.sin(i * 2 * Math.PI * 440 / 16000) * 32767);
+			sine[2 * i] = (byte) v;
+			sine[2 * i + 1] = (byte) (v >> 8);
+		}
+		float db = io.github.trapnouz.deadwake.client.voice.Microphone.decibels(sine, sine.length);
+		float quiet = io.github.trapnouz.deadwake.client.voice.Microphone.decibels(new byte[3200], 3200);
+		LOG.info("microphone level of a full-scale sine: {} dB; of silence: {} dB", db, quiet);
+		check(Math.abs(db + 3.0F) < 0.5F && quiet <= -89, "the microphone level is measured right");
+		check(io.github.trapnouz.deadwake.client.voice.Microphone.loudness(-70, 0.25) < 0
+			&& io.github.trapnouz.deadwake.client.voice.Microphone.loudness(-6, 0.25) >= 0.99F, "quiet doesn't count, a shout is full");
+
+		cmd("time set 6000");
+		BlockPos top = stage(-200, 60, 6);
+		// (In creative, so the zombies stay idle instead of hunting the player.)
+		cmd("gamemode creative @a");
+		// A whisper isn't heard 10 blocks off; a shout is.
+		int zombie = spawnIdle(top.offset(10, 0, 0));
+		waitTicks(10);
+		this.server.runOnServer(s -> io.github.trapnouz.deadwake.voice.Voice.heard(player(s), 0.05F));
+		waitTicks(2);
+		boolean whisper = onServer(s -> io.github.trapnouz.deadwake.noise.NoiseSystem.getInvestigation((Zombie) s.overworld().getEntity(zombie)) != null);
+		waitTicks(8);
+		this.server.runOnServer(s -> io.github.trapnouz.deadwake.voice.Voice.heard(player(s), 0.9F));
+		waitTicks(2);
+		boolean shout = onServer(s -> io.github.trapnouz.deadwake.noise.NoiseSystem.getInvestigation((Zombie) s.overworld().getEntity(zombie)) != null);
+		LOG.info("zombie 10 blocks off: heard a whisper {}, a shout {}", whisper, shout);
+		check(!whisper && shout, "a shout draws zombies a whisper doesn't");
+		cmd("kill @e[type=!player,distance=..40]");
+
+		// No microphone here: turning it on turns itself back off, with a message, and nothing breaks.
+		this.context.runOnClient(mc -> config.voiceDrawsZombies = true);
+		waitTicks(10);
+		boolean running = this.context.computeOnClient(mc -> io.github.trapnouz.deadwake.client.voice.Microphone.running());
+		boolean stillOn = config.voiceDrawsZombies;
+		LOG.info("voice switched on with no microphone: listening {}, setting still on {}, reason: {}", running, stillOn,
+			io.github.trapnouz.deadwake.client.voice.Microphone.problem());
+		check(running || !stillOn, "with no microphone it turns itself off");
+		this.context.runOnClient(mc -> io.github.trapnouz.deadwake.client.voice.Microphone.stop());
+
+		// Talking (a loudness fed in place of the microphone): the client sends it and a zombie comes.
+		int listener = spawnIdle(top.offset(0, 0, 12));
+		waitTicks(10);
+		this.context.runOnClient(mc -> {
+			io.github.trapnouz.deadwake.client.voice.VoiceClient.testLoudness = 0.7F;
+			config.voiceDrawsZombies = true;
+		});
+		try {
+			waitTicks(20);
+			this.context.takeScreenshot("voice_meter");
+			boolean heard = onServer(s -> io.github.trapnouz.deadwake.noise.NoiseSystem.getInvestigation((Zombie) s.overworld().getEntity(listener)) != null);
+			check(heard, "talking loud enough draws a zombie 12 blocks off");
+		} finally {
+			this.context.runOnClient(mc -> {
+				io.github.trapnouz.deadwake.client.voice.VoiceClient.testLoudness = -1;
+				config.voiceDrawsZombies = false;
+			});
+			cmd("kill @e[type=!player,distance=..40]");
+			cmd("gamemode survival @a");
+		}
+	}
+
+	/** Sounds for the gun video: the frame each starts on, and which. */
+	private final List<String> videoEvents = new java.util.ArrayList<>();
+
+	private void videoShot(String scene) {
+		this.context.waitTicks(1);
+		this.context.takeScreenshot(String.format(java.util.Locale.ROOT, "video_%04d_%s", this.videoFrame++, scene));
+	}
+
+	private void videoCues(io.github.trapnouz.deadwake.gun.GunSpec.Clip clip, int startFrame) {
+		if (clip != null) {
+			for (var cue : clip.cues()) {
+				this.videoEvents.add((startFrame + cue.tick()) + " " + cue.sound());
+			}
+		}
+	}
+
+	/** Each gun in action: shooting zombies and reloading, a frame a tick, with the tick rate slowed so every frame is caught. */
+	private void recordGunVideo() throws Exception {
+		cmd("gamerule send_command_feedback false");
+		cmd("gamerule show_advancement_messages false");
+		cmd("advancement grant @a everything");
+		cmd("time set 6000");
+		BlockPos top = stage(-260, 140, 20);
+		cmd("gamemode creative @a");
+		this.context.runOnClient(mc -> {
+			if (mc.gui.hud.isHidden()) mc.gui.hud.toggle();
+			mc.gui.hud.getChat().clearMessages(false);
+		});
+		io.github.trapnouz.deadwake.gun.GunLogic.testSpread = 0.4F;
+		cmd("tick rate 5");
+		try {
+			String[][] plan = {
+				{"pistol", "3", "empty"}, {"revolver", "2", "tactical"}, {"pump_shotgun", "1", "shells"},
+				{"hunting_rifle", "1", "scope"}, {"assault_rifle", "10", "empty"}};
+			for (String[] step : plan) {
+				var item = (io.github.trapnouz.deadwake.gun.GunItem) BuiltInRegistries.ITEM.getValue(Deadwake.id(step[0]));
+				var spec = item.spec();
+				int shots = Integer.parseInt(step[1]);
+				cmd("kill @e[type=!player,distance=..60]");
+				// Three of the dead standing in a loose line ahead.
+				int[] targets = new int[3];
+				for (int i = 0; i < 3; i++) {
+					targets[i] = spawnFrozen(EntityTypes.ZOMBIE, top.getX() + 0.5 + (i - 1) * 3, top.getY(), top.getZ() - 11.5 - i, 0.0F);
+				}
+				int loaded = step[2].equals("empty") ? shots : step[2].equals("shells") ? 2 : spec.magazine();
+				this.server.runOnServer(s -> {
+					ServerPlayer p = player(s);
+					p.getInventory().clearContent();
+					ItemStack stack = new ItemStack(item);
+					stack.set(io.github.trapnouz.deadwake.gun.GunComponents.AMMO, loaded);
+					p.getInventory().setSelectedSlot(0);
+					p.getInventory().setItem(0, stack);
+					p.getInventory().setItem(8, new ItemStack(item.ammoItem(), 64));
+				});
+				cmd("tp @a " + (top.getX() + 0.5) + " " + top.getY() + " " + (top.getZ() + 0.5) + " 0 0");
+				this.context.runOnClient(mc -> {
+					mc.gui.hud.getChat().clearMessages(false);
+					mc.gui.toastManager().clear();
+				});
+				this.context.waitTicks(1);
+				// Drawn.
+				for (int f = 0; f < 14; f++) {
+					videoShot(step[0] + "_draw");
+				}
+				boolean scope = step[2].equals("scope");
+				for (int shot = 0; shot < shots; shot++) {
+					int target = targets[Math.min(2, shot % 3)];
+					var head = onServer(s -> s.overworld().getEntity(target).position().add(0, 1.6, 0));
+					this.context.runOnClient(mc -> {
+						var p = mc.player;
+						var d = head.subtract(p.getEyePosition());
+						p.setYRot((float) Math.toDegrees(Math.atan2(-d.x, d.z)));
+						p.setXRot((float) -Math.toDegrees(Math.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z))));
+					});
+					if (scope || spec.automatic() && shot == 0) {
+						this.context.getInput().holdKey(o -> o.keyUse);
+						for (int f = 0; f < 6; f++) {
+							videoShot(step[0] + "_aim");
+						}
+					}
+					this.videoEvents.add(this.videoFrame + " " + spec.fireSound());
+					this.context.runOnClient(mc -> io.github.trapnouz.deadwake.client.gun.GunClient.trigger(mc.player, mc.player.getMainHandItem(), spec, true));
+					int after = spec.cycle() != null ? spec.cycle().ticks() : spec.automatic() ? spec.fireDelay() : 7;
+					if (spec.cycle() != null) {
+						videoCues(spec.cycle(), this.videoFrame);
+					}
+					for (int f = 0; f < after; f++) {
+						videoShot(step[0] + "_fire");
+					}
+					if (scope && shot == shots - 1) {
+						this.context.getInput().releaseKey(o -> o.keyUse);
+					}
+				}
+				if (spec.automatic()) {
+					this.context.getInput().releaseKey(o -> o.keyUse);
+				}
+				for (int f = 0; f < 6; f++) {
+					videoShot(step[0] + "_fire");
+				}
+				// Reloaded.
+				int reloadStart = this.videoFrame;
+				this.context.runOnClient(mc -> net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.send(
+					io.github.trapnouz.deadwake.gun.GunNetworking.ReloadPayload.INSTANCE));
+				int length;
+				if (spec.perRoundReload()) {
+					// Start, the rounds it's missing, and closing up.
+					int missing = spec.magazine() - loaded + (step[2].equals("shells") ? 0 : 0);
+					int rounds = Math.min(missing, 3);
+					videoCues(spec.start(), reloadStart);
+					for (int r = 0; r < rounds; r++) {
+						videoCues(spec.perRound(), reloadStart + spec.start().ticks() + r * spec.perRound().ticks());
+					}
+					length = spec.start().ticks() + rounds * spec.perRound().ticks() + 6;
+				} else {
+					var clip = loaded == shots ? spec.empty() : spec.tactical();
+					videoCues(clip, reloadStart);
+					length = clip.ticks() + 6;
+				}
+				for (int f = 0; f < length; f++) {
+					videoShot(step[0] + "_reload");
+				}
+			}
+		} finally {
+			cmd("tick rate 20");
+			io.github.trapnouz.deadwake.gun.GunLogic.testSpread = -1;
+			this.context.getInput().releaseKey(o -> o.keyUse);
+			cmd("kill @e[type=!player,distance=..80]");
+			cmd("gamerule send_command_feedback true");
+			cmd("gamerule show_advancement_messages true");
+			cmd("gamemode survival @a");
+			java.nio.file.Files.write(java.nio.file.Path.of("video_events.txt"), this.videoEvents);
+		}
 	}
 
 	private void testZombieKinds() {

@@ -1,0 +1,97 @@
+package io.github.trapnouz.deadwake.client.voice;
+
+import io.github.trapnouz.deadwake.Deadwake;
+import io.github.trapnouz.deadwake.config.DeadwakeConfig;
+import io.github.trapnouz.deadwake.voice.Voice;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.network.chat.Component;
+
+/**
+ * Turns the microphone on and off with the setting, sends the loudness while you're making noise,
+ * and shows a small level meter by the day panel.
+ */
+public final class VoiceClient {
+	/** Test hook: when 0 or more, used instead of the microphone's loudness. */
+	public static float testLoudness = -1;
+	private static int sinceSent;
+	private static boolean warned;
+	private static float shown;
+
+	private VoiceClient() {
+	}
+
+	public static void init() {
+		ClientTickEvents.END_CLIENT_TICK.register(VoiceClient::tick);
+		HudElementRegistry.attachElementAfter(VanillaHudElements.MOB_EFFECTS, Deadwake.id("voice_meter"), VoiceClient::render);
+	}
+
+	private static void tick(Minecraft mc) {
+		DeadwakeConfig config = DeadwakeConfig.get();
+		boolean wanted = config.voiceDrawsZombies && mc.player != null;
+		if (wanted && !Microphone.running() && testLoudness < 0) {
+			if (!Microphone.start()) {
+				// No microphone: turn it off and say why, once.
+				config.voiceDrawsZombies = false;
+				DeadwakeConfig.save();
+				if (mc.player != null && !warned) {
+					warned = true;
+					mc.player.sendSystemMessage(Component.translatable("message.deadwake.voice_unavailable", Microphone.problem())
+						.withStyle(ChatFormatting.GRAY));
+				}
+				return;
+			}
+			if (mc.player != null) {
+				mc.player.sendSystemMessage(Component.translatable("message.deadwake.voice_on").withStyle(ChatFormatting.GRAY));
+			}
+		} else if (!wanted && Microphone.running()) {
+			Microphone.stop();
+		}
+		float loudness = current(config);
+		shown = Math.max(loudness, shown - 0.08F);
+		sinceSent++;
+		if (wanted && loudness >= 0 && sinceSent >= 5 && ClientPlayNetworking.canSend(Voice.LoudnessPayload.TYPE)) {
+			ClientPlayNetworking.send(new Voice.LoudnessPayload(loudness));
+			sinceSent = 0;
+		}
+	}
+
+	/** How loud you are right now, 0 to 1, or -1 when it's under the threshold (or off). */
+	public static float current(DeadwakeConfig config) {
+		if (testLoudness >= 0) {
+			return testLoudness;
+		}
+		if (!Microphone.running()) {
+			return -1;
+		}
+		return Microphone.loudness(Microphone.level(), config.voiceThreshold);
+	}
+
+	/** A small microphone and a level bar under the day panel: grey when quiet, then green, amber, red. */
+	private static void render(GuiGraphicsExtractor g, DeltaTracker delta) {
+		Minecraft mc = Minecraft.getInstance();
+		if (!DeadwakeConfig.get().voiceDrawsZombies || mc.gui.hud.isHidden() || (!Microphone.running() && testLoudness < 0)) {
+			return;
+		}
+		int x = 8;
+		int y = 36;
+		g.fill(x, y, x + 54, y + 9, 0x99101418);
+		// The microphone: a capsule on a stand.
+		g.fill(x + 3, y + 1, x + 6, y + 6, 0xFFD8DCE2);
+		g.fill(x + 2, y + 5, x + 7, y + 6, 0xFFD8DCE2);
+		g.fill(x + 4, y + 6, x + 5, y + 8, 0xFFD8DCE2);
+		float level = Math.max(0, shown);
+		int w = (int) (40 * level);
+		int color = shown < 0 ? 0xFF606870 : level < 0.4F ? 0xFF6CC04A : level < 0.75F ? 0xFFE0B040 : 0xFFE04838;
+		g.fill(x + 10, y + 3, x + 50, y + 6, 0xFF2A2F36);
+		if (shown >= 0) {
+			g.fill(x + 10, y + 3, x + 10 + Math.max(1, w), y + 6, color);
+		}
+	}
+}

@@ -295,5 +295,13 @@
   "subtitles.deadwake.gun.bolt_close": "Bolt closes",
   "subtitles.deadwake.gun.round_insert": "Round loaded",
   "subtitles.deadwake.gun.casing": "Brass falls",
-  "subtitles.deadwake.gun.inspect": "Gun handled"
+  "subtitles.deadwake.gun.inspect": "Gun handled",
+  "config.deadwake.voiceDrawsZombies": "Voice Draws Zombies",
+  "config.deadwake.voiceDrawsZombies.tooltip": "Talking out loud draws zombies: a whisper carries a few blocks, a shout 24. Your microphone's loudness is measured on your own computer; only that number is sent, never any sound. Off by default.",
+  "config.deadwake.voiceThreshold": "Voice Threshold",
+  "config.deadwake.voiceThreshold.tooltip": "How loud you have to be before it counts. Raise it if a fan or your keyboard sets it off.",
+  "config.deadwake.voiceAllowed": "Allow Voice",
+  "config.deadwake.voiceAllowed.tooltip": "Server: whether players who turn on Voice Draws Zombies are heard at all.",
+  "message.deadwake.voice_on": "Voice is on: zombies can hear you talk. Only how loud you are is measured, on your computer; no sound is sent.",
+  "message.deadwake.voice_unavailable": "Voice Draws Zombies is off: %s."
 }

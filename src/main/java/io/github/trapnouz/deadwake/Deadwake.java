@@ -44,6 +44,7 @@ public class Deadwake implements ModInitializer {
 		io.github.trapnouz.deadwake.registry.ModParticles.init();
 		io.github.trapnouz.deadwake.gun.GunSounds.init();
 		io.github.trapnouz.deadwake.gun.Guns.init();
+		io.github.trapnouz.deadwake.voice.Voice.init();
 		io.github.trapnouz.deadwake.registry.ModEntities.init();
 		InfectionManager.init();
 		io.github.trapnouz.deadwake.zombie.ZombieInjuries.init();
@@ -105,6 +106,7 @@ public class Deadwake implements ModInitializer {
 		ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
 			NoiseSystem.clear();
 			io.github.trapnouz.deadwake.gun.GunLogic.clear();
+			io.github.trapnouz.deadwake.voice.Voice.clear();
 			DayTracker.reset();
 			HordeEvents.reset();
 			io.github.trapnouz.deadwake.spawn.WanderingHordes.clear();

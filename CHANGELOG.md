@@ -5,6 +5,19 @@ version; raising `version` in `gradle.properties` (with a new section below) sta
 
 Versions count 3.1, 3.2 … 3.10, then 4.0, 4.1 … 4.10, then 5.0. Versions before 3.1 used 0.x.y.
 
+## 4.0
+
+- **Deadwake's own guns.** A 9mm pistol, a .357 revolver, a pump shotgun, a bolt-action hunting rifle with a scope and a full-auto assault rifle, each with its own ammunition:
+  - Detailed models with moving parts, held in both of your hands.
+  - Every action animated: drawing, firing (the slide or bolt carrier kicks, the revolver's cylinder turns), pumping, working the bolt, reloading (quick magazine swap or from empty; cylinder, speedloader; shell by shell; round by round), looking it over, aiming down the sights.
+  - Recoil that climbs, sway, bob, a muzzle flash and spent brass that bounces.
+  - Head shots do double damage and a killing one takes the head off. Bullets leave holes. Glass shatters.
+  - Very loud: zombies hear a shot from 48 to 96 blocks, and wandering hordes turn toward it.
+  - Ammunition turns up in chests and on police officers and soldiers among the dead. Guns are rare, worn finds.
+  - Left click fires, right click aims, R reloads, I inspects.
+- **Your voice draws zombies** (optional, off by default): turn it on and talking makes noise, from a few blocks for a quiet voice to 24 for a shout. Only your microphone's loudness is measured, on your computer; no sound is recorded or sent.
+- New settings: *Voice Draws Zombies*, *Voice Threshold*, *Allow Voice* and *Weapons in Chests*.
+
 ## 3.10
 
 - **Zombies now populate the world like in Project Zomboid** (new default, *Zomboid Spawning*):
