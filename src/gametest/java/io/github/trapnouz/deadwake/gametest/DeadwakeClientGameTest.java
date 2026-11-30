@@ -1968,11 +1968,31 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 			LOG.info("{} per town chunk, {} per chunk elsewhere", String.format(java.util.Locale.ROOT, "%.2f", townRate),
 				String.format(java.util.Locale.ROOT, "%.2f", otherRate));
 			check(townRate > otherRate * 2, "a village is far busier than the land around it");
-			double closest = onServer(s -> s.overworld().getEntitiesOfClass(Zombie.class, player(s).getBoundingBox().inflate(200),
-				io.github.trapnouz.deadwake.spawn.Population::isResident).stream().mapToDouble(z -> Math.sqrt(z.distanceToSqr(player(s).getX(), z.getY(), player(s).getZ())))
-				.min().orElse(999));
-			LOG.info("closest resident: {} blocks", closest);
-			check(closest >= config.populationMinDistance - 8, "none placed right next to the player");
+			// Nothing is placed near the player: the chunks right round them are left for later. (The
+			// dead can still wander closer afterwards.)
+			int nearPopulated = onServer(s -> {
+				ServerLevel level = s.overworld();
+				ServerPlayer p = player(s);
+				int n = 0;
+				net.minecraft.world.level.ChunkPos c = p.chunkPosition();
+				for (int dx = -3; dx <= 3; dx++) {
+					for (int dz = -3; dz <= 3; dz++) {
+						var chunk = level.getChunkSource().getChunkNow(c.x() + dx, c.z() + dz);
+						if (chunk == null) {
+							continue;
+						}
+						double ddx = chunk.getPos().getMiddleBlockX() - p.getX();
+						double ddz = chunk.getPos().getMiddleBlockZ() - p.getZ();
+						if (Math.sqrt(ddx * ddx + ddz * ddz) < config.populationMinDistance
+							&& Boolean.TRUE.equals(chunk.getAttached(io.github.trapnouz.deadwake.spawn.Population.POPULATED))) {
+							n++;
+						}
+					}
+				}
+				return n;
+			});
+			LOG.info("chunks within {} blocks of the player that were populated: {}", config.populationMinDistance, nearPopulated);
+			check(nearPopulated == 0, "none placed right next to the player");
 
 			// A look at the village.
 			cmd("tp @a " + (village.getX() + 34.5) + " " + (village.getY() + 14) + " " + (village.getZ() + 0.5) + " facing " + village.getX() + " " + (village.getY() - 4) + " " + village.getZ());
