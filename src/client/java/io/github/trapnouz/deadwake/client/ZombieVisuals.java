@@ -72,6 +72,8 @@ public final class ZombieVisuals {
 			c -> new io.github.trapnouz.deadwake.client.zombie.KindZombieRenderer(c, io.github.trapnouz.deadwake.zombie.variant.ZombieKind.RUNNER));
 		net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry.register(io.github.trapnouz.deadwake.registry.ModEntities.SBURG,
 			c -> new io.github.trapnouz.deadwake.client.zombie.KindZombieRenderer(c, io.github.trapnouz.deadwake.zombie.variant.ZombieKind.SBURG));
+		net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry.register(io.github.trapnouz.deadwake.registry.ModEntities.BREACHER,
+			c -> new io.github.trapnouz.deadwake.client.zombie.KindZombieRenderer(c, io.github.trapnouz.deadwake.zombie.variant.ZombieKind.BREACHER));
 		net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry.register(io.github.trapnouz.deadwake.registry.ModEntities.LAVA_SPIT,
 			io.github.trapnouz.deadwake.client.zombie.LavaSpitRenderer::new);
 		net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry.register(io.github.trapnouz.deadwake.registry.ModEntities.FALLEN_DOOR,

@@ -71,6 +71,7 @@ public class Deadwake implements ModInitializer {
 			io.github.trapnouz.deadwake.zombie.ZombieInjuries.afterDamage(entity, source, damageTaken);
 		});
 		ServerLivingEntityEvents.AFTER_DEATH.register(io.github.trapnouz.deadwake.zombie.ZombieInjuries::afterDeath);
+		ServerLivingEntityEvents.AFTER_DEATH.register(io.github.trapnouz.deadwake.zombie.WalkerLoot::afterDeath);
 		ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
 			if (!alive) {
 				InfectionManager.onRespawn(newPlayer);
@@ -82,9 +83,12 @@ public class Deadwake implements ModInitializer {
 			HordeEvents.onLevelTick(level);
 			io.github.trapnouz.deadwake.spawn.WanderingHordes.onLevelTick(level);
 			io.github.trapnouz.deadwake.spawn.MorningThinning.onLevelTick(level);
+			io.github.trapnouz.deadwake.spawn.HordeNight.onLevelTick(level);
+			io.github.trapnouz.deadwake.spawn.BreacherSpawner.onLevelTick(level);
 			DoorDamageTracker.onLevelTick(level);
 		});
 		ServerTickEvents.END_SERVER_TICK.register(NoiseSystem::onServerTick);
+		ServerTickEvents.END_SERVER_TICK.register(io.github.trapnouz.deadwake.noise.BloodScent::onServerTick);
 		PlayerBlockBreakEvents.AFTER.register((level, player, pos, state, blockEntity) -> NoiseSystem.onBlockBroken(level, player));
 		AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> NoiseSystem.onAttack(player, level));
 		UseBlockCallback.EVENT.register((player, level, hand, hit) ->
@@ -95,9 +99,13 @@ public class Deadwake implements ModInitializer {
 			HordeEvents.reset();
 			io.github.trapnouz.deadwake.spawn.WanderingHordes.clear();
 			io.github.trapnouz.deadwake.noise.Gunfire.clear();
+			io.github.trapnouz.deadwake.spawn.HordeNight.reset();
+			io.github.trapnouz.deadwake.noise.BloodScent.clear();
 			ZombieSpawner.clear();
 			DoorDamageTracker.clear();
 		});
+		net.fabricmc.fabric.api.entity.event.v1.EntitySleepEvents.ALLOW_SLEEPING.register((player, pos) ->
+			io.github.trapnouz.deadwake.spawn.HordeNight.sleepProblem(player));
 		CommandRegistrationCallback.EVENT.register((dispatcher, context, selection) -> DeadwakeCommand.register(dispatcher));
 
 		LOGGER.info("Deadwake loaded. The dead are walking.");

@@ -129,7 +129,7 @@ public final class DayHud {
 		long now = millis();
 		float dt = lastFrame == 0 ? 0.016F : Math.min(0.1F, (now - lastFrame) / 1000.0F);
 		lastFrame = now;
-		float target = state.pressure();
+		float target = state.hordeLeft() >= 0 ? 1.0F : state.pressure();
 		meter = meter < 0 ? target : meter + (target - meter) * Math.min(1.0F, dt * 3.0F);
 
 		float announce = announcementProgress();
@@ -171,7 +171,10 @@ public final class DayHud {
 		}
 		int minutes = (int) Math.floor((hour - Math.floor(hour)) * 60) / 10 * 10;
 		String time = String.format(Locale.ROOT, "%02d:%02d", (int) Math.floor(hour), minutes);
-		g.text(font, time, X + W - 5 - font.width(time), Y + 5, 0xFFA0A4AE, true);
+		// On a horde day the clock turns red: it's counting down to 22:00.
+		boolean hordeDay = state.hordeIn() == 0;
+		int timeColor = hordeDay ? (state.hordeLeft() >= 0 && pulse(400) > 0.5F ? 0xFFFF5040 : 0xFFD03030) : 0xFFA0A4AE;
+		g.text(font, time, X + W - 5 - font.width(time), Y + 5, timeColor, true);
 
 		// The threat meter: how many may be around you now, against tonight's full amount.
 		int bx = X + 6;
@@ -184,8 +187,13 @@ public final class DayHud {
 			// Noise has pushed it past a normal night: a hot overshoot.
 			g.fill(bx + BAR_W - 3, by - 1, bx + BAR_W, by + 5, 0xFFFF5040);
 		}
-		String word = word(meter);
-		g.text(font, word, X + W - 5 - font.width(word), Y + 16, accent | 0xFF000000, true);
+		String word = state.hordeLeft() >= 0 ? "Horde " + state.hordeLeft() : word(meter);
+		int wordColor = state.hordeLeft() >= 0 ? (pulse(300) > 0.5F ? 0xFFFF5040 : 0xFFB02020) : accent | 0xFF000000;
+		g.text(font, word, X + W - 5 - font.width(word), Y + 16, wordColor, true);
+	}
+
+	private static float pulse(float period) {
+		return 0.5F + 0.5F * Mth.sin(millis() / period * Mth.TWO_PI);
 	}
 
 	/** Green when it's quiet, through amber, to red; brighter in pulses while noise stirs them up. */
@@ -246,7 +254,7 @@ public final class DayHud {
 		}
 
 		String title = "DAY " + announceDay;
-		int color = announceHarder ? 0xD03030 : 0xF0E8DC;
+		int color = announceHarder || state.hordeIn() == 0 ? 0xD03030 : 0xF0E8DC;
 		float spacing = Mth.lerp(appear, 6.0F, 1.5F);
 		float scale = Mth.lerp(fly, Mth.lerp(appear, 3.3F, 2.8F), 1.0F);
 		// Where it flies to: the day text in the panel.
@@ -276,10 +284,17 @@ public final class DayHud {
 		if (rest > 0.01F) {
 			int half = (int) (70 * ease(Mth.clamp((t - 200) / 600, 0, 1)) * (1 - fly));
 			g.fill(cx - half, cy + 9, cx + half, cy + 10, argb(rest * 0.8F, announceHarder ? 0xB02020 : 0xC8B8A0));
+			float sub = ease(Mth.clamp((t - 350) / 600, 0, 1)) * (1 - fly);
 			if (!announceIntro || announceDay > 1) {
-				float sub = ease(Mth.clamp((t - 350) / 600, 0, 1)) * (1 - fly);
 				String text = line(DayTracker.getTierIndex(announceDay));
 				g.text(font, Component.literal(text).withStyle(ChatFormatting.ITALIC), cx - font.width(text) / 2, cy + 15, argb(sub, 0xB8B0A4), true);
+			}
+			// The horde night countdown.
+			String horde = state.hordeIn() == 0 ? "Horde night tonight." : state.hordeIn() > 0 && state.hordeIn() <= 3
+				? "Horde night in " + state.hordeIn() + (state.hordeIn() == 1 ? " day." : " days.") : null;
+			if (horde != null) {
+				g.text(font, Component.literal(horde).withStyle(ChatFormatting.BOLD), cx - font.width(horde) / 2 - 3, cy + 27,
+					argb(sub, state.hordeIn() == 0 ? 0xE03030 : 0xC07060), true);
 			}
 		}
 	}

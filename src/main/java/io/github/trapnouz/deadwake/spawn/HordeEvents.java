@@ -40,6 +40,10 @@ public final class HordeEvents {
 			|| !level.getGameRules().get(GameRules.SPAWN_MOBS)) {
 			return;
 		}
+		// On a horde night, the horde night is the horde.
+		if (HordeNight.isHordeDay(DayTracker.getDay(level.getServer()))) {
+			return;
+		}
 		DeadwakeConfig.Tier tier = DayTracker.getTier(level.getServer());
 		for (ServerPlayer player : List.copyOf(level.players())) {
 			if (!player.isSpectator() && !player.isCreative() && level.getRandom().nextDouble() < tier.hordeChance) {

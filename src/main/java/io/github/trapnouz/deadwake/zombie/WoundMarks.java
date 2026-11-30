@@ -101,14 +101,18 @@ public final class WoundMarks {
 	/** The box a part is drawn with, in model units: {minX, minY, minZ, sizeX, sizeY, sizeZ}. */
 	public static float[] box(ZombieKind kind, byte part) {
 		if (part == HEAD) {
-			return new float[] {-4, -8, -4, 8, 8, 8};
+			return kind == ZombieKind.BREACHER ? new float[] {-4, -8, -5, 8, 8, 8} : new float[] {-4, -8, -4, 8, 8, 8};
 		}
-		return kind == ZombieKind.SBURG ? new float[] {-7, -1, -4.5F, 14, 13, 9} : new float[] {-4, 0, -2, 8, 12, 4};
+		return switch (kind) {
+			case SBURG -> new float[] {-7, -1, -4.5F, 14, 13, 9};
+			case BREACHER -> new float[] {-8, -2, -5, 16, 14, 10};
+			default -> new float[] {-4, 0, -2, 8, 12, 4};
+		};
 	}
 
 	/** How big the model is drawn relative to a vanilla zombie. */
 	public static float modelScale(ZombieKind kind) {
-		return kind == ZombieKind.SBURG ? 1.35F : 1.0F;
+		return kind == ZombieKind.SBURG ? 1.35F : kind == ZombieKind.BREACHER ? 1.6F : 1.0F;
 	}
 
 	/** What mark, if any, the weapon behind this damage leaves. */

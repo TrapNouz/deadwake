@@ -235,6 +235,55 @@ def new_day(rng):
     return finish(reverb(out, 1.8, 0.4, rng)[:n], -4)
 
 
+def breacher_ambient(rng):
+    """A giant's breathing: slow, deep, rasping, with a groan in its chest."""
+    dur = rng.uniform(2.0, 2.6)
+    n = int(dur * SR)
+    f0 = np.linspace(rng.uniform(42, 50), rng.uniform(36, 42), n)
+    v = formants(glottal(rng, dur, f0, 0.05, 0.7), [(220, 140, 1.0), (450, 200, 0.6), (900, 300, 0.2)])
+    v *= env(n, 0.4, dur * 0.6, 0.3, 0.5) * tremble(rng, n, 1.4, 0.4)
+    v += 0.5 * band(noise(rng, dur), 100, 700) * env(n, 0.3, 0.8, 0.2, 0.4)
+    return finish(v, -4)
+
+
+def breacher_roar(rng):
+    """A huge roar: low, wide, distorted, building and tearing off."""
+    dur = rng.uniform(1.6, 2.0)
+    n = int(dur * SR)
+    x = np.arange(n) / SR
+    f0 = 70 + 40 * np.clip(x / (dur * 0.4), 0, 1) - 25 * np.clip((x - dur * 0.6) / (dur * 0.4), 0, 1)
+    v = formants(glottal(rng, dur, f0, 0.07, 0.9), [(320, 200, 1.0), (700, 300, 0.8), (1500, 600, 0.4)])
+    v = np.tanh(v * 4.0)
+    v += 0.6 * band(noise(rng, dur), 150, 2500) * env(n, 0.1, dur * 0.5, 0.3, 0.3)
+    v *= env(n, 0.15, dur * 0.7, 0.4, 0.35)
+    return finish(reverb(v, 1.2, 0.35, rng), -2)
+
+
+def breacher_smash(rng):
+    """Fists through a wall: a deep impact, cracking, and rubble falling."""
+    dur = 1.4
+    n = int(dur * SR)
+    out = np.zeros(n)
+    x = np.arange(int(0.6 * SR)) / SR
+    boom = np.sin(2 * np.pi * (55 - 20 * x) * x) * np.exp(-x / 0.15)
+    place(out, boom * 1.6, 0.0)
+    crack = band(noise(rng, 0.25), 400, 6000) * env(int(0.25 * SR), 0.001, 0.05) * 2.0
+    place(out, crack, 0.0)
+    for _ in range(30):
+        k = band(noise(rng, 0.04), 300, 4000) * env(int(0.04 * SR), 0.001, 0.012)
+        place(out, k * rng.uniform(0.2, 0.8), rng.uniform(0.1, 1.2))
+    return finish(out, -1)
+
+
+def breacher_step(rng):
+    """A heavy footfall."""
+    dur = 0.45
+    x = np.arange(int(dur * SR)) / SR
+    thud = np.sin(2 * np.pi * (60 - 25 * x) * x) * np.exp(-x / 0.08)
+    thud += 0.4 * band(noise(rng, dur), 100, 900) * np.exp(-x / 0.05)
+    return finish(thud, -5)
+
+
 SOUNDS = {
     "entity.crawler.ambient": (crawler_ambient, "entity/crawler/ambient"),
     "entity.crawler.drag": (crawler_drag, "entity/crawler/drag"),
@@ -246,6 +295,10 @@ SOUNDS = {
     "event.horde.distant": (horde_distant, "event/horde_distant"),
     "block.door.fall": (door_fall, "block/door_fall"),
     "event.new_day": (new_day, "event/new_day"),
+    "entity.breacher.ambient": (breacher_ambient, "entity/breacher/ambient"),
+    "entity.breacher.roar": (breacher_roar, "entity/breacher/roar"),
+    "entity.breacher.smash": (breacher_smash, "entity/breacher/smash"),
+    "entity.breacher.step": (breacher_step, "entity/breacher/step"),
 }
 
 

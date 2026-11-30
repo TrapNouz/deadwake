@@ -405,6 +405,71 @@ def sburg_parts():
     return [head, body, rarm, larm, rleg, lleg]
 
 
+def breacher_parts():
+    """A hulking giant: a small head sunk between huge shoulders, a broad hunched body, long arms
+    ending in heavy fists, bone plates along the back."""
+    head = Part("head", (0, 0, 0), [Cube((-4, -8, -5), (8, 8, 8), "head", name="head")],
+                [Part("hat", (0, 0, 0), [Cube((-4, -8, -5), (8, 8, 8), "brow", 0.5, name="hat")]),
+                 Part("jaw", (0, 0, 0), [Cube((-3.5, -1, -5.6), (7, 3, 6), "jaw")])])
+    body = Part("body", (0, 0, 0), [Cube((-8, -2, -5), (16, 14, 10), "muscle")],
+                [Part("traps", (0, 0, 0), [Cube((-7, -5, -3), (14, 4, 7), "muscle")]),
+                 Part("plates", (0, 0, 0), [Cube((-5, -3, 5), (10, 9, 3), "bone")]),
+                 Part("spine", (0, 0, 0), [Cube((-1, 5, 5), (2, 7, 2), "bone")])])
+    rarm = Part("right_arm", (-11, 0, 0), [Cube((-4, -2, -4), (7, 18, 7), "arm")],
+                [Part("right_fist", (-0.5, 16, 0), [Cube((-4.5, 0, -4.5), (8, 6, 8), "fist")])])
+    larm = Part("left_arm", (11, 0, 0), [Cube((-3, -2, -4), (7, 18, 7), "arm")],
+                [Part("left_fist", (0.5, 16, 0), [Cube((-3.5, 0, -4.5), (8, 6, 8), "fist")])])
+    rleg = Part("right_leg", (-4.5, 12, 0), [Cube((-3.5, 0, -3.5), (7, 12, 7), "leg")])
+    lleg = Part("left_leg", (4.5, 12, 0), [Cube((-3.5, 0, -3.5), (7, 12, 7), "leg")])
+    return [head, body, rarm, larm, rleg, lleg]
+
+
+BREACHER_SKIN = (col(150, 112, 108), col(104, 70, 68), col(120, 104, 80), col(70, 40, 52))
+
+
+def breacher_painter(ctx):
+    """Swollen, flayed muscle where the skin has split off, grey dead skin in torn patches, bone
+    breaking through on the back, and fists worn down to knuckle bone."""
+    pos, face, mat = ctx["pos"], ctx["face"], ctx["mat"]
+    muscle = mix(col(132, 52, 48), col(86, 26, 26), fbm(pos, 1.6, 501))
+    fibres = np.abs(np.sin(pos[..., 1] * 3.0 + fbm(pos, 2, 502) * 4))
+    muscle = muscle * (0.8 + 0.25 * fibres[..., None])
+    skin_ = skin(pos, BREACHER_SKIN, 503, rot=0.7)
+    skin_ = mix(skin_, col(150, 150, 140), 0.25)
+    patches = fbm(pos, 3.0, 504) > 0.48
+    flesh = np.where(patches[..., None], skin_, muscle)
+    flesh = mix(flesh, col(60, 30, 40), ridged(pos, 4.0, 505) * 0.5)
+    bone = col(210, 198, 168) * (0.8 + 0.25 * vnoise(pos, 0.5, 506)[..., None])
+    if mat == "bone":
+        cracks = ridged(pos, 1.5, 507) > 0.6
+        return rgba(np.where(cracks[..., None], bone * 0.6, bone))
+    if mat == "head":
+        c = flesh
+        if face == "front":
+            c = paint_face(c, ctx["u"], ctx["v"], "crawler", 508)
+        return rgba(dried_blood(c, pos, 509, 0.3))
+    if mat == "brow":
+        # A heavy ridge of bone over the eyes.
+        ridge = (pos[..., 1] < -5.6) & (face in ("front", "left", "right", "top"))
+        return rgba(bone, np.where(ridge, 255, 0))
+    if mat == "jaw":
+        c = flesh
+        if face == "front":
+            teeth = (ctx["v"] < 0.45) & ((np.floor(ctx["u"] * 14) % 2) == 0)
+            c = np.where(teeth[..., None], bone, col(40, 10, 10))
+        return rgba(c)
+    if mat == "fist":
+        knuckles = (face in ("bottom", "front")) & (vnoise(pos, 0.7, 510) > 0.45)
+        return rgba(dried_blood(np.where(knuckles[..., None], bone, flesh), pos, 511, 0.5))
+    if mat in ("muscle", "arm", "leg"):
+        c = flesh
+        if mat == "leg":
+            rags = (pos[..., 1] > 13) & (pos[..., 1] < 18 + fbm(pos, 0.8, 512) * 3)
+            c = np.where(rags[..., None], col(58, 56, 50) * (0.8 + 0.3 * vnoise(pos, 0.3, 513)[..., None]), c)
+        return rgba(dried_blood(c, pos, 514, 0.35))
+    return None
+
+
 RUNNER_SKIN = (col(170, 160, 146), col(118, 112, 106), col(132, 140, 104), col(70, 64, 92))
 CRAWLER_SKIN = (col(112, 116, 96), col(70, 70, 60), col(96, 82, 58), col(50, 46, 44))
 SBURG_SKIN = (col(178, 168, 140), col(132, 118, 98), col(160, 150, 90), col(92, 60, 84))
@@ -687,6 +752,7 @@ def main():
     build("runner", runner_parts(), 64, runner_painter)
     build("crawler", crawler_parts(), 64, crawler_painter)
     build("sburg", sburg_parts(), 128, sburg_painter, glow=lambda ctx: sburg_painter(ctx, glow=True))
+    build("breacher", breacher_parts(), 128, breacher_painter)
     lava_spit_texture()
 
 

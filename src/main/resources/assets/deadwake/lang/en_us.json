@@ -211,5 +211,22 @@
   "config.deadwake.dayHud": "Day Panel",
   "config.deadwake.dayHud.tooltip": "A small panel in the corner with the day, the time and how dangerous it is right now.",
   "config.deadwake.newDayAnimation": "New Day Announcement",
-  "config.deadwake.newDayAnimation.tooltip": "Each new day is announced in the middle of the screen, then flies into the corner panel."
+  "config.deadwake.newDayAnimation.tooltip": "Each new day is announced in the middle of the screen, then flies into the corner panel.",
+  "entity.deadwake.breacher": "Breacher",
+  "subtitles.deadwake.entity.breacher.ambient": "Breacher breathes",
+  "subtitles.deadwake.entity.breacher.roar": "Breacher roars",
+  "subtitles.deadwake.entity.breacher.smash": "Wall smashed",
+  "subtitles.deadwake.entity.breacher.step": "Heavy footsteps",
+  "config.deadwake.hordeNightEvery": "Horde Night Every",
+  "config.deadwake.hordeNightEvery.tooltip": "Every this many days, from 22:00 to 04:00, they come for you in waves. You can't sleep that night. 0 turns it off.",
+  "config.deadwake.hordeNightTotal": "Horde Night Size",
+  "config.deadwake.hordeNightTotal.tooltip": "How many come over the first horde night (15 more each one after, per player).",
+  "config.deadwake.bloodScent": "Blood Scent",
+  "config.deadwake.bloodScent.tooltip": "Bleeding or badly hurt, you leave a trail of blood that zombies can follow. A bandage stops it.",
+  "config.deadwake.zombieLoot": "Zombies Carry Things",
+  "config.deadwake.zombieLoot.tooltip": "Zombies drop what they had on them when they turned: a nurse a bandage, a soldier arrows, a farmer food...",
+  "config.deadwake.breacherStartDay": "Breachers From",
+  "config.deadwake.breacherStartDay.tooltip": "The first day breachers, the rare wall-smashing giants, can appear at night.",
+  "config.deadwake.breacherBreaksBlocks": "Breachers Break Walls",
+  "config.deadwake.breacherBreaksBlocks.tooltip": "Breachers smash through blocks up to iron hardness to reach you (needs the mobGriefing game rule)."
 }

@@ -95,6 +95,10 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 			run("gunshots from any mod are loud and draw more", this::testGunfire);
 			run("the day panel and the new day announcement", this::testDayHud);
 			run("walker skins: every variant, with blood, marks and severed parts", this::testWalkerSkins);
+			run("horde night every 7 days: waves, no sleeping, the countdown", this::testHordeNight);
+			run("blood scent: zombies follow a bleeding player's trail", this::testBloodScent);
+			run("zombies drop what they carried, fitting who they were", this::testZombieLoot);
+			run("the breacher smashes through walls", this::testBreacher);
 			run("infected death rises as a zombie without duplicating gear", this::testDeathAndRise);
 			if (System.getenv("DEADWAKE_VIDEO") != null) {
 				run("video of the 3.7 features", this::recordVideo);
@@ -1186,8 +1190,8 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 		}
 		LOG.info("limit at 06 09 12 15 18 21 00 03 - day 1: {}, day 10: {}", java.util.Arrays.toString(day1), java.util.Arrays.toString(day10));
 		// (The night limit itself grows through the day, so day 1's night is already a little above 10.)
-		check(java.util.Arrays.equals(day1, new int[] {4, 3, 3, 5, 7, 11, 11, 8}), "day 1 rhythm");
-		check(java.util.Arrays.equals(day10, new int[] {7, 4, 5, 8, 12, 18, 18, 13}), "day 10 rhythm");
+		check(java.util.Arrays.equals(day1, new int[] {6, 5, 5, 7, 11, 14, 14, 11}), "day 1 rhythm");
+		check(java.util.Arrays.equals(day10, new int[] {9, 7, 8, 11, 16, 21, 21, 17}), "day 10 rhythm");
 		int midway = threat.limitAt(24000L * 9 + 10500); // 16:30 on day 10: between 15:00 (8) and 18:00 (12)
 		check(midway > day10[3] && midway < day10[4], "the limit should slide between the marks, got " + midway);
 
@@ -1543,6 +1547,187 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 		waitTicks(5);
 		this.context.takeScreenshot("walkers_damaged");
 		cmd("kill @e[type=!player,distance=..40]");
+		cmd("gamemode survival @a");
+		this.context.runOnClient(mc -> { if (mc.gui.hud.isHidden()) mc.gui.hud.toggle(); });
+	}
+
+	private void testHordeNight() {
+		check(io.github.trapnouz.deadwake.spawn.HordeNight.daysUntil(5) == 2 && io.github.trapnouz.deadwake.spawn.HordeNight.daysUntil(7) == 0
+			&& io.github.trapnouz.deadwake.spawn.HordeNight.isHordeDay(14), "horde nights fall on days 7, 14, 21...");
+		BlockPos top = stage(80, 0, 10);
+		// Day 6 evening: you can sleep. Day 7 evening: you can't.
+		cmd("time set " + (24000L * 5 + 13000));
+		waitTicks(5);
+		boolean sleepDay6 = onServer(s -> io.github.trapnouz.deadwake.spawn.HordeNight.sleepProblem(player(s)) == null);
+		cmd("time set " + (24000L * 6 + 13000));
+		waitTicks(5);
+		boolean sleepDay7 = onServer(s -> io.github.trapnouz.deadwake.spawn.HordeNight.sleepProblem(player(s)) == null);
+		check(sleepDay6 && !sleepDay7, "no sleeping on the evening of a horde night");
+		// 22:00 on day 7: they come, a set number at a time.
+		cmd("gamerule spawn_mobs true");
+		cmd("time set " + (24000L * 6 + 16000));
+		int cap = io.github.trapnouz.deadwake.spawn.HordeNight.aliveCap(1);
+		int[] seen = new int[2];
+		for (int i = 0; i < 30; i++) {
+			waitTicks(20);
+			int alive = onServer(s -> io.github.trapnouz.deadwake.spawn.HordeNight.aliveNear(player(s)));
+			seen[0] = Math.max(seen[0], alive);
+		}
+		int leftBefore = onServer(s -> io.github.trapnouz.deadwake.spawn.HordeNight.left(s));
+		this.context.runOnClient(mc -> { if (mc.gui.hud.isHidden()) mc.gui.hud.toggle(); });
+		this.context.takeScreenshot("horde_night");
+		LOG.info("horde night: up to {} at once (cap {}), {} still to come", seen[0], cap, leftBefore);
+		check(seen[0] > 0 && seen[0] <= cap, "the horde should come, no more than " + cap + " at once");
+		// Kill them: the next wave comes in.
+		cmd("kill @e[type=!player,tag=" + io.github.trapnouz.deadwake.spawn.HordeNight.TAG + "]");
+		for (int i = 0; i < 15; i++) {
+			waitTicks(20);
+		}
+		int leftAfter = onServer(s -> io.github.trapnouz.deadwake.spawn.HordeNight.left(s));
+		int hudLeft = this.context.computeOnClient(mc -> mc.player.getAttachedOrElse(io.github.trapnouz.deadwake.difficulty.HudState.ATTACHMENT,
+			io.github.trapnouz.deadwake.difficulty.HudState.NONE).hordeLeft());
+		LOG.info("after killing them: {} still to come (HUD shows {})", leftAfter, hudLeft);
+		check(leftAfter < leftBefore, "more should come as they fall");
+		check(hudLeft >= 0, "the HUD should show the horde");
+		// 04:30: it's over.
+		cmd("time set " + (24000L * 6 + 22500));
+		waitTicks(40);
+		int over = onServer(s -> io.github.trapnouz.deadwake.spawn.HordeNight.left(s));
+		check(over < 0, "the horde night should end at 04:00");
+		cmd("gamerule spawn_mobs false");
+		cmd("kill @e[type=!player,distance=..200]");
+		cmd("time set 4000");
+	}
+
+	private void testBloodScent() {
+		cmd("time set 4000");
+		BlockPos top = stage(80, 40, 14);
+		int y = top.getY();
+		// A zombie 12 blocks off the path the bleeding player will walk, facing away and idle.
+		int id = onServer(s -> {
+			Zombie z = EntityTypes.ZOMBIE.spawn(s.overworld(), top.offset(-6, 0, 12), EntitySpawnReason.COMMAND);
+			z.setPersistenceRequired();
+			return z.getId();
+		});
+		this.server.runOnServer(s -> player(s).addEffect(new net.minecraft.world.effect.MobEffectInstance(ModEffects.BLEEDING, 2000, 0)));
+		// Walk away along a line, leaving drops.
+		for (int i = 0; i <= 12; i++) {
+			cmd("tp @a " + (top.getX() - 6 + i * 2 + 0.5) + " " + y + " " + (top.getZ() + 0.5));
+			waitTicks(40);
+		}
+		int drops = onServer(s -> io.github.trapnouz.deadwake.noise.BloodScent.trailLength(player(s)));
+		boolean following = onServer(s -> io.github.trapnouz.deadwake.noise.NoiseSystem.getInvestigation((Zombie) s.overworld().getEntity(id)) != null);
+		double zombieX = onServer(s -> s.overworld().getEntity(id).getX());
+		LOG.info("blood trail: {} drops; zombie following: {}, now at x {} (started at {})", drops, following, zombieX, top.getX() - 6);
+		check(drops >= 5, "a bleeding player should leave a trail");
+		check(following && zombieX > top.getX() - 4, "the zombie should follow the trail");
+		// Bandaged: no more drops.
+		this.server.runOnServer(s -> {
+			player(s).removeEffect(ModEffects.BLEEDING);
+			player(s).setHealth(player(s).getMaxHealth());
+			io.github.trapnouz.deadwake.noise.BloodScent.clear();
+		});
+		waitTicks(100);
+		int after = onServer(s -> io.github.trapnouz.deadwake.noise.BloodScent.trailLength(player(s)));
+		check(after == 0, "no trail once the bleeding has stopped");
+		cmd("kill @e[type=!player,distance=..60]");
+	}
+
+	private void testZombieLoot() {
+		cmd("time set 4000");
+		BlockPos top = stage(80, 80, 8);
+		java.util.Random random = new java.util.Random(11);
+		// Nurses: the third walker skin. Their pockets hold medical supplies.
+		java.util.UUID nurse = uuidFor(2, 12, random);
+		List<String> possible = onServer(s -> {
+			Zombie z = EntityTypes.ZOMBIE.create(s.overworld(), EntitySpawnReason.COMMAND);
+			z.setUUID(nurse);
+			return io.github.trapnouz.deadwake.zombie.WalkerLoot.possible(z);
+		});
+		LOG.info("a nurse may carry: {}", possible);
+		check(possible.contains("bandage") && possible.contains("disinfectant"), "nurses carry medical supplies");
+		// Kill 20 of them: some bandages should drop.
+		int bandages = 0;
+		for (int i = 0; i < 20; i++) {
+			java.util.UUID id = uuidFor(2, 12, random);
+			bandages += onServer(s -> {
+				ServerLevel level = s.overworld();
+				ServerPlayer p = player(s);
+				Zombie z = EntityTypes.ZOMBIE.create(level, EntitySpawnReason.COMMAND);
+				z.setUUID(id);
+				z.setNoAi(true);
+				z.snapTo(p.getX(), p.getY(), p.getZ() - 2, 0, 0);
+				level.addFreshEntity(z);
+				z.hurtServer(level, level.damageSources().playerAttack(p), 1000.0F);
+				return 0;
+			});
+			waitTicks(2);
+		}
+		waitTicks(10);
+		bandages = onServer(s -> player(s).level().getEntitiesOfClass(ItemEntity.class, player(s).getBoundingBox().inflate(8),
+			e -> e.getItem().is(ModItems.BANDAGE)).stream().mapToInt(e -> e.getItem().getCount()).sum());
+		LOG.info("20 dead nurses dropped {} bandages", bandages);
+		check(bandages > 0, "some nurses should drop bandages");
+		cmd("kill @e[type=!player,distance=..60]");
+	}
+
+	private void testBreacher() {
+		cmd("time set 4000");
+		cmd("gamemode creative @a");
+		BlockPos top = stage(120, 0, 12);
+		int y = top.getY();
+		// A stone wall, two thick, between a breacher and the villager it wants.
+		cmd("fill " + (top.getX() - 4) + " " + y + " " + (top.getZ() - 1) + " " + (top.getX() + 4) + " " + (y + 4) + " " + top.getZ() + " stone");
+		int villager = onServer(s -> {
+			var v = EntityTypes.VILLAGER.spawn(s.overworld(), top.offset(0, 0, 5), EntitySpawnReason.COMMAND);
+			v.setNoAi(true);
+			v.addEffect(new net.minecraft.world.effect.MobEffectInstance(MobEffects.RESISTANCE, 6000, 9));
+			return v.getId();
+		});
+		int id = onServer(s -> {
+			var b = io.github.trapnouz.deadwake.registry.ModEntities.BREACHER.spawn(s.overworld(), top.offset(0, 0, -4), EntitySpawnReason.COMMAND);
+			b.setPersistenceRequired();
+			b.snapTo(top.getX() + 0.5, y, top.getZ() - 3.5, 0.0F, 0.0F);
+			b.setTarget((net.minecraft.world.entity.LivingEntity) s.overworld().getEntity(villager));
+			return b.getId();
+		});
+		double health = onServer(s -> (double) ((Zombie) s.overworld().getEntity(id)).getMaxHealth());
+		double walker = onServer(s -> io.github.trapnouz.deadwake.difficulty.DayTracker.getTier(s).health);
+		LOG.info("breacher health {} (walker {})", health, walker);
+		check(Math.abs(health / walker - DeadwakeConfig.get().breacher.health) < 0.05, "a breacher has 15 times a walker's health");
+		cmd("gamemode spectator @a");
+		cmd("tp @a " + (top.getX() + 7.5) + " " + (y + 1.5) + " " + (top.getZ() - 5) + " facing " + (top.getX() + 0.5) + " " + (y + 2.5 - 1.62) + " " + (top.getZ() - 1));
+		this.context.runOnClient(mc -> { if (!mc.gui.hud.isHidden()) mc.gui.hud.toggle(); });
+		waitTicks(10);
+		this.context.takeScreenshot("breacher");
+		boolean smashing = false;
+		int stone = -1;
+		for (int i = 0; i < 40 && stone != 0; i++) {
+			waitTicks(5);
+			int ticks = onServer(s -> ((io.github.trapnouz.deadwake.zombie.variant.BreacherZombie) s.overworld().getEntity(id)).smashTicks());
+			if (!smashing && ticks > 0 && ticks < io.github.trapnouz.deadwake.zombie.variant.BreacherZombie.SMASH_TICKS / 2 + 3) {
+				smashing = true;
+				this.context.takeScreenshot("breacher_smash");
+			}
+			stone = onServer(s -> {
+				int n = 0;
+				for (int dx = -1; dx <= 1; dx++) {
+					for (int dy = 0; dy <= 2; dy++) {
+						for (int dz = -1; dz <= 0; dz++) {
+							if (!s.overworld().getBlockState(top.offset(dx, dy, dz)).isAir()) {
+								n++;
+							}
+						}
+					}
+				}
+				return n;
+			});
+		}
+		waitTicks(10);
+		this.context.takeScreenshot("breacher_through");
+		LOG.info("breacher: smashed {}, stone left in its path {}", smashing, stone);
+		check(smashing && stone == 0, "the breacher should smash a hole through the wall");
+		cmd("kill @e[type=!player,distance=..60]");
 		cmd("gamemode survival @a");
 		this.context.runOnClient(mc -> { if (mc.gui.hud.isHidden()) mc.gui.hud.toggle(); });
 	}

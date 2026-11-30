@@ -123,6 +123,8 @@ public class DeadwakeConfigScreen extends Screen {
 		zombies.add(slider("severMinDamage", 1, 20, 1, () -> c.severMinDamage, v -> c.severMinDamage = v, d.severMinDamage, v -> fmt("%.0f dmg", v)));
 		zombies.add(slider("headDropChance", 0, 1, 0.01, () -> c.headDropChance, v -> c.headDropChance = v, d.headDropChance, DeadwakeConfigScreen::pct));
 		zombies.add(toggle("weaponWounds", () -> c.weaponWounds, v -> c.weaponWounds = v, d.weaponWounds));
+		zombies.add(toggle("bloodScent", () -> c.bloodScent, v -> c.bloodScent = v, d.bloodScent));
+		zombies.add(toggle("zombieLoot", () -> c.zombieLoot, v -> c.zombieLoot = v, d.zombieLoot));
 
 		Category days = category("days", 7);
 		days.add(toggle("gradualDays", () -> c.gradualDays, v -> c.gradualDays = v, d.gradualDays));
@@ -146,6 +148,9 @@ public class DeadwakeConfigScreen extends Screen {
 		kinds.add(slider("daylightSpecialChanceMultiplier", 0, 1, 0.01, () -> c.daylightSpecialChanceMultiplier, v -> c.daylightSpecialChanceMultiplier = v,
 			d.daylightSpecialChanceMultiplier, DeadwakeConfigScreen::pct));
 		kinds.add(toggle("sburgSpitStartsFires", () -> c.sburgSpitStartsFires, v -> c.sburgSpitStartsFires = v, d.sburgSpitStartsFires));
+		kinds.add(slider("breacherStartDay", 1, 100, 1, () -> c.breacher.startDay, v -> c.breacher.startDay = (int) Math.round(v), d.breacher.startDay,
+			DeadwakeConfigScreen::day));
+		kinds.add(toggle("breacherBreaksBlocks", () -> c.breacherBreaksBlocks, v -> c.breacherBreaksBlocks = v, d.breacherBreaksBlocks));
 
 		Category caves = category("caves", 1);
 		caves.add(slider("caveSpeedMultiplier", 1, 4, 0.1, () -> c.caveSpeedMultiplier, v -> c.caveSpeedMultiplier = v, d.caveSpeedMultiplier, DeadwakeConfigScreen::times));
@@ -159,6 +164,10 @@ public class DeadwakeConfigScreen extends Screen {
 		spawning.add(toggle("replaceVanillaZombieSpawns", () -> c.replaceVanillaZombieSpawns, v -> c.replaceVanillaZombieSpawns = v, d.replaceVanillaZombieSpawns).restart());
 
 		Category hordes = category("hordes", 3);
+		hordes.add(slider("hordeNightEvery", 0, 30, 1, () -> c.hordeNightEvery, v -> c.hordeNightEvery = (int) Math.round(v), d.hordeNightEvery,
+			v -> v < 0.5 ? "off" : fmt("%.0f days", v)));
+		hordes.add(slider("hordeNightTotal", 5, 150, 5, () -> c.hordeNightTotal, v -> c.hordeNightTotal = (int) Math.round(v), d.hordeNightTotal,
+			v -> fmt("%.0f zombies", v)));
 		hordes.add(toggle("nightHordes", () -> c.nightHordes, v -> c.nightHordes = v, d.nightHordes));
 		hordes.add(toggle("wanderingHordes", () -> c.wanderingHordes, v -> c.wanderingHordes = v, d.wanderingHordes));
 		hordes.add(slider("wanderingHordesPerDay", 0, 3, 0.05, () -> c.wanderingHordesPerDay, v -> c.wanderingHordesPerDay = v, d.wanderingHordesPerDay,

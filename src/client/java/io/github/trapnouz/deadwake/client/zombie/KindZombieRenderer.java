@@ -42,6 +42,8 @@ public class KindZombieRenderer extends AbstractZombieRenderer<Zombie, KindRende
 			this.shadowRadius = 1.0F;
 		} else if (kind == ZombieKind.CRAWLER) {
 			this.shadowRadius = 0.6F;
+		} else if (kind == ZombieKind.BREACHER) {
+			this.shadowRadius = 1.4F;
 		}
 	}
 
@@ -50,7 +52,7 @@ public class KindZombieRenderer extends AbstractZombieRenderer<Zombie, KindRende
 	}
 
 	public static void registerLayers() {
-		for (ZombieKind kind : new ZombieKind[] {ZombieKind.CRAWLER, ZombieKind.RUNNER, ZombieKind.SBURG}) {
+		for (ZombieKind kind : new ZombieKind[] {ZombieKind.CRAWLER, ZombieKind.RUNNER, ZombieKind.SBURG, ZombieKind.BREACHER}) {
 			ModelLayerRegistry.registerModelLayer(layer(kind), () -> JsonModels.load(name(kind)));
 			ModelLayerRegistry.registerModelLayer(partsLayer(kind), () -> JsonModels.bodyParts(name(kind)));
 		}
@@ -89,6 +91,11 @@ public class KindZombieRenderer extends AbstractZombieRenderer<Zombie, KindRende
 		state.kind = this.kind;
 		state.isBaby = false;
 		state.spit = 0.0F;
+		state.smash = 0.0F;
+		if (zombie instanceof io.github.trapnouz.deadwake.zombie.variant.BreacherZombie breacher && breacher.smashTicks() > 0) {
+			float total = io.github.trapnouz.deadwake.zombie.variant.BreacherZombie.SMASH_TICKS;
+			state.smash = Math.min(1.0F, 1.0F - (breacher.smashTicks() - partialTicks) / total);
+		}
 		if (zombie instanceof SburgZombie sburg && sburg.spitWindup() > 0) {
 			state.spit = Math.min(1.0F, 1.0F - (sburg.spitWindup() - partialTicks) / SburgZombie.SPIT_WINDUP);
 		}
@@ -99,6 +106,8 @@ public class KindZombieRenderer extends AbstractZombieRenderer<Zombie, KindRende
 		super.scale(state, poseStack);
 		if (this.kind == ZombieKind.SBURG) {
 			poseStack.scale(1.35F, 1.35F, 1.35F);
+		} else if (this.kind == ZombieKind.BREACHER) {
+			poseStack.scale(1.6F, 1.6F, 1.6F);
 		}
 	}
 }

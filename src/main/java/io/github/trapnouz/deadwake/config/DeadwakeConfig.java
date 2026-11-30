@@ -35,10 +35,10 @@ public class DeadwakeConfig {
 	public int spawnIntervalTicks = 100;
 	/** Radius (blocks) around a player used to count nearby zombies against the cap. */
 	public int capCheckRadius = 64;
-	public int minSpawnDistance = 24;
+	public int minSpawnDistance = 20;
 	public int maxSpawnDistance = 56;
 	/** Spawn safe-zone radius around world spawn, indexed by day (day 1 = first entry). Days past the end use 0. */
-	public List<Integer> spawnSafeZoneByDay = new ArrayList<>(List.of(48, 32, 16));
+	public List<Integer> spawnSafeZoneByDay = new ArrayList<>(List.of(32, 16));
 
 	// --- Caves: underground means no sky above and at least caveDepth blocks below the surface ---
 	public int caveDepth = 8;
@@ -118,12 +118,19 @@ public class DeadwakeConfig {
 	public boolean infectedPlayersRise = true;
 	/** Chance a zombie killed by a player drops a zombie blood sample. */
 	public double zombieBloodDropChance = 0.08;
+	/** Zombies drop what they carried when they turned, fitting who they were (a nurse a bandage, a soldier arrows...). */
+	public boolean zombieLoot = true;
 	public boolean addMedicalLoot = true;
 
 	// --- Kinds of zombie: how often each spawns (chance per zombie spawned) and its stats as multiples of the day's walkers ---
 	public Variant crawler = new Variant(1, 0.12, 0.22, 10, 1.35, 0.6, 0.8);
 	public Variant runner = new Variant(3, 0.06, 0.20, 12, 2.4, 0.75, 0.9);
 	public Variant sburg = new Variant(6, 0.025, 0.07, 20, 0.75, 4.0, 1.7);
+	/** The breacher: from day 20, rare at night. Its chance is per check (every 10 s at night, per player), growing with the days. */
+	public Variant breacher = new Variant(20, 0.002, 0.006, 40, 0.7, 15.0, 3.0);
+	/** Breachers smash through blocks up to this hardness (iron is 5, obsidian 50). Needs the mobGriefing game rule. */
+	public boolean breacherBreaksBlocks = true;
+	public double breacherMaxHardness = 5.0;
 	/** Sburgs spit molten bile at targets in this range (blocks). */
 	public double sburgSpitRange = 16.0;
 	public double sburgSpitDamage = 4.0;
@@ -140,7 +147,7 @@ public class DeadwakeConfig {
 	 * The daily rhythm: how many zombies may be around you, as a share of that day's night limit,
 	 * at 06:00, 09:00, 12:00, 15:00, 18:00, 21:00, 00:00 and 03:00. It slides smoothly in between.
 	 */
-	public List<Double> dailyRhythm = new ArrayList<>(List.of(0.40, 0.25, 0.30, 0.45, 0.70, 1.0, 1.0, 0.75));
+	public List<Double> dailyRhythm = new ArrayList<>(List.of(0.45, 0.35, 0.40, 0.55, 0.80, 1.0, 1.0, 0.80));
 	/** At night (fading in from 18:00 to 21:00 and out from 06:00 to 09:00) zombies really move this much faster and hit this much harder. */
 	public double nightSpeedMultiplier = 1.12;
 	public double nightDamageMultiplier = 1.2;
@@ -150,6 +157,16 @@ public class DeadwakeConfig {
 	public boolean morningThinning = true;
 	public double morningThinningShare = 0.7;
 
+	// --- Blood scent: a bleeding or badly hurt player leaves a trail zombies can follow ---
+	public boolean bloodScent = true;
+	/** Zombies pick up the trail from this far away. */
+	public double bloodScentRange = 20.0;
+	/** How long the trail stays fresh enough to follow (ticks): bleeding, and just badly hurt. */
+	public int bloodScentBleedingTicks = 1800;
+	public int bloodScentHurtTicks = 600;
+	/** Below this share of health, a player leaves a (fainter) trail even without bleeding. */
+	public double bloodScentHealth = 0.5;
+
 	// --- Loud noises (gunfire from any mod, explosions) ---
 	/** Gunshots from any mod's guns: zombies hear them from this far. */
 	public double gunshotNoiseRadius = 48.0;
@@ -157,6 +174,18 @@ public class DeadwakeConfig {
 	public double noiseRaisesLimit = 0.5;
 	/** Gunfire pulls a wandering horde within this range toward it. */
 	public double gunshotHordeRange = 96.0;
+
+	// --- Horde night: every few days, from 22:00 to 04:00, they come for you in waves ---
+	/** Every this many days (day 7, 14, 21...). 0 turns horde nights off. */
+	public int hordeNightEvery = 7;
+	/** How many may be coming at you at once on the first horde night, and how many more each one after. */
+	public int hordeNightAlive = 10;
+	public int hordeNightAliveGrowth = 2;
+	public int hordeNightMaxAlive = 24;
+	/** How many come in all over the first horde night, and how many more each one after. */
+	public int hordeNightTotal = 30;
+	public int hordeNightTotalGrowth = 15;
+	public int hordeNightMaxTotal = 150;
 
 	// --- Wandering hordes: a big group appears somewhere in the area and roams it ---
 	public boolean wanderingHordes = true;
@@ -180,7 +209,7 @@ public class DeadwakeConfig {
 	public List<Tier> tiers = defaultTiers();
 
 	/** Bumped when default numbers change, so old config files can be upgraded once. */
-	public static final int CURRENT_VERSION = 3;
+	public static final int CURRENT_VERSION = 4;
 	/** The config format version this file was written with (0 = before versioning). */
 	public int configVersion = 0;
 
@@ -188,12 +217,35 @@ public class DeadwakeConfig {
 		return new ArrayList<>(List.of(
 			// Speed is the movement-speed stat. Real walking speed is about 44 x speed^2 blocks/s:
 			// 0.21 = 1.9 b/s, 0.23 (vanilla) = 2.3 b/s, 0.27 = 3.2 b/s; a walking player does 4.3.
+			new Tier(1, 0.21, 20, 4, 13, 1, 3, 0.06, 0.0, 0.0, 0, 0),
+			new Tier(4, 0.22, 22, 4, 16, 2, 3, 0.08, 0.25, 0.15, 10, 14),
+			new Tier(8, 0.23, 26, 5, 19, 2, 4, 0.12, 0.5, 0.25, 12, 18),
+			new Tier(15, 0.25, 30, 6, 23, 2, 5, 0.15, 0.75, 0.35, 14, 22),
+			new Tier(30, 0.27, 34, 7, 30, 3, 6, 0.20, 1.0, 0.5, 16, 25)
+		));
+	}
+
+	/** The tier table shipped in versions 2 and 3 (3.0 to 3.9), before day 1 got busier. */
+	private static List<Tier> version3Tiers() {
+		return List.of(
 			new Tier(1, 0.21, 20, 4, 10, 1, 3, 0.06, 0.0, 0.0, 0, 0),
 			new Tier(4, 0.22, 22, 4, 13, 1, 3, 0.08, 0.25, 0.15, 10, 14),
 			new Tier(8, 0.23, 26, 5, 16, 2, 4, 0.12, 0.5, 0.25, 12, 18),
 			new Tier(15, 0.25, 30, 6, 20, 2, 5, 0.15, 0.75, 0.35, 14, 22),
 			new Tier(30, 0.27, 34, 7, 26, 3, 6, 0.20, 1.0, 0.5, 16, 25)
-		));
+		);
+	}
+
+	private static boolean sameTiers(List<Tier> a, List<Tier> b) {
+		if (a == null || a.size() != b.size()) {
+			return false;
+		}
+		for (int i = 0; i < b.size(); i++) {
+			if (a.get(i) == null || !a.get(i).sameAs(b.get(i))) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	/** The tier table shipped before version 2 (day 1 at 0.15 speed). */
@@ -358,6 +410,22 @@ public class DeadwakeConfig {
 		if (configVersion < 3) {
 			Deadwake.LOGGER.info("deadwake.json: the day and night zombie limits are now a smooth daily rhythm (dailyRhythm)");
 		}
+		if (configVersion < 4) {
+			// Day 1 got busier: move settings still at the old defaults to the new ones.
+			if (sameTiers(tiers, version3Tiers())) {
+				tiers = defaultTiers();
+			}
+			if (List.of(0.40, 0.25, 0.30, 0.45, 0.70, 1.0, 1.0, 0.75).equals(dailyRhythm)) {
+				dailyRhythm = new DeadwakeConfig().dailyRhythm;
+			}
+			if (List.of(48, 32, 16).equals(spawnSafeZoneByDay)) {
+				spawnSafeZoneByDay = new DeadwakeConfig().spawnSafeZoneByDay;
+			}
+			if (minSpawnDistance == 24) {
+				minSpawnDistance = 20;
+			}
+			Deadwake.LOGGER.info("deadwake.json: updated settings still at their old defaults for a busier day 1");
+		}
 		configVersion = CURRENT_VERSION;
 	}
 
@@ -374,13 +442,14 @@ public class DeadwakeConfig {
 		caveMaxSpawnDistance = Math.max(caveMaxSpawnDistance, caveMinSpawnDistance + 1);
 		caveDepth = Math.max(0, caveDepth);
 		DeadwakeConfig defaults = null;
-		if (crawler == null || runner == null || sburg == null) {
+		if (crawler == null || runner == null || sburg == null || breacher == null) {
 			defaults = new DeadwakeConfig();
 			crawler = crawler == null ? defaults.crawler : crawler;
 			runner = runner == null ? defaults.runner : runner;
 			sburg = sburg == null ? defaults.sburg : sburg;
+			breacher = breacher == null ? defaults.breacher : breacher;
 		}
-		for (Variant v : List.of(crawler, runner, sburg)) {
+		for (Variant v : List.of(crawler, runner, sburg, breacher)) {
 			v.chance = Math.clamp(v.chance, 0.0, 1.0);
 			v.maxChance = Math.clamp(v.maxChance, 0.0, 1.0);
 			// The first-day chance never exceeds the most it can reach.
@@ -393,6 +462,11 @@ public class DeadwakeConfig {
 		wanderingHordeMaxDistance = Math.max(wanderingHordeMaxDistance, wanderingHordeMinDistance + 1);
 		wanderingHordeCooldownTicks = Math.max(0, wanderingHordeCooldownTicks);
 		wanderingHordeLifetimeTicks = Math.max(1200, wanderingHordeLifetimeTicks);
+		hordeNightEvery = Math.max(0, hordeNightEvery);
+		hordeNightAlive = Math.max(1, hordeNightAlive);
+		hordeNightMaxAlive = Math.max(hordeNightAlive, hordeNightMaxAlive);
+		hordeNightTotal = Math.max(1, hordeNightTotal);
+		hordeNightMaxTotal = Math.max(hordeNightTotal, hordeNightMaxTotal);
 		List<Double> rhythm = new DeadwakeConfig().dailyRhythm;
 		if (dailyRhythm == null || dailyRhythm.size() != 8) {
 			dailyRhythm = rhythm;
