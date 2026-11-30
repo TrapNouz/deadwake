@@ -5,6 +5,12 @@ version; raising `version` in `gradle.properties` (with a new section below) sta
 
 Versions count 3.1, 3.2 … 3.10, then 4.0, 4.1 … 4.10, then 5.0. Versions before 3.1 used 0.x.y.
 
+## 3.9
+
+- **Deadwake Walkers:** regular zombies and husks now look like the people they used to be. 12 zombie skins (an office worker, a builder in a hard hat, a nurse, a police officer, a farmer, a jogger, a teenager, a woman in a summer dress, a soldier, a pensioner, a surgeon, a mechanic) and 4 sun-dried husks (a hiker, a rancher, a mechanic, a tourist), each with its own face, hair, clothes and decay.
+- Each zombie keeps its skin for good, and blood, lost limbs, weapon marks and severed heads all match it.
+- It's a resource pack built into the mod, on by default: turn it off in Options → Resource Packs. Other packs can add or replace skins.
+
 ## 3.8
 
 - **A day panel** in the top-left corner: the day, the time and a threat meter that goes from *Calm* to *Deadly*. Each new day is announced in the middle of the screen with a bell toll, then flies into the panel; a day that starts a harder tier comes up in red.

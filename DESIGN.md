@@ -169,6 +169,12 @@ From day 2, checked every 10 s per player: no chance during a half-day cooldown 
 - **Gunfire:** a mixin on `ServerLevel#playSeededSound` checks every sound's id. A non-vanilla id whose words include a shot word (shoot, shot, fire, gun, rifle, pistol, shotgun, blast...) and no quiet word (reload, dry, click, ambient, inspect...), played within 4 blocks of a player, is a shot. So is a non-vanilla projectile owned by a player whose id isn't an arrow, bolt or thrown thing. A shot is a 48-block noise, raises the alarm of every player in range by 0.12 (the alarm fades by 1 an in-game hour), and turns wandering hordes within 96 blocks toward it. Door pounding raises the alarm too.
 - **Day panel:** the server sends each player a `HudState` (tier, current limit, limit ÷ night limit, alarm) once a second when it changes. The client reads the day and time from its own clock, draws the panel (`DayHud`) and plays the new-day announcement: title fades in with its letters drawing together (650 ms), holds, then flies into the panel (900 ms), with a bell toll.
 
+## 10. Walker skins (3.9)
+
+A built-in resource pack, `resourcepacks/walkers` in the jar, is registered through Fabric's `ResourceLoader.registerBuiltinPack` and enabled by default. It holds `assets/deadwake/textures/entity/walker/zombie_N.png` and `husk_N.png`, painted by `tools/generate_walker_skins.py` on vanilla's 64x64 zombie layout at 128x128. The painter uses the same 3D noise and cloth/skin/blood painters as the crawler, runner and sburg.
+
+The client counts the skins present (`WalkerSkins`, recounted when the selected packs change) and picks one per zombie from its UUID. Mixins on `AbstractZombieRenderer#getTextureLocation` and `HuskRenderer#getTextureLocation` swap vanilla's texture when a skin exists. Babies, drowned, zombie villagers and Deadwake's own kinds keep theirs. Severed parts record their zombie's UUID, so they use the same skin. The blood and stump overlays share vanilla's layout, and the weapon-mark mesh samples whatever skin is drawn, so all damage visuals line up.
+
 ## 7. Build order
 
 | Phase | Deliverable | Status |
@@ -200,11 +206,12 @@ From day 2, checked every 10 s per player: no chance during a half-day cooldown 
 | 24 | Smooth days, daily rhythm, morning thinning, lasting hordes | Done |
 | 25 | Gunshots from any mod are loud and draw more | Done |
 | 26 | Day panel with the new-day announcement and threat meter | Done |
+| 27 | Deadwake Walkers: 12 zombie and 4 husk skins, kept per zombie | Done |
 
 Trapdoors and fence gates are not breakable yet; zombies treat them as walls.
 
 ### How it's tested
-`./gradlew runClientGameTest` starts a real client, creates a world and runs 30 end-to-end checks, taking screenshots along the way:
+`./gradlew runClientGameTest` starts a real client, creates a world and runs 31 end-to-end checks, taking screenshots along the way:
 - tiers, daylight and the spawner rules
 - noise
 - door breaking

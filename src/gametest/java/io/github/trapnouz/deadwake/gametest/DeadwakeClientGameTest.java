@@ -94,6 +94,7 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 			run("the daily rhythm, morning thinning and lasting wandering hordes", this::testDailyRhythm);
 			run("gunshots from any mod are loud and draw more", this::testGunfire);
 			run("the day panel and the new day announcement", this::testDayHud);
+			run("walker skins: every variant, with blood, marks and severed parts", this::testWalkerSkins);
 			run("infected death rises as a zombie without duplicating gear", this::testDeathAndRise);
 			if (System.getenv("DEADWAKE_VIDEO") != null) {
 				run("video of the 3.7 features", this::recordVideo);
@@ -978,7 +979,11 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 		cmd("time set " + (24000L * 2 + 6000));
 		cmd("gamemode survival @a");
 		waitTicks(5);
+		// Within the test world's ticking range (mobs further out don't move until a player comes near).
+		int maxDistance = config.wanderingHordeMaxDistance;
+		config.wanderingHordeMaxDistance = 80;
 		int size = onServer(s -> io.github.trapnouz.deadwake.spawn.WanderingHordes.spawn(s.overworld(), player(s), s.overworld().getRandom()));
+		config.wanderingHordeMaxDistance = maxDistance;
 		check(size >= 7, "a wandering horde should spawn, got " + size);
 		java.util.function.Supplier<double[]> spread = () -> onServer(s -> {
 			ServerPlayer p = player(s);
@@ -991,8 +996,8 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 		});
 		double[] start = spread.get();
 		LOG.info("wandering horde of {} at {} blocks from the player, spread over {} blocks", (int) start[0], start[4], start[3]);
-		check(start[4] >= config.wanderingHordeMinDistance - 8 && start[4] <= config.wanderingHordeMaxDistance + 10,
-			"the horde should appear " + config.wanderingHordeMinDistance + "-" + config.wanderingHordeMaxDistance + " blocks away");
+		check(start[4] >= config.wanderingHordeMinDistance - 8 && start[4] <= 80 + 10,
+			"the horde should appear " + config.wanderingHordeMinDistance + "-80 blocks away");
 		check(start[3] < 16, "a horde appears together in one area");
 		waitTicks(300);
 		double[] later = spread.get();
@@ -1411,6 +1416,135 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 		this.server.runOnServer(s -> io.github.trapnouz.deadwake.noise.NoiseSystem.clear());
 		cmd("gamerule send_command_feedback true");
 		cmd("time set 1000");
+	}
+
+	/** A UUID whose walker skin is variant {@code index} (0-based) of {@code count}. */
+	private static java.util.UUID uuidFor(int index, int count, java.util.Random random) {
+		while (true) {
+			java.util.UUID id = new java.util.UUID(random.nextLong(), random.nextLong());
+			if (Math.floorMod(io.github.trapnouz.deadwake.client.WalkerSkins.seed(id), count) == index) {
+				return id;
+			}
+		}
+	}
+
+	private void testWalkerSkins() {
+		cmd("time set 4000");
+		BlockPos top = stage(0, 60, 12);
+		int y = top.getY();
+		double cx = top.getX() + 0.5;
+		double cz = top.getZ() + 0.5;
+		int[] counts = this.context.computeOnClient(mc -> {
+			int z = 0;
+			int h = 0;
+			while (io.github.trapnouz.deadwake.client.WalkerSkins.skin("zombie", z) != null
+				&& io.github.trapnouz.deadwake.client.WalkerSkins.skin("zombie", z).getPath().endsWith("_" + (z + 1) + ".png")) {
+				z++;
+			}
+			while (io.github.trapnouz.deadwake.client.WalkerSkins.skin("husk", h) != null
+				&& io.github.trapnouz.deadwake.client.WalkerSkins.skin("husk", h).getPath().endsWith("_" + (h + 1) + ".png")) {
+				h++;
+			}
+			return new int[] {z, h};
+		});
+		LOG.info("walker skins found: {} zombies, {} husks", counts[0], counts[1]);
+		check(counts[0] >= 10 && counts[1] >= 3, "the Deadwake Walkers pack should provide the skins");
+
+		// Every variant, in two rows facing the camera; husks at the end of the back row.
+		java.util.Random random = new java.util.Random(7);
+		List<Integer> ids = new ArrayList<>();
+		List<String> expected = new ArrayList<>();
+		for (int i = 0; i < counts[0] + counts[1]; i++) {
+			boolean husk = i >= counts[0];
+			int index = husk ? i - counts[0] : i;
+			java.util.UUID uuid = uuidFor(index, husk ? counts[1] : counts[0], random);
+			double x = cx - 7.5 + (i % 8) * 2.1;
+			double z = cz - 3 - (i / 8) * 2.6;
+			int id = onServer(s -> {
+				ServerLevel level = s.overworld();
+				Zombie zombie = (husk ? EntityTypes.HUSK : EntityTypes.ZOMBIE).create(level, EntitySpawnReason.COMMAND);
+				zombie.setUUID(uuid);
+				zombie.setBaby(false);
+				zombie.setNoAi(true);
+				zombie.setPersistenceRequired();
+				zombie.snapTo(x, y, z, 0.0F, 0.0F);
+				zombie.setYHeadRot(0.0F);
+				zombie.yBodyRot = 0.0F;
+				for (EquipmentSlot slot : EquipmentSlot.values()) {
+					zombie.setItemSlot(slot, ItemStack.EMPTY);
+				}
+				level.addFreshEntity(zombie);
+				return zombie.getId();
+			});
+			ids.add(id);
+			expected.add((husk ? "husk_" : "zombie_") + (index + 1) + ".png");
+		}
+		waitTicks(10);
+		// Each one is drawn with the skin its UUID picks.
+		List<String> drawn = this.context.computeOnClient(mc -> {
+			List<String> out = new ArrayList<>();
+			for (int id : ids) {
+				var entity = mc.level.getEntity(id);
+				var renderer = mc.getEntityRenderDispatcher().getRenderer(entity);
+				@SuppressWarnings("unchecked")
+				var living = (net.minecraft.client.renderer.entity.LivingEntityRenderer<net.minecraft.world.entity.LivingEntity,
+					net.minecraft.client.renderer.entity.state.LivingEntityRenderState, ?>) (Object) renderer;
+				var state = living.createRenderState((net.minecraft.world.entity.LivingEntity) entity, 0.0F);
+				out.add(living.getTextureLocation(state).getPath());
+			}
+			return out;
+		});
+		for (int i = 0; i < ids.size(); i++) {
+			check(drawn.get(i).endsWith(expected.get(i)), "zombie " + i + " should wear " + expected.get(i) + ", wears " + drawn.get(i));
+		}
+
+		this.context.runOnClient(mc -> { if (!mc.gui.hud.isHidden()) mc.gui.hud.toggle(); });
+		cmd("gamemode spectator @a");
+		cmd("tp @a " + (cx - 0.3) + " " + (y + 0.5) + " " + (cz + 6.5) + " facing " + (cx - 0.3) + " " + (y + 1.2 - 1.62) + " " + (cz - 4));
+		waitTicks(10);
+		this.context.takeScreenshot("walkers_lineup");
+		cmd("tp @a " + (cx - 4.5) + " " + (y + 0.3) + " " + (cz + 0.2) + " facing " + (cx - 4.5) + " " + (y + 1.5 - 1.62) + " " + (cz - 3));
+		waitTicks(5);
+		this.context.takeScreenshot("walkers_close_1");
+		cmd("tp @a " + (cx + 3.9) + " " + (y + 0.3) + " " + (cz + 0.2) + " facing " + (cx + 3.9) + " " + (y + 1.5 - 1.62) + " " + (cz - 3));
+		waitTicks(5);
+		this.context.takeScreenshot("walkers_close_2");
+		// The husks are at the end of the back row: shoot from the gap between the rows.
+		cmd("tp @a " + (cx + 4.05) + " " + (y + 0.3) + " " + (cz - 3.4) + " facing " + (cx + 4.05) + " " + (y + 1.4 - 1.62) + " " + (cz - 5.6));
+		waitTicks(5);
+		this.context.takeScreenshot("walkers_close_husks");
+
+		// Damage looks on them: a weapon mark, blood and a lost arm, and a severed head in its skin.
+		cmd("gamemode survival @a");
+		strike(ids.get(0), new ItemStack(Items.IRON_AXE), 0.9);
+		strike(ids.get(2), new ItemStack(Items.MACE), 0.9);
+		this.server.runOnServer(s -> {
+			ServerLevel level = s.overworld();
+			Zombie hurt = (Zombie) level.getEntity(ids.get(3));
+			hurt.setHealth(hurt.getMaxHealth() * 0.2F);
+			io.github.trapnouz.deadwake.zombie.ZombieInjuries.severArm(level, hurt, false, hurt.position().add(0, 1.2, 0));
+			Zombie headless = (Zombie) level.getEntity(ids.get(1));
+			io.github.trapnouz.deadwake.zombie.ZombieInjuries.decapitate(level, headless);
+		});
+		waitTicks(30);
+		boolean headSkin = this.context.computeOnClient(mc -> {
+			for (var e : mc.level.entitiesForRendering()) {
+				if (e instanceof io.github.trapnouz.deadwake.zombie.BodyPartEntity part && part.part() == io.github.trapnouz.deadwake.zombie.BodyPartEntity.HEAD) {
+					var renderer = (io.github.trapnouz.deadwake.client.BodyPartRenderer) (Object) mc.getEntityRenderDispatcher().getRenderer(part);
+					var state = renderer.createRenderState(part, 0.0F);
+					return state.texture.getPath().contains("walker/zombie_");
+				}
+			}
+			return false;
+		});
+		check(headSkin, "a severed head should keep its zombie's walker skin");
+		cmd("gamemode spectator @a");
+		cmd("tp @a " + (cx - 5.5) + " " + (y + 0.4) + " " + (cz + 0.3) + " facing " + (cx - 5.5) + " " + (y + 1.4 - 1.62) + " " + (cz - 3));
+		waitTicks(5);
+		this.context.takeScreenshot("walkers_damaged");
+		cmd("kill @e[type=!player,distance=..40]");
+		cmd("gamemode survival @a");
+		this.context.runOnClient(mc -> { if (mc.gui.hud.isHidden()) mc.gui.hud.toggle(); });
 	}
 
 	private void testZombieKinds() {

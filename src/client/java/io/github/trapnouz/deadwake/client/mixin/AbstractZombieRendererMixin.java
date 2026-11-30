@@ -19,6 +19,7 @@ public abstract class AbstractZombieRendererMixin {
 	private void deadwake$injuries(Zombie zombie, ZombieRenderState state, float partialTicks, CallbackInfo ci) {
 		Injuries injuries = zombie.getAttachedOrElse(ZombieInjuries.INJURIES, Injuries.NONE);
 		state.setData(ZombieVisuals.INJURIES, injuries);
+		state.setData(ZombieVisuals.SKIN_SEED, io.github.trapnouz.deadwake.client.WalkerSkins.seed(zombie.getUUID()));
 		state.setData(ZombieVisuals.MARKS, io.github.trapnouz.deadwake.zombie.WoundMarks.get(zombie));
 		float health = zombie.getMaxHealth() > 0 ? zombie.getHealth() / zombie.getMaxHealth() : 1.0F;
 		int wounds = zombie.isDeadOrDying() ? 3 : health < 0.3F ? 3 : health < 0.6F ? 2 : health < 0.9F ? 1 : 0;

@@ -40,6 +40,8 @@ public class BodyPartEntity extends Entity {
 	private static final EntityDataAccessor<Byte> PART = SynchedEntityData.defineId(BodyPartEntity.class, EntityDataSerializers.BYTE);
 	private static final EntityDataAccessor<Byte> VARIANT = SynchedEntityData.defineId(BodyPartEntity.class, EntityDataSerializers.BYTE);
 	private static final EntityDataAccessor<Boolean> BABY = SynchedEntityData.defineId(BodyPartEntity.class, EntityDataSerializers.BOOLEAN);
+	/** The UUID of the zombie it came from (so it keeps that zombie's skin). */
+	private static final EntityDataAccessor<String> OWNER = SynchedEntityData.defineId(BodyPartEntity.class, EntityDataSerializers.STRING);
 
 	// Tumbling, simulated on the client only (degrees).
 	public float rotX;
@@ -65,6 +67,7 @@ public class BodyPartEntity extends Entity {
 		};
 		entity.entityData.set(VARIANT, variant);
 		entity.entityData.set(BABY, zombie.isBaby());
+		entity.entityData.set(OWNER, zombie.getUUID().toString());
 		return entity;
 	}
 
@@ -76,6 +79,16 @@ public class BodyPartEntity extends Entity {
 		return this.entityData.get(VARIANT);
 	}
 
+	/** The zombie it came from, or null if unknown. */
+	public java.util.@org.jspecify.annotations.Nullable UUID owner() {
+		String id = this.entityData.get(OWNER);
+		try {
+			return id.isEmpty() ? null : java.util.UUID.fromString(id);
+		} catch (IllegalArgumentException e) {
+			return null;
+		}
+	}
+
 	public boolean isBabyPart() {
 		return this.entityData.get(BABY);
 	}
@@ -85,6 +98,7 @@ public class BodyPartEntity extends Entity {
 		builder.define(PART, HEAD);
 		builder.define(VARIANT, ZOMBIE);
 		builder.define(BABY, false);
+		builder.define(OWNER, "");
 	}
 
 	@Override

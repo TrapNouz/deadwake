@@ -55,6 +55,14 @@ public class BodyPartRenderer extends EntityRenderer<BodyPartEntity, BodyPartRen
 		int kind = this.kindIndex(state.variant);
 		state.texture = kind >= 0 && kind < KINDS.length ? io.github.trapnouz.deadwake.client.zombie.KindZombieRenderer.texture(KINDS[kind], "")
 			: SKINS[Mth.clamp(entity.variant(), 0, SKINS.length - 1)];
+		// A walker's head or arm keeps the skin its zombie wore.
+		java.util.UUID owner = entity.owner();
+		if (owner != null && (entity.variant() == BodyPartEntity.ZOMBIE || entity.variant() == BodyPartEntity.HUSK) && !entity.isBabyPart()) {
+			Identifier walker = WalkerSkins.skin(entity.variant() == BodyPartEntity.HUSK ? "husk" : "zombie", WalkerSkins.seed(owner));
+			if (walker != null) {
+				state.texture = walker;
+			}
+		}
 		state.rotX = Mth.lerp(partialTicks, entity.rotXO, entity.rotX);
 		state.rotZ = Mth.lerp(partialTicks, entity.rotZO, entity.rotZ);
 		state.yaw = entity.getYRot();

@@ -22,6 +22,23 @@ What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 - **No burning in daylight.** Day is still dangerous; it's just the best time to scavenge. You can turn burning back on in the config.
 - **No baby zombies.** Any zombie that would be a baby (spawned, summoned or loaded from an old save) is an adult.
 
+### Walkers that were people (the Deadwake Walkers pack)
+Regular zombies and husks don't all look the same any more. A resource pack built into the mod, **Deadwake Walkers** (on by default), gives them realistic skins, each someone they used to be:
+
+- **Zombies (12):** an office worker in a shirt and tie, a builder in a hard hat and hi-vis vest, a nurse, a police officer, a farmer in overalls, a jogger, a teenager in a hoodie, a woman in a summer dress, a soldier in camo with a helmet, a pensioner in a cardigan, a surgeon and a mechanic.
+- **Husks (4):** sun-dried and leathery: a hiker with a backpack, a rancher, a mechanic in oily coveralls and a tourist.
+- Each has its own face (milky, bloodshot or missing eyes, lipless teeth, a torn cheek...), hair or headwear, clothes, and state of rot.
+
+Every zombie keeps its skin for good (it's picked from the zombie's own ID). The skins use vanilla's layout, so blood, lost limbs, weapon marks and severed heads all match the zombie that wore them.
+
+Turn the pack off under **Options → Resource Packs** to go back to vanilla zombies. Other packs can add or replace skins: put `zombie_1.png`, `zombie_2.png`... (and `husk_1.png`...) in `assets/deadwake/textures/entity/walker/`, counting up from 1.
+
+![Every walker](docs/screenshots/walkers_lineup.png)
+![Office worker, builder, nurse, police officer](docs/screenshots/walkers_close.png)
+![Farmer, jogger, teenager, summer dress](docs/screenshots/walkers_close_2.png)
+![Husks](docs/screenshots/walkers_husks.png)
+![An axe mark, a lost head, a crushed skull and a lost arm, all in their own skins](docs/screenshots/walkers_damaged.png)
+
 ### Infected kinds
 [Watch and listen (15 s video)](docs/media/infected_kinds.mp4): the new kinds charging, a sburg's spit, axe, sword and mace marks, and a door coming down.
 
@@ -220,6 +237,7 @@ Medical supplies also turn up in village houses, temples, dungeons, mineshafts, 
 ## Compatibility
 
 - **Mod Menu** (optional): adds the settings screen.
+- **Resource packs:** Deadwake's walker skins are a built-in pack you can turn off or replace (see "Walkers that were people").
 - **Punchy!** (first-person animations): works together. The 3D medical items show in Punchy!'s hands, and Deadwake's use animations play while you use them.
 
 ## Settings
@@ -282,6 +300,7 @@ The automated tests create a world and check:
 - morning thinning (only far, unseen, idle zombies) and wandering hordes that don't fade away and then break up
 - gun sounds and bullets from any mod being recognised, heard 40 blocks away, and raising the limit
 - the day panel and the new day announcement, with screenshots
+- the walker skins: every variant worn by the zombie its ID picks, with weapon marks, blood, a lost arm and a severed head in its own skin
 
 To run the tests on a machine with no display, use Xvfb and set `DEADWAKE_HEADLESS_TEST=1` and `LIBGL_ALWAYS_SOFTWARE=1`.
 

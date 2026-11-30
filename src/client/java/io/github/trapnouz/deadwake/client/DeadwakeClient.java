@@ -6,6 +6,7 @@ public class DeadwakeClient implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
 		ZombieVisuals.init();
+		WalkerSkins.init();
 		ConditionHud.init();
 		DayHud.init();
 		MedicalTooltips.init();

@@ -1,0 +1,14 @@
+{
+  "pack": {
+    "description": "Deadwake: realistic walkers, each a different person they used to be",
+    "min_format": [
+      97,
+      0
+    ],
+    "max_format": [
+      97,
+      99
+    ],
+    "pack_format": 97
+  }
+}

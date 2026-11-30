@@ -21,6 +21,8 @@ public final class ZombieVisuals {
 	/** Weapon marks carved into the head and torso (synced from the server). */
 	public static final RenderStateDataKey<java.util.List<io.github.trapnouz.deadwake.zombie.WoundMarks.Mark>> MARKS =
 		RenderStateDataKey.create(() -> "deadwake:wound_marks");
+	/** Picks the zombie's walker skin (from its UUID). */
+	public static final RenderStateDataKey<Integer> SKIN_SEED = RenderStateDataKey.create(() -> "deadwake:skin_seed");
 	/** World direction (degrees, atan2(x, z)) a dying zombie falls toward. */
 	public static final RenderStateDataKey<Float> FALL_YAW = RenderStateDataKey.create(() -> "deadwake:fall_yaw");
 
