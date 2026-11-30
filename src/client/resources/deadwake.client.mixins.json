@@ -2,7 +2,19 @@
 	"required": true,
 	"package": "io.github.trapnouz.deadwake.client.mixin",
 	"compatibilityLevel": "JAVA_25",
-	"client": ["AbstractZombieRendererMixin", "HuskSkinMixin", "WalkerSkinMixin", "HumanoidModelMixin", "LivingEntityRendererMixin", "EffectsInInventoryMixin", "FirstPersonMedicalMixin"],
+	"client": [
+		"AbstractZombieRendererMixin",
+		"HuskSkinMixin",
+		"WalkerSkinMixin",
+		"HumanoidModelMixin",
+		"LivingEntityRendererMixin",
+		"EffectsInInventoryMixin",
+		"FirstPersonMedicalMixin",
+		"FirstPersonGunMixin",
+		"GunAttackMixin",
+		"GunZoomMixin",
+		"GunArmPoseMixin"
+	],
 	"injectors": {
 		"defaultRequire": 1
 	}

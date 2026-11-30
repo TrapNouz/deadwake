@@ -37,12 +37,12 @@ public final class WalkerLoot {
 		List.of(f(Items.PAPER, 1, 3, 0.35), f(Items.BREAD, 1, 1, 0.15), f(Items.BOOK, 1, 1, 0.08), f(Items.COMPASS, 1, 1, 0.03)),        // office worker
 		List.of(f(Items.IRON_NUGGET, 2, 5, 0.4), f(Items.TORCH, 2, 4, 0.25), f(Items.IRON_INGOT, 1, 1, 0.08)),                           // builder
 		List.of(f(ModItems.BANDAGE, 1, 2, 0.3), f(ModItems.DISINFECTANT, 1, 1, 0.12), f(ModItems.ANTIBIOTICS, 1, 1, 0.05)),            // nurse
-		List.of(f(Items.ARROW, 2, 6, 0.35), f(Items.BREAD, 1, 1, 0.15), f(Items.IRON_INGOT, 1, 1, 0.06)),                                // police officer
+		List.of(f(io.github.trapnouz.deadwake.gun.Guns.AMMO_9MM, 2, 7, 0.35), f(Items.BREAD, 1, 1, 0.15), f(io.github.trapnouz.deadwake.gun.Guns.AMMO_357, 1, 4, 0.08)), // police officer
 		List.of(f(Items.WHEAT_SEEDS, 2, 5, 0.35), f(Items.CARROT, 1, 3, 0.2), f(Items.POTATO, 1, 3, 0.2), f(Items.BREAD, 1, 2, 0.15)),  // farmer
 		List.of(f(Items.APPLE, 1, 2, 0.3), f(Items.SWEET_BERRIES, 2, 5, 0.2)),                                                           // jogger
 		List.of(f(Items.COOKIE, 1, 3, 0.3), f(Items.STRING, 1, 3, 0.2), f(Items.EMERALD, 1, 1, 0.03)),                                  // teenager
 		List.of(f(Items.GOLD_NUGGET, 1, 4, 0.3), f(Items.POPPY, 1, 1, 0.15), f(Items.SWEET_BERRIES, 1, 3, 0.15)),                      // summer dress
-		List.of(f(Items.ARROW, 4, 8, 0.4), f(Items.GUNPOWDER, 1, 2, 0.25), f(ModItems.BANDAGE, 1, 1, 0.1), f(Items.IRON_HELMET, 1, 1, 0.03)), // soldier
+		List.of(f(io.github.trapnouz.deadwake.gun.Guns.AMMO_556, 4, 12, 0.4), f(Items.GUNPOWDER, 1, 2, 0.25), f(ModItems.BANDAGE, 1, 1, 0.1), f(Items.IRON_HELMET, 1, 1, 0.03)), // soldier
 		List.of(f(Items.BREAD, 1, 2, 0.3), f(Items.GOLD_NUGGET, 1, 3, 0.2), f(Items.CLOCK, 1, 1, 0.03)),                                // pensioner
 		List.of(f(ModItems.BANDAGE, 1, 2, 0.25), f(ModItems.DISINFECTANT, 1, 1, 0.15), f(ModItems.ANTIBIOTICS, 1, 1, 0.08),
 			f(ModItems.ZOMBIE_CURE_SERUM, 1, 1, 0.01)),                                                                                  // surgeon

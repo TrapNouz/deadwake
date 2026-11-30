@@ -1,0 +1,10 @@
+{
+  "model": {
+    "type": "minecraft:special",
+    "base": "deadwake:item/pistol",
+    "model": {
+      "type": "deadwake:gun",
+      "gun": "pistol"
+    }
+  }
+}

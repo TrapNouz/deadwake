@@ -188,6 +188,9 @@ public class DeadwakeConfigScreen extends Screen {
 		hordes.add(slider("wanderingHordeLifetimeTicks", 2000, 24000, 1000, () -> c.wanderingHordeLifetimeTicks,
 			v -> c.wanderingHordeLifetimeTicks = (int) Math.round(v), d.wanderingHordeLifetimeTicks, v -> fmt("%.0f h", v / 1000)));
 		hordes.add(toggle("noiseEnabled", () -> c.noiseEnabled, v -> c.noiseEnabled = v, d.noiseEnabled));
+		hordes.add(toggle("voiceDrawsZombies", () -> c.voiceDrawsZombies, v -> c.voiceDrawsZombies = v, d.voiceDrawsZombies).clientOnly());
+		hordes.add(slider("voiceThreshold", 0, 1, 0.05, () -> c.voiceThreshold, v -> c.voiceThreshold = v, d.voiceThreshold, DeadwakeConfigScreen::pct).clientOnly());
+		hordes.add(toggle("voiceAllowed", () -> c.voiceAllowed, v -> c.voiceAllowed = v, d.voiceAllowed));
 		hordes.add(slider("gunshotNoiseRadius", 16, 128, 1, () -> c.gunshotNoiseRadius, v -> c.gunshotNoiseRadius = v, d.gunshotNoiseRadius, DeadwakeConfigScreen::blocks));
 		hordes.add(toggle("brokenDoorsFall", () -> c.brokenDoorsFall, v -> c.brokenDoorsFall = v, d.brokenDoorsFall));
 		hordes.add(slider("woodenDoorMinZombies", 1, 40, 1, () -> c.woodenDoorMinZombies, v -> c.woodenDoorMinZombies = (int) Math.round(v), d.woodenDoorMinZombies, v -> fmt("%.0f zombies", v)));
@@ -200,6 +203,7 @@ public class DeadwakeConfigScreen extends Screen {
 		infection.add(slider("lacerationInfectionChance", 0, 1, 0.01, () -> c.lacerationInfectionChance, v -> c.lacerationInfectionChance = v, d.lacerationInfectionChance, DeadwakeConfigScreen::pct));
 		infection.add(slider("zombieBloodDropChance", 0, 1, 0.01, () -> c.zombieBloodDropChance, v -> c.zombieBloodDropChance = v, d.zombieBloodDropChance, DeadwakeConfigScreen::pct));
 		infection.add(toggle("addMedicalLoot", () -> c.addMedicalLoot, v -> c.addMedicalLoot = v, d.addMedicalLoot).restart());
+		infection.add(toggle("addWeaponLoot", () -> c.addWeaponLoot, v -> c.addWeaponLoot = v, d.addWeaponLoot).restart());
 
 		Category display = category("display", 5);
 		display.add(toggle("dayHud", () -> c.dayHud, v -> c.dayHud = v, d.dayHud).clientOnly());

@@ -39,6 +39,34 @@ public final class FirstPersonRig {
 	private FirstPersonRig() {
 	}
 
+	/**
+	 * Draws one of the player's own arms (skin and sleeve) with its hand at {@code hand}: a camera
+	 * space placement whose +Z runs from the hand back toward the shoulder.
+	 */
+	public static void drawArm(Matrix4f hand, boolean rightArm, AvatarRenderState avatar, PoseStack poseStack, SubmitNodeCollector collector,
+		int light) {
+		drawArm(hand, rightArm, 1.0F, avatar, poseStack, collector, light);
+	}
+
+	/** As above, with the arm made {@code thickness} times as thick (it keeps its length). */
+	public static void drawArm(Matrix4f hand, boolean rightArm, float thickness, AvatarRenderState avatar, PoseStack poseStack,
+		SubmitNodeCollector collector, int light) {
+		Minecraft mc = Minecraft.getInstance();
+		AvatarRenderer<?> renderer = mc.getEntityRenderDispatcher().getRenderer(avatar);
+		Identifier skin = avatar.skin.body().texturePath();
+		poseStack.pushPose();
+		poseStack.mulPose(hand);
+		poseStack.scale(thickness, thickness, 1.0F);
+		poseStack.rotateDegrees(Axis.XP, -90.0F);
+		poseStack.translate((rightArm ? HAND_X : -HAND_X) / 16.0F, -HAND_Y / 16.0F, 0.0F);
+		if (rightArm) {
+			renderer.renderRightHand(poseStack, collector, light, skin, avatar.showRightSleeve);
+		} else {
+			renderer.renderLeftHand(poseStack, collector, light, skin, avatar.showLeftSleeve);
+		}
+		poseStack.popPose();
+	}
+
 	public static void render(Timeline timeline, float t, boolean mirror, AvatarRenderState avatar, PoseStack poseStack,
 		SubmitNodeCollector collector, int light) {
 		Minecraft mc = Minecraft.getInstance();

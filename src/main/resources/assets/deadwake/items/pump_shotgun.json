@@ -1,0 +1,10 @@
+{
+  "model": {
+    "type": "minecraft:special",
+    "base": "deadwake:item/pump_shotgun",
+    "model": {
+      "type": "deadwake:gun",
+      "gun": "pump_shotgun"
+    }
+  }
+}

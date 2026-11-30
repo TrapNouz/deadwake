@@ -156,6 +156,8 @@ public class DeadwakeConfig {
 	/** Zombies drop what they carried when they turned, fitting who they were (a nurse a bandage, a soldier arrows...). */
 	public boolean zombieLoot = true;
 	public boolean addMedicalLoot = true;
+	/** Ammunition (often) and guns (rarely) in chests. */
+	public boolean addWeaponLoot = true;
 
 	// --- Kinds of zombie: how often each spawns (chance per zombie spawned) and its stats as multiples of the day's walkers ---
 	public Variant crawler = new Variant(1, 0.12, 0.22, 10, 1.35, 0.6, 0.8);
@@ -191,6 +193,17 @@ public class DeadwakeConfig {
 	/** Between 06:00 and 09:00, far, unseen, idle zombies drift away: this share of them is gone by 09:00. */
 	public boolean morningThinning = true;
 	public double morningThinningShare = 0.7;
+
+	// --- Voice: your microphone's loudness (measured on your own computer; no sound is sent) draws zombies ---
+	/** Each player turns it on for themselves in the settings (client side). Off by default. */
+	public boolean voiceDrawsZombies = false;
+	/** How loud you have to be before it counts, from 0 (any sound) to 1 (only shouting). Client side. */
+	public double voiceThreshold = 0.25;
+	/** Server: whether players' voices may draw zombies at all. */
+	public boolean voiceAllowed = true;
+	/** Server: how far a voice just over the threshold carries, and a shout. */
+	public double voiceMinRadius = 4.0;
+	public double voiceMaxRadius = 24.0;
 
 	// --- Blood scent: a bleeding or badly hurt player leaves a trail zombies can follow ---
 	public boolean bloodScent = true;
@@ -536,6 +549,9 @@ public class DeadwakeConfig {
 		helicopterLastDay = Math.max(helicopterFirstDay, helicopterLastDay);
 		helicopterDurationTicks = Math.max(200, helicopterDurationTicks);
 		helicopterNoiseRadius = Math.max(16.0, helicopterNoiseRadius);
+		voiceThreshold = Math.clamp(voiceThreshold, 0.0, 1.0);
+		voiceMinRadius = Math.max(0.0, voiceMinRadius);
+		voiceMaxRadius = Math.max(voiceMinRadius, voiceMaxRadius);
 		noiseRaisesLimit = Math.max(0.0, noiseRaisesLimit);
 		sburgSpitCooldownTicks = Math.max(10, sburgSpitCooldownTicks);
 		spawnIntervalTicks = Math.max(20, spawnIntervalTicks);
