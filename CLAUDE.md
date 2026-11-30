@@ -5,6 +5,7 @@
 - 3.1 was the first release with this numbering (0.3.0 was never published); the next new version is **3.2**.
 - A new version means: raise `version` in `gradle.properties` and add a `## <version>` section at the top of `CHANGELOG.md`. Pushing to `main` then creates the release; pushing again without a version change replaces the current release's jar.
 - The release job in `.github/workflows/build.yml` rejects versions that don't follow this numbering.
+- `release_stage` in `gradle.properties`: empty for a full release; `alpha` or `beta` publishes a pre-release titled e.g. "Deadwake 4.0 (alpha)", and the last full release stays the latest.
 
 ## Before pushing to main
 - `./gradlew build` and `./gradlew runClientGameTest` (headless: Xvfb with `DEADWAKE_HEADLESS_TEST=1` and `LIBGL_ALWAYS_SOFTWARE=1`) must pass.

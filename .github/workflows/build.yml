@@ -84,6 +84,15 @@ jobs:
             exit 1
           fi
           TAG="v${VERSION}"
+          # An alpha or beta is published as a pre-release; the last full release stays the latest.
+          STAGE=$(grep '^release_stage=' gradle.properties | cut -d= -f2 | tr -d '[:space:]' || true)
+          if [ -n "$STAGE" ]; then
+            TITLE="Deadwake ${VERSION} (${STAGE})"
+            KIND="--prerelease --latest=false"
+          else
+            TITLE="Deadwake ${VERSION}"
+            KIND="--prerelease=false --latest"
+          fi
           JAR="dist/deadwake-${VERSION}.jar"
           SOURCES="dist/deadwake-${VERSION}-sources.jar"
           test -f "$JAR"
@@ -106,7 +115,7 @@ jobs:
 
           if gh release view "$TAG" > /dev/null 2>&1; then
             gh release upload "$TAG" "$JAR" "$SOURCES" --clobber
-            gh release edit "$TAG" --title "Deadwake ${VERSION}" --notes-file notes.md --latest
+            gh release edit "$TAG" --title "$TITLE" --notes-file notes.md $KIND
           else
-            gh release create "$TAG" "$JAR" "$SOURCES" --title "Deadwake ${VERSION}" --notes-file notes.md --latest
+            gh release create "$TAG" "$JAR" "$SOURCES" --title "$TITLE" --notes-file notes.md $KIND
           fi

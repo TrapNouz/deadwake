@@ -7,6 +7,8 @@ Versions count 3.1, 3.2 … 3.10, then 4.0, 4.1 … 4.10, then 5.0. Versions bef
 
 ## 4.0
 
+**Alpha.** The guns' shots and handling sounds, and their animations, aren't good enough yet and are being redone. Play it to try the guns; for a finished version, use 3.10.
+
 - **Deadwake's own guns.** A 9mm pistol, a .357 revolver, a pump shotgun, a bolt-action hunting rifle with a scope and a full-auto assault rifle, each with its own ammunition:
   - Detailed models with moving parts, held in both of your hands.
   - Every action animated: drawing, firing (the slide or bolt carrier kicks, the revolver's cylinder turns), pumping, working the bolt, reloading (quick magazine swap or from empty; cylinder, speedloader; shell by shell; round by round), looking it over, aiming down the sights.

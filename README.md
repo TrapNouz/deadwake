@@ -207,6 +207,8 @@ From day 2, now and then a big group of the dead (7 or more, growing with the da
 With the older spawner, night hordes are separate: from day 4 one may come straight for you at nightfall.
 
 ### Guns
+> **Alpha (4.0):** the guns work, but their sounds and animations are still rough and are being redone. 3.10 is the latest full release.
+
 [Watch and listen (22 s video)](docs/media/guns.mp4): every gun shooting zombies and being reloaded.
 
 Deadwake has its own guns, built and animated the way gun packs like TaCZ and Point Blank do it: detailed models with moving parts, held in both of your own hands, every action animated.
