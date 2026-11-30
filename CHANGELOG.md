@@ -8,7 +8,7 @@ Versions count 3.1, 3.2 … 3.10, then 4.0, 4.1 … 4.10, then 5.0. Versions bef
 ## 4.1
 
 - **Airdrops.** Every 3 days (from day 2), in daylight, a four-engine cargo plane drones over and drops a supply crate on a parachute, 120 to 300 blocks away; you're told which way and about how far.
-  - Close enough, you see it come down rocking under its canopy; a tall column of smoke rises from it for about six minutes.
+  - Close enough (or once you head its way while it is still falling), you see it come down rocking under its canopy; a tall column of smoke rises from it for about six minutes.
   - The new **supply crate** holds medicine, food, iron weapons and armour, a crossbow and arrows, tools and materials.
   - The landing is loud: the dead within 64 blocks come, wandering hordes turn toward it, and a few are already round it when you arrive.
   - Settings: Airdrops, Airdrop Every, Airdrop Distance. New command `/deadwake airdrop`.

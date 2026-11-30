@@ -592,6 +592,9 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 			}
 		}
 		check(broken, "12 zombies should break a wooden door within a minute");
+		// Which side the horde was on when it broke through (they pour in straight after).
+		double hordeZ = onServer(s -> player(s).level().getEntitiesOfClass(Zombie.class, new AABB(door).inflate(6)).stream()
+			.mapToDouble(Zombie::getZ).average().orElse(door.getZ() + 3));
 		// It comes off its frame and falls in, away from the horde, then lies flat on the floor.
 		cmd("tp @a " + (door.getX() + 2.6) + " " + (door.getY() + 0.4) + " " + (door.getZ() - 2.6) + " facing " + (door.getX() + 0.5) + " "
 			+ (door.getY() + 0.5) + " " + (door.getZ() - 0.6));
@@ -605,9 +608,7 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 				return new double[0];
 			}
 			var d = doors.getFirst();
-			double zombieZ = player(s).level().getEntitiesOfClass(Zombie.class, new AABB(door).inflate(6)).stream()
-				.mapToDouble(Zombie::getZ).average().orElse(door.getZ() + 3);
-			return new double[] {d.getZ(), zombieZ, d.age(), io.github.trapnouz.deadwake.door.FallenDoor.angle(d.age())};
+			return new double[] {d.getZ(), hordeZ, d.age(), io.github.trapnouz.deadwake.door.FallenDoor.angle(d.age())};
 		});
 		check(fallen.length > 0, "the broken door should fall to the floor");
 		LOG.info("fallen door at z {} (frame z {}), zombies around z {}, age {}, angle {}", fallen[0], door.getZ() + 0.5, fallen[1], fallen[2], fallen[3]);
@@ -2355,9 +2356,14 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 			config.airdropMaxDistance = 50;
 			BlockPos target = onServer(s -> io.github.trapnouz.deadwake.airdrop.Airdrops.start(s.overworld(), player(s)));
 			check(target != null, "a drop should find somewhere to land");
-			waitTicks(30);
-			int planes = onServer(s -> s.overworld().getEntitiesOfClass(io.github.trapnouz.deadwake.airdrop.AirdropPlane.class, player(s).getBoundingBox().inflate(300)).size());
-			int falling = onServer(s -> s.overworld().getEntitiesOfClass(io.github.trapnouz.deadwake.airdrop.FallingCrate.class, player(s).getBoundingBox().inflate(300)).size());
+			// The crate shows on its parachute once the ground under it is in range (at once, or a moment later).
+			int planes = 0;
+			int falling = 0;
+			for (int waited = 0; waited < 120 && (planes != 1 || falling != 1); waited += 10) {
+				waitTicks(10);
+				planes = onServer(s -> s.overworld().getEntitiesOfClass(io.github.trapnouz.deadwake.airdrop.AirdropPlane.class, player(s).getBoundingBox().inflate(300)).size());
+				falling = onServer(s -> s.overworld().getEntitiesOfClass(io.github.trapnouz.deadwake.airdrop.FallingCrate.class, player(s).getBoundingBox().inflate(300)).size());
+			}
 			LOG.info("airdrop at {}: {} plane overhead, {} crate falling", target, planes, falling);
 			check(planes == 1 && falling == 1, "the plane flies over and the crate comes down on its parachute");
 			// Look at the plane, then at the crate coming down.

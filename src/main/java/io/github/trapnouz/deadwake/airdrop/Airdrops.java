@@ -44,6 +44,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.level.storage.loot.LootTable;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
@@ -140,6 +141,8 @@ public final class Airdrops {
 			if (!drop.landed() && time > drop.landAt() + 40) {
 				land(level, drop.pos());
 				state = state(level);
+			} else {
+				showFalling(level, drop, time);
 			}
 		}
 		// Smoke that has burnt out is forgotten.
@@ -202,10 +205,7 @@ public final class Airdrops {
 		long fall = Math.round(DROP_HEIGHT / FallingCrate.SINK);
 		if (level.isPositionEntityTicking(target)) {
 			// Close enough to watch: it comes down on its parachute.
-			FallingCrate crate = new FallingCrate(FALLING_CRATE, level);
-			crate.target(target);
-			crate.setPos(target.getX() + 0.5, target.getY() + DROP_HEIGHT, target.getZ() + 0.5);
-			level.addFreshEntity(crate);
+			parachute(level, target, DROP_HEIGHT);
 		}
 		State state = state(level);
 		List<Drop> drops = new ArrayList<>(state.drops());
@@ -218,6 +218,29 @@ public final class Airdrops {
 			p.sendOverlayMessage(message);
 		}
 		return target;
+	}
+
+	/** A crate on its parachute, this high over where it lands. */
+	private static void parachute(ServerLevel level, BlockPos target, double height) {
+		FallingCrate crate = new FallingCrate(FALLING_CRATE, level);
+		crate.target(target);
+		crate.setPos(target.getX() + 0.5, target.getY() + height, target.getZ() + 0.5);
+		level.addFreshEntity(crate);
+	}
+
+	/**
+	 * A drop still in the air over ground that has just come into range (a player walking towards it,
+	 * or the area loading late): its crate appears on its parachute at the height it has fallen to.
+	 */
+	private static void showFalling(ServerLevel level, Drop drop, long time) {
+		long left = drop.landAt() - time;
+		if (drop.landed() || left < 20 || !level.isPositionEntityTicking(drop.pos())) {
+			return;
+		}
+		AABB column = new AABB(drop.pos()).inflate(4, 0, 4).expandTowards(0, DROP_HEIGHT + 8, 0);
+		if (level.getEntitiesOfClass(FallingCrate.class, column).isEmpty()) {
+			parachute(level, drop.pos(), Math.min(DROP_HEIGHT, left * FallingCrate.SINK));
+		}
 	}
 
 	/** The plane: in from behind the player and over them, heading the way the crate fell. */
