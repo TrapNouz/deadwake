@@ -117,9 +117,10 @@ public final class ZombieInjuries {
 		}
 		Vec3 at = hit.get();
 		Zone zone = zoneOf(zombie, at);
-		if (zone == Zone.HEAD) {
+		if (zone == Zone.HEAD && WoundMarks.severs(source)) {
 			decapitate(level, zombie, push);
 		} else {
+			// A shot or a blunt blow to the head kills it with its head on: the wound shows where it went in.
 			bleed(level, at, 10);
 			WoundMarks.onHit(zombie, source, zone, at);
 		}

@@ -27,6 +27,11 @@ public abstract class LivingEntityRendererMixin {
 		if (state.deathTime <= 0.0F) {
 			return;
 		}
+		if (state.getData(io.github.trapnouz.deadwake.client.ragdoll.Ragdolls.POSE) != null) {
+			// The ragdoll places every part in the world itself: the body isn't turned or tipped.
+			ci.cancel();
+			return;
+		}
 		Float fallYaw = state.getData(ZombieVisuals.FALL_YAW);
 		if (fallYaw == null) {
 			return;

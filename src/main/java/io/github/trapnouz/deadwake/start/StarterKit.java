@@ -93,11 +93,17 @@ public final class StarterKit {
 		gunTag.putBoolean("HasBulletInBarrel", config.starterMagazine > 0);
 		gun.set(DataComponents.CUSTOM_DATA, CustomData.of(gunTag));
 		kit.add(gun);
+		// The rounds come as one pile (or a few of up to 99). Some TaCZ builds register ammo that
+		// doesn't stack until it learns its size from the gun pack, which would spread every round over
+		// its own slot and fill the inventory: each pile carries its own stack size.
 		int left = config.starterSpareRounds;
-		int perStack = Math.max(1, new ItemStack(ammoItem).getMaxStackSize());
 		while (left > 0) {
-			int count = Math.min(left, perStack);
-			ItemStack ammo = new ItemStack(ammoItem, count);
+			int count = Math.min(left, MAX_PILE);
+			ItemStack ammo = new ItemStack(ammoItem, 1);
+			if (ammo.getMaxStackSize() < count) {
+				ammo.set(DataComponents.MAX_STACK_SIZE, count);
+			}
+			ammo.setCount(count);
 			CompoundTag ammoTag = new CompoundTag();
 			ammoTag.putString("AmmoId", config.starterAmmo);
 			ammo.set(DataComponents.CUSTOM_DATA, CustomData.of(ammoTag));
@@ -106,6 +112,9 @@ public final class StarterKit {
 		}
 		return kit;
 	}
+
+	/** The most rounds in one pile (the largest stack the game allows). */
+	static final int MAX_PILE = 99;
 
 	private static Optional<Item> item(Identifier id) {
 		return BuiltInRegistries.ITEM.getOptional(id).filter(item -> item != Items.AIR);

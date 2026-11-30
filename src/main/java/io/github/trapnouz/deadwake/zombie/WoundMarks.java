@@ -121,7 +121,8 @@ public final class WoundMarks {
 		if (direct instanceof ThrownTrident) {
 			return Type.PIERCE;
 		}
-		if (direct instanceof AbstractArrow) {
+		if (direct instanceof AbstractArrow || isBulletHit(source)) {
+			// An arrow or a bullet from a gun mod: a small round hole.
 			return Type.HOLE;
 		}
 		if (direct instanceof Projectile || !(direct instanceof LivingEntity attacker) || direct != source.getEntity()) {
@@ -145,6 +146,26 @@ public final class WoundMarks {
 		}
 		// Maces, shovels, clubs, anything else swung hard enough: a blunt blow.
 		return Type.CRUSH;
+	}
+
+	/**
+	 * A shot from a gun mod: its bullet entity (TaCZ and others), or a damage type named for bullets
+	 * (some guns deal their damage as if the shooter struck directly).
+	 */
+	public static boolean isBulletHit(DamageSource source) {
+		if (source.getDirectEntity() instanceof Projectile projectile && !(projectile instanceof AbstractArrow)
+			&& io.github.trapnouz.deadwake.noise.Gunfire.isBullet(projectile)) {
+			return true;
+		}
+		return source.typeHolder().unwrapKey()
+			.map(key -> key.identifier().getPath().contains("bullet"))
+			.orElse(false);
+	}
+
+	/** Whether a blow cuts deep enough to take a head off: an axe, a sword or a hoe. Bullets, arrows and clubs don't. */
+	public static boolean severs(DamageSource source) {
+		Type type = typeOf(source);
+		return type == Type.CHOP || type == Type.SLASH;
 	}
 
 	/** Records the mark a blow leaves, if it lands on the head or torso. */

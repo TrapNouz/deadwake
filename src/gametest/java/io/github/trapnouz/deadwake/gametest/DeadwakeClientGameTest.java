@@ -96,6 +96,7 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 			run("zombies spawn in caves and are twice as fast and strong there", this::testCaves);
 			run("zombie injuries: a killing blow to the head decapitates, arms can be cut off", this::testInjuries);
 			run("zombie death: the body topples, severed parts fly and land", this::testDeathPhysics);
+			run("ragdoll deaths: a body knocked off a ledge falls and lands on the floor below", this::testRagdollLedge);
 			run("wounds show with timers, tooltips explain them, no baby zombies, health bars", this::testHudAndBars);
 			run("Mod Menu lists Deadwake and opens its settings, which save", this::testModMenu);
 			run("medical items are 3D and animate when used", this::testMedicalAnimations);
@@ -124,6 +125,9 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 			}
 			if (System.getenv("DEADWAKE_ZOMBOID_VIDEO") != null) {
 				run("video of the 3.10 features", this::recordZomboidVideo);
+			}
+			if (System.getenv("DEADWAKE_RAGDOLL_VIDEO") != null) {
+				run("video of ragdoll deaths", this::recordRagdollVideo);
 			}
 			if (System.getenv("DEADWAKE_HUD_VIDEO") != null) {
 				run("video of the day panel", this::recordHudVideo);
@@ -2349,7 +2353,8 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 		check(none && marked == null, "without TaCZ there's no kit and the player isn't marked as having had it");
 		// The kit as TaCZ reads it, built on stand-in items: the gun id, a full magazine, one chambered, and the spare rounds.
 		DeadwakeConfig config = DeadwakeConfig.get();
-		var kit = io.github.trapnouz.deadwake.start.StarterKit.build(net.minecraft.world.item.Items.IRON_INGOT, net.minecraft.world.item.Items.GOLD_NUGGET, config);
+		var kit = io.github.trapnouz.deadwake.start.StarterKit.build(net.minecraft.world.item.Items.IRON_INGOT, net.minecraft.world.item.Items.SHEARS, config);
+		// (The ammo stand-in doesn't stack, like ammo in some TaCZ builds: the rounds must still come as one pile.)
 		var gunTag = kit.getFirst().get(net.minecraft.core.component.DataComponents.CUSTOM_DATA).copyTag();
 		int spare = kit.stream().skip(1).mapToInt(net.minecraft.world.item.ItemStack::getCount).sum();
 		boolean ammoIds = kit.stream().skip(1).allMatch(st -> "tacz:9mm".equals(st.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA).copyTag().getStringOr("AmmoId", "")));
@@ -2358,12 +2363,21 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 			&& gunTag.getIntOr("GunCurrentAmmoCount", 0) == 17 && gunTag.getBooleanOr("HasBulletInBarrel", false),
 			"the pistol is a loaded semi-automatic Glock 17 with one in the chamber");
 		check(spare == 34 && ammoIds, "two magazines of spare 9mm come with it");
-		int before = onServer(s -> player(s).getInventory().countItem(net.minecraft.world.item.Items.GOLD_NUGGET));
-		int after = onServer(s -> {
+		check(kit.size() == 2, "the spare rounds come as one pile, not a slot each (got " + (kit.size() - 1) + " piles)");
+		cmd("clear @a");
+		int[] given = onServer(s -> {
 			io.github.trapnouz.deadwake.start.StarterKit.give(player(s), kit);
-			return player(s).getInventory().countItem(net.minecraft.world.item.Items.GOLD_NUGGET);
+			var inventory = player(s).getInventory();
+			int slots = 0;
+			for (int i = 0; i < inventory.getContainerSize(); i++) {
+				if (inventory.getItem(i).is(net.minecraft.world.item.Items.SHEARS)) {
+					slots++;
+				}
+			}
+			return new int[] {inventory.countItem(net.minecraft.world.item.Items.SHEARS), slots};
 		});
-		check(after - before == 34, "the kit goes in the inventory");
+		LOG.info("starter kit given: {} rounds in {} slot(s)", given[0], given[1]);
+		check(given[0] == 34 && given[1] == 1, "the kit goes in the inventory, the rounds in a single slot");
 		cmd("clear @a");
 	}
 
@@ -2649,8 +2663,34 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 		check(!bodyHeadless, "a killing blow to the body should kill without decapitating");
 		waitTicks(30);
 
-		// A killing blow to the head does, and the helmet falls off.
+		// A punch or a shot to the head kills it with its head on (a bullet or an arrow makes a hole, it doesn't behead).
+		int punched = frozenZombieInFront();
+		hit(punched, 0.9, 0.0, 0.1F);
+		boolean punchedHeadless = onServer(s -> player(s).level().getEntity(punched) instanceof Zombie z
+			&& io.github.trapnouz.deadwake.zombie.ZombieInjuries.get(z).headless());
+		check(!punchedHeadless, "a fist to the head kills without taking the head off");
+		waitTicks(30);
+		int shot = frozenZombieInFront();
+		boolean[] shotResult = onServer(s -> {
+			ServerPlayer p = player(s);
+			Zombie z = (Zombie) p.level().getEntity(shot);
+			var arrow = new net.minecraft.world.entity.projectile.arrow.Arrow(p.level(), p, new ItemStack(Items.ARROW), null);
+			net.minecraft.world.phys.Vec3 at = z.position().add(0, z.getBbHeight() * 0.9, 0.35);
+			arrow.setPos(at.x, at.y, at.z);
+			arrow.setDeltaMovement(0, 0, -2.5);
+			z.setInvulnerableTime(0);
+			z.hurtServer(p.level(), p.level().damageSources().arrow(arrow, p), 500.0F);
+			return new boolean[] {z.isDeadOrDying(), io.github.trapnouz.deadwake.zombie.ZombieInjuries.get(z).headless(),
+				io.github.trapnouz.deadwake.zombie.WoundMarks.get(z).stream().anyMatch(m -> m.part() == io.github.trapnouz.deadwake.zombie.WoundMarks.HEAD)};
+		});
+		LOG.info("head shot with an arrow: dead {}, headless {}, hole in the head {}", shotResult[0], shotResult[1], shotResult[2]);
+		check(shotResult[0] && !shotResult[1] && shotResult[2], "a killing shot to the head leaves the head on, with a hole where it went in");
+		waitTicks(30);
+
+		// A killing sword blow to the head takes it off, and the helmet falls off.
 		int head = frozenZombieInFront();
+		this.server.runOnServer(s -> player(s).setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_SWORD)));
+		waitTicks(15);
 		this.context.runOnClient(mc -> { if (!mc.gui.hud.isHidden()) mc.gui.hud.toggle(); });
 		hit(head, 0.9, 0.0, 0.1F, 7);
 		this.context.takeScreenshot("zombie_decapitated");
@@ -2663,7 +2703,8 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 				i -> i.getItem().is(Items.IRON_HELMET)).isEmpty();
 			return new boolean[] {headless, helmetDropped};
 		});
-		check(headResult[0], "a killing blow to the head should decapitate the zombie");
+		check(headResult[0], "a killing sword blow to the head should decapitate the zombie");
+		this.server.runOnServer(s -> player(s).setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ItemStack.EMPTY));
 		check(headResult[1], "the helmet should fall off with the head");
 		waitTicks(40);
 
@@ -2720,6 +2761,165 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 	}
 
 
+	/**
+	 * Fires an arrow-like shot through a zombie from the west (travelling east), at a height on its
+	 * body: the shot kills it (the hit point and push come from the shot, like a bullet).
+	 */
+	private void shootFromWest(int id, double heightFraction, float damage) {
+		this.server.runOnServer(s -> {
+			ServerPlayer p = player(s);
+			Zombie z = (Zombie) p.level().getEntity(id);
+			var arrow = new net.minecraft.world.entity.projectile.arrow.Arrow(p.level(), p, new ItemStack(Items.ARROW), null);
+			net.minecraft.world.phys.Vec3 at = z.position().add(-0.35 * z.getScale(), z.getBbHeight() * heightFraction, 0);
+			arrow.setPos(at.x, at.y, at.z);
+			arrow.setDeltaMovement(2.5, 0, 0);
+			z.setInvulnerableTime(0);
+			z.hurtServer(p.level(), p.level().damageSources().arrow(arrow, p), damage);
+		});
+	}
+
+	private void recordRagdollVideo() {
+		cmd("gamerule send_command_feedback false");
+		cmd("time set 6000");
+		BlockPos top = stage(60, 60, 9);
+		int cx = top.getX();
+		int y = top.getY();
+		int cz = top.getZ();
+		// A step two blocks high along the east side, for a body to go over.
+		cmd("fill " + (cx + 3) + " " + y + " " + (cz - 9) + " " + (cx + 9) + " " + (y + 1) + " " + (cz + 9) + " stone");
+		this.context.runOnClient(mc -> {
+			if (!mc.gui.hud.isHidden()) mc.gui.hud.toggle();
+			mc.gui.hud.getChat().clearMessages(false);
+		});
+		cmd("gamemode spectator @a");
+		java.util.function.BiConsumer<String, Integer> frames = (scene, count) -> {
+			for (int i = 0; i < count; i++) {
+				this.context.waitTicks(1);
+				this.context.takeScreenshot(String.format(java.util.Locale.ROOT, "video_%04d_%s", this.videoFrame++, scene));
+			}
+		};
+		// Each scene: the camera to the south looking north at the zombie, which faces west toward the shot.
+		java.util.function.BiConsumer<Double, Double> camera = (x, z) ->
+			cmd("tp @a " + (x + 0.9) + " " + (y + 1.7) + " " + (z + 4.6) + " facing " + (x + 0.9) + " " + (y + 0.7) + " " + z);
+
+		// 1. Shot in the chest on open ground: it folds and drops.
+		int chest = spawnFrozen(EntityTypes.ZOMBIE, cx - 4.5, y, cz - 4.5, 90.0F);
+		camera.accept(cx - 4.5, cz - 4.5);
+		frames.accept("chest", 8);
+		shootFromWest(chest, 0.55, 500.0F);
+		frames.accept("chest", 55);
+		// 2. Shot in the head: the head stays on, it goes over backwards.
+		int head = spawnFrozen(EntityTypes.ZOMBIE, cx - 4.5, y, cz + 0.5, 90.0F);
+		camera.accept(cx - 4.5, cz + 0.5);
+		frames.accept("head", 8);
+		shootFromWest(head, 0.9, 500.0F);
+		frames.accept("head", 55);
+		// 3. Beheaded with a blade, then down.
+		int behead = spawnFrozen(EntityTypes.HUSK, cx - 4.5, y, cz + 5.5, 90.0F);
+		camera.accept(cx - 4.5, cz + 5.5);
+		frames.accept("behead", 8);
+		this.server.runOnServer(s -> {
+			Zombie z = (Zombie) s.overworld().getEntity(behead);
+			io.github.trapnouz.deadwake.zombie.ZombieInjuries.decapitate(s.overworld(), z, new net.minecraft.world.phys.Vec3(1, 0, 0));
+		});
+		shootFromWest(behead, 0.6, 500.0F);
+		frames.accept("behead", 55);
+		// 4. Knocked off the step: over the edge and down onto the ground below it.
+		int ledge = spawnFrozen(EntityTypes.ZOMBIE, cx + 3.45, y + 2, cz - 4.5, 270.0F);
+		this.server.runOnServer(s -> {
+			Zombie z = (Zombie) s.overworld().getEntity(ledge);
+			z.snapTo(cx + 3.45, y + 2, cz - 4.5, 90.0F, 0.0F);
+			z.yBodyRot = 90.0F;
+		});
+		cmd("tp @a " + (cx + 1.0) + " " + (y + 2.6) + " " + (cz + 0.5) + " facing " + (cx + 2.6) + " " + (y + 1.2) + " " + (cz - 4.5));
+		frames.accept("ledge", 8);
+		this.server.runOnServer(s -> {
+			ServerPlayer p = player(s);
+			Zombie z = (Zombie) p.level().getEntity(ledge);
+			var arrow = new net.minecraft.world.entity.projectile.arrow.Arrow(p.level(), p, new ItemStack(Items.ARROW), null);
+			net.minecraft.world.phys.Vec3 at = z.position().add(0.35, z.getBbHeight() * 0.7, 0);
+			arrow.setPos(at.x, at.y, at.z);
+			arrow.setDeltaMovement(-2.5, 0, 0);
+			z.setInvulnerableTime(0);
+			z.hurtServer(p.level(), p.level().damageSources().arrow(arrow, p), 500.0F);
+		});
+		frames.accept("ledge", 60);
+		// 5. A sburg goes down hard.
+		int sburg = spawnFrozen(io.github.trapnouz.deadwake.registry.ModEntities.SBURG, cx - 3.5, y, cz - 0.5, 90.0F);
+		cmd("tp @a " + (cx - 2.2) + " " + (y + 2.4) + " " + (cz + 5.4) + " facing " + (cx - 2.4) + " " + (y + 0.8) + " " + (cz - 0.5));
+		frames.accept("sburg", 8);
+		shootFromWest(sburg, 0.7, 500.0F);
+		frames.accept("sburg", 60);
+		cmd("gamemode survival @a");
+		this.context.runOnClient(mc -> { if (mc.gui.hud.isHidden()) mc.gui.hud.toggle(); });
+	}
+
+	private void testRagdollLedge() {
+		cmd("gamemode survival @a");
+		BlockPos spawn = onServer(s -> s.overworld().getRespawnData().pos());
+		setPlayerPos(spawn.getX() + 0.5, 120, spawn.getZ() - 39.5);
+		waitTicks(20);
+		BlockPos top = onServer(s -> s.overworld().getHeightmapPos(
+			net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, spawn.offset(0, 0, -40)));
+		int x = top.getX();
+		int y = top.getY();
+		int z = top.getZ();
+		cmd("fill " + (x - 6) + " " + (y - 1) + " " + (z - 9) + " " + (x + 6) + " " + (y - 1) + " " + (z + 6) + " stone");
+		cmd("fill " + (x - 6) + " " + y + " " + (z - 9) + " " + (x + 6) + " " + (y + 5) + " " + (z + 6) + " air");
+		// A ledge two blocks high on the north side; its edge runs along z.
+		cmd("fill " + (x - 6) + " " + y + " " + (z - 9) + " " + (x + 6) + " " + (y + 1) + " " + (z - 1) + " stone");
+		setPlayerPos(x + 0.5, y + 2, z - 4.5);
+		this.context.runOnClient(mc -> { if (!mc.gui.hud.isHidden()) mc.gui.hud.toggle(); });
+		// A zombie at the edge, facing the player to the north; a hard blow from the north throws it off.
+		int id = onServer(s -> {
+			ServerPlayer p = player(s);
+			Zombie zombie = EntityTypes.ZOMBIE.spawn(p.level(), BlockPos.containing(x + 0.5, y + 2, z - 0.7), EntitySpawnReason.COMMAND);
+			zombie.setBaby(false);
+			zombie.setNoAi(true);
+			zombie.setPersistenceRequired();
+			zombie.snapTo(x + 0.5, y + 2, z - 0.45, 180.0F, 0.0F);
+			zombie.setYHeadRot(180.0F);
+			zombie.yBodyRot = 180.0F;
+			return zombie.getId();
+		});
+		waitTicks(5);
+		this.server.runOnServer(s -> {
+			ServerPlayer p = player(s);
+			Zombie zombie = (Zombie) p.level().getEntity(id);
+			zombie.setHealth(0.1F);
+			p.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, zombie.position().add(0, zombie.getBbHeight() * 0.55, 0));
+			zombie.setInvulnerableTime(0);
+			p.attack(zombie);
+		});
+		waitTicks(1);
+		cmd("gamemode spectator @a");
+		cmd("tp @a " + (x + 5.5) + " " + (y + 2.6) + " " + (z + 0.5) + " facing " + (x + 0.5) + " " + (y + 1.0) + " " + (z + 0.2));
+		waitTicks(5);
+		this.context.takeScreenshot("ragdoll_falling");
+		waitTicks(10);
+		this.context.takeScreenshot("ragdoll_tumbling");
+		waitTicks(30);
+		this.context.takeScreenshot("ragdoll_landed");
+		double[] body = this.context.computeOnClient(mc -> {
+			var ragdoll = io.github.trapnouz.deadwake.client.ragdoll.Ragdolls.get(id);
+			if (ragdoll == null) {
+				return new double[0];
+			}
+			double[] range = ragdoll.heightRange();
+			return new double[] {range[0], range[1], ragdoll.torso().y, ragdoll.torso().z, ragdoll.worstStretch(), ragdoll.settled() ? 1 : 0};
+		});
+		check(body.length > 0, "the zombie killed on the ledge should go down as a ragdoll");
+		LOG.info("ragdoll off a ledge: from y {} to {} (ledge top {}, floor {}), torso at y {} z {} (edge z {}), stretch {}, settled {}",
+			body[0], body[1], y + 2, y, body[2], body[3], z - 1 + 1, body[4], body[5]);
+		check(body[0] < y + 0.3, "the body should go over the edge and reach the floor below, lowest point " + (body[0] - y) + " above it");
+		check(body[0] > y - 0.05, "the body shouldn't sink into the floor");
+		check(body[3] > z, "its torso should end up past the edge");
+		check(body[4] < 0.06, "the ragdoll should hold together, stretched " + body[4]);
+		this.context.runOnClient(mc -> { if (mc.gui.hud.isHidden()) mc.gui.hud.toggle(); });
+		cmd("gamemode survival @a");
+		cmd("kill @e[type=zombie]");
+	}
+
 	private void testDeathPhysics() {
 		cmd("gamemode survival @a");
 		BlockPos spawn = onServer(s -> s.overworld().getRespawnData().pos());
@@ -2734,8 +2934,10 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 		setPlayerPos(top.getX() + 0.5, top.getY(), top.getZ() + 0.5);
 		this.context.runOnClient(mc -> { if (!mc.gui.hud.isHidden()) mc.gui.hud.toggle(); });
 
-		// Head shot from the south; the camera then watches from the east side.
+		// Sword blow to the head from the south; the camera then watches from the east side.
 		int id = frozenZombieInFront();
+		this.server.runOnServer(s -> player(s).setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_SWORD)));
+		waitTicks(15);
 		this.server.runOnServer(s -> {
 			ServerPlayer p = player(s);
 			Zombie z = (Zombie) p.level().getEntity(id);
@@ -2768,6 +2970,22 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 
 		waitTicks(40);
 		this.context.takeScreenshot("death_corpse");
+		this.server.runOnServer(s -> player(s).setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ItemStack.EMPTY));
+		// The body went down as a ragdoll: lying flat on the ground, thrown away from the blow (north), in one piece.
+		double[] body = this.context.computeOnClient(mc -> {
+			var ragdoll = io.github.trapnouz.deadwake.client.ragdoll.Ragdolls.get(id);
+			if (ragdoll == null) {
+				return new double[0];
+			}
+			double[] range = ragdoll.heightRange();
+			return new double[] {range[0], range[1], ragdoll.torso().z, ragdoll.worstStretch()};
+		});
+		check(body.length > 0, "the dead zombie should go down as a ragdoll");
+		LOG.info("ragdoll on flat ground: from y {} to {} (ground {}), torso z {} (stood at {}), worst stretch {}", body[0], body[1], zp[1], body[2], zp[2], body[3]);
+		check(body[1] - zp[1] < 0.8, "the ragdoll should end up lying down, top " + (body[1] - zp[1]) + " above the ground");
+		check(body[0] > zp[1] - 0.05, "the ragdoll shouldn't sink into the ground");
+		check(body[2] < zp[2] - 0.2, "the body should fall away from the blow");
+		check(body[3] < 0.06, "the ragdoll should hold together, stretched " + body[3]);
 		int deathTime = onServer(s -> {
 			var e = player(s).level().getEntity(id);
 			return e instanceof Zombie z && !z.isRemoved() ? z.deathTime : -1;

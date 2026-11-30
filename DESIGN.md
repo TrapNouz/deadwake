@@ -124,7 +124,7 @@ State lives in a Fabric **data attachment** on the player (persistent and synced
 
 - **Caves:** when a player is underground (no sky, 8+ blocks below the surface) the spawner looks for dark cave floor 16–40 blocks away and within 16 blocks up or down. Every second, zombies underground get attribute modifiers (2x speed, 2x damage, 1.5x health); the modifiers are removed when they reach the surface.
 - **Wounds:** the hit point comes from the projectile or the attacker's line of sight, and is split into head, arm and body zones. Injuries are a synced data attachment. The client hides the lost model parts, draws blood and stump overlays, and adds a flinch to the hit animation.
-- **Death physics:** the server records which way the body falls (away from the killing blow) in a synced attachment and keeps the corpse for 80 ticks. The client replaces vanilla's sideways flip with a simulated rigid body pivoting on its feet (gravity, impact, bounce) and poses the limbs as it falls. Severed parts are a small non-saved `deadwake:body_part` entity with gravity, bounces, friction and client-side tumbling, removed after 20 seconds.
+- **Death physics:** the server records which way the body falls (away from the killing blow) in a synced attachment and keeps the corpse for 80 ticks. On the client the body is a ragdoll (`client/ragdoll`): 13 Verlet points (a rigid torso of neck, shoulders, hips, chest, back and centre; head, hands and feet on bones) built from the model's pose the frame it dies, kicked away from the blow (strongest at the top) plus some of its own stagger, stepped 4 substeps a tick with 8 constraint passes, collided as spheres against the block collision boxes around it, with friction on contact, and frozen once it has lain still for 12 ticks. Joint limits are minimum distances (head to chest and back, feet to chest and back, feet to the other hip) so necks and hips can't fold the wrong way. Each part is drawn along a frame from its bone and the shoulder line, turned by how much that frame has turned since death, in model space with the body's yaw left out (the renderer's rotation is skipped while a ragdoll poses it). Crawlers keep the old limp fall; with ragdolls off, dying zombies topple as a rigid body pivoting on their feet. Severed parts are a small non-saved `deadwake:body_part` entity with gravity, bounces, friction and client-side tumbling, removed after 20 seconds.
 
 ---
 
@@ -246,7 +246,7 @@ Trapdoors and fence gates are not breakable yet; zombies treat them as walls.
 - zombie blood
 - dying while infected, including that no items are duplicated
 - cave spawning and the cave boost
-- decapitation and severed arms
+- decapitation (blades only) and severed arms; ragdolls on flat ground and over a ledge
 - the death fall and flying body parts
 - wound timers, tooltips, health bars and no baby zombies
 - the settings screen by real clicks from Mod Menu and the title screen, at several GUI scales, and with click events that never arrive

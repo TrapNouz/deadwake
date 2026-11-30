@@ -88,6 +88,8 @@ public class DeadwakeConfig {
 
 	// --- Injuries: blood, head kills take the head off, hard arm hits can sever the arm ---
 	public boolean zombieInjuries = true;
+	/** Client: dead zombies fall as ragdolls (physics bodies that collapse and land on the blocks around them). */
+	public boolean ragdolls = true;
 	/** Baby zombies are turned into adults (spawning or loading). */
 	public boolean noBabyZombies = true;
 	/** Health bars with a danger rating over mobs (client side). */

@@ -71,18 +71,23 @@ Speeds are real movement speed compared with the day's walker (a runner on day 1
 
 ### Zombies show their wounds
 - Every hit sprays blood where it landed. A hit to the head makes the zombie stagger.
-- **A killing blow to the head takes the head off.** The helmet falls off, and sometimes the head drops (25%).
+- **A killing blow to the head with a blade (axe, sword, hoe) takes the head off.** The helmet falls off, and sometimes the head drops (25%). A bullet, an arrow, a club or a fist to the head kills it with its head on: the wound shows where it went in.
 - **Hard hits to an arm (5+ damage, like a sword or axe) can cut it off.** The arm drops whatever it was holding, and the zombie hits 35% weaker for each lost arm.
 - Zombies flinch when hit and get bloodier as they lose health (three blood levels).
-- **Dead zombies topple like a real body.** They fall away from the killing blow, pivoting on their feet and speeding up as they go. They hit the ground with a bounce, arms flung up then splayed out, and lie there for 4 seconds.
+- **Dead zombies go down as ragdolls.** The body collapses away from the killing blow with real physics: arms and head flop loose, the neck and hips only bend as far as real ones, and it lands on whatever is there, over a ledge, down a step, against a wall, sliding to a stop. It lies there for 4 seconds. (Turn *Ragdoll Deaths* off for the simpler topple.)
 - **Weapons leave marks shaped like the weapon**, carved into the head or torso where the hit landed:
   - an **axe** cuts a deep wedge, showing the skin, then the skull, then what's inside;
   - a **sword** leaves long, shallow slashes;
   - a **mace**, shovel or other blunt item caves the surface in;
-  - a **pickaxe**, spear or trident punches a narrow, deep hole, and an **arrow** a small one.
+  - a **pickaxe**, spear or trident punches a narrow, deep hole, and an **arrow** or a **bullet** from a gun mod a small one.
 
   The skin around each wound is stained with blood. A zombie keeps up to 8 marks; they're saved with the world.
 - **Severed heads and arms fly off with physics.** They tumble through the air leaving a blood trail, bounce off the ground and walls, settle flat, and sink away after 20 seconds.
+
+![Shot in the head: going over backwards, head still on](docs/screenshots/ragdoll_headshot_falling.png)
+![Lying where it fell](docs/screenshots/ragdoll_headshot.png)
+![Knocked off a step: going over the edge](docs/screenshots/ragdoll_ledge_falling.png)
+![Slumped against the wall below](docs/screenshots/ragdoll_ledge.png)
 
 ![Falling](docs/screenshots/death_falling.png)
 ![Hitting the ground while the head bounces away](docs/screenshots/death_landed.png)
@@ -372,7 +377,8 @@ The automated tests create a world and check:
 - zombie blood drops, recipes and loot
 - dying while infected, including that no items are duplicated
 - cave spawning and the cave boost
-- decapitation and cutting off arms, with screenshots
+- decapitation only by blades (a fist or an arrow to the head leaves it on, with a hole), and cutting off arms, with screenshots
+- ragdolls: lying flat, thrown away from the blow and holding together on open ground, and going over a ledge to the floor below
 - the death fall and flying body parts, with screenshots
 - wound timers, tooltips, health bars and no baby zombies, with screenshots
 - the Mod Menu entry and settings screen, with screenshots
