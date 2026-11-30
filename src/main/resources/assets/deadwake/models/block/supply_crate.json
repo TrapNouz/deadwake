@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/orientable",
+  "textures": {
+    "top": "deadwake:block/supply_crate_top",
+    "front": "deadwake:block/supply_crate_front",
+    "side": "deadwake:block/supply_crate_side"
+  }
+}

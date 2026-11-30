@@ -76,6 +76,8 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 			DeadwakeConfig.get().spawnMode = "around_player";
 			DeadwakeConfig.get().hordeNightEvery = 7;
 			DeadwakeConfig.get().helicopterEvent = false;
+			// Drops are sent on purpose by the airdrop check; a scheduled one mustn't land in another check.
+			DeadwakeConfig.get().airdrops = false;
 
 			run("recipes are loaded", this::testRecipes);
 			run("medical loot appears in chests", this::testChestLoot);
@@ -114,6 +116,7 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 			run("zomboid respawn: unseen regions get a little back, growing with the days", this::testZomboidRespawn);
 			run("the helicopter circles over you and draws them in", this::testHelicopter);
 			run("your voice draws zombies (only its loudness is sent)", this::testVoice);
+			run("airdrops: a plane, a crate on a parachute, supplies, smoke, and the dead it draws", this::testAirdrops);
 			run("infected death rises as a zombie without duplicating gear", this::testDeathAndRise);
 			if (System.getenv("DEADWAKE_VIDEO") != null) {
 				run("video of the 3.7 features", this::recordVideo);
@@ -2334,6 +2337,86 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 			});
 			cmd("kill @e[type=!player,distance=..40]");
 			cmd("gamemode survival @a");
+		}
+	}
+
+	private void testAirdrops() {
+		DeadwakeConfig config = DeadwakeConfig.get();
+		long first = io.github.trapnouz.deadwake.airdrop.Airdrops.plan(net.minecraft.util.RandomSource.create(5), 1000, true);
+		check(first >= 24000 + 3000 && first <= 24000 + 11000, "the first drop is planned for day 2, between 09:00 and 17:00, got " + first);
+		int oldMin = config.airdropMinDistance;
+		int oldMax = config.airdropMaxDistance;
+		cmd("time set 6000");
+		BlockPos top = stage(320, -320, 6);
+		cmd("gamemode creative @a");
+		try {
+			// Close enough to watch it come down.
+			config.airdropMinDistance = 40;
+			config.airdropMaxDistance = 50;
+			BlockPos target = onServer(s -> io.github.trapnouz.deadwake.airdrop.Airdrops.start(s.overworld(), player(s)));
+			check(target != null, "a drop should find somewhere to land");
+			waitTicks(30);
+			int planes = onServer(s -> s.overworld().getEntitiesOfClass(io.github.trapnouz.deadwake.airdrop.AirdropPlane.class, player(s).getBoundingBox().inflate(300)).size());
+			int falling = onServer(s -> s.overworld().getEntitiesOfClass(io.github.trapnouz.deadwake.airdrop.FallingCrate.class, player(s).getBoundingBox().inflate(300)).size());
+			LOG.info("airdrop at {}: {} plane overhead, {} crate falling", target, planes, falling);
+			check(planes == 1 && falling == 1, "the plane flies over and the crate comes down on its parachute");
+			// Look at the plane, then at the crate coming down.
+			this.context.runOnClient(mc -> { if (!mc.gui.hud.isHidden()) mc.gui.hud.toggle(); });
+			var plane = onServer(s -> s.overworld().getEntitiesOfClass(io.github.trapnouz.deadwake.airdrop.AirdropPlane.class, player(s).getBoundingBox().inflate(300)).getFirst().position());
+			cmd("tp @a " + (top.getX() + 0.5) + " " + top.getY() + " " + (top.getZ() + 0.5) + " facing " + plane.x + " " + (plane.y - 1.62) + " " + plane.z);
+			waitTicks(3);
+			this.context.takeScreenshot("airdrop_plane");
+			waitTicks(150);
+			var crate = onServer(s -> s.overworld().getEntitiesOfClass(io.github.trapnouz.deadwake.airdrop.FallingCrate.class, player(s).getBoundingBox().inflate(300)).getFirst().position());
+			cmd("tp @a " + (target.getX() + 0.5 + 14) + " " + (target.getY() + 6) + " " + (target.getZ() + 0.5) + " facing " + crate.x + " " + (crate.y + 2.5 - 1.62) + " " + crate.z);
+			waitTicks(5);
+			this.context.takeScreenshot("airdrop_parachute");
+			// It lands (60 blocks at 0.15 a tick).
+			for (int i = 0; i < 20; i++) {
+				waitTicks(20);
+			}
+			boolean block = onServer(s -> s.overworld().getBlockState(target).is(io.github.trapnouz.deadwake.airdrop.Airdrops.CRATE));
+			int items = onServer(s -> {
+				var be = (io.github.trapnouz.deadwake.airdrop.SupplyCrateBlockEntity) s.overworld().getBlockEntity(target);
+				be.unpackLootTable(player(s));
+				int n = 0;
+				for (int i = 0; i < be.getContainerSize(); i++) {
+					n += be.getItem(i).isEmpty() ? 0 : 1;
+				}
+				return n;
+			});
+			int dead = onServer(s -> s.overworld().getEntitiesOfClass(Zombie.class, new net.minecraft.world.phys.AABB(target).inflate(30)).size());
+			boolean smoking = onServer(s -> io.github.trapnouz.deadwake.airdrop.Airdrops.state(s.overworld()).drops().stream()
+				.anyMatch(d -> d.pos().equals(target) && d.landed() && d.smokeUntil() > s.overworld().getGameTime()));
+			LOG.info("landed: crate block {}, {} stacks of supplies, {} of the dead round it, smoking {}", block, items, dead, smoking);
+			check(block && items >= 6, "it lands as a supply crate full of supplies");
+			check(dead >= config.airdropGuards, "the landing draws some of the dead");
+			check(smoking, "it puts up smoke");
+			cmd("kill @e[type=!player,distance=..120]");
+			cmd("tp @a " + (target.getX() + 0.5 + 7) + " " + (target.getY() + 3) + " " + (target.getZ() + 0.5 + 5) + " facing " + (target.getX() + 0.5) + " " + (target.getY() - 1.0) + " " + (target.getZ() + 0.5));
+			waitTicks(80);
+			this.context.takeScreenshot("airdrop_crate");
+			this.context.runOnClient(mc -> { if (mc.gui.hud.isHidden()) mc.gui.hud.toggle(); });
+
+			// Too far to watch: it lands all the same, on time.
+			config.airdropMinDistance = 250;
+			config.airdropMaxDistance = 280;
+			cmd("tp @a " + (top.getX() + 0.5) + " " + top.getY() + " " + (top.getZ() + 0.5));
+			waitTicks(10);
+			BlockPos far = onServer(s -> io.github.trapnouz.deadwake.airdrop.Airdrops.start(s.overworld(), player(s)));
+			check(far != null, "a far drop should find somewhere to land");
+			for (int i = 0; i < 23; i++) {
+				waitTicks(20);
+			}
+			boolean farLanded = onServer(s -> s.overworld().getBlockState(far).is(io.github.trapnouz.deadwake.airdrop.Airdrops.CRATE));
+			LOG.info("far drop at {} ({} blocks off): landed {}", far, (int) Math.sqrt(far.distToCenterSqr(top.getX(), top.getY(), top.getZ())), farLanded);
+			check(farLanded, "a drop nobody watched still lands");
+		} finally {
+			config.airdropMinDistance = oldMin;
+			config.airdropMaxDistance = oldMax;
+			cmd("kill @e[type=!player,distance=..400]");
+			cmd("gamemode survival @a");
+			this.context.runOnClient(mc -> { if (mc.gui.hud.isHidden()) mc.gui.hud.toggle(); });
 		}
 	}
 

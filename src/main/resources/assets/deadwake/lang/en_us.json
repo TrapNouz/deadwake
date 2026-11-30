@@ -256,5 +256,18 @@
   "config.deadwake.voiceAllowed": "Allow Voice",
   "config.deadwake.voiceAllowed.tooltip": "Server: whether players who turn on Voice Draws Zombies are heard at all.",
   "message.deadwake.voice_on": "Voice is on: zombies can hear you talk. Only how loud you are is measured, on your computer; no sound is sent.",
-  "message.deadwake.voice_unavailable": "Voice Draws Zombies is off: %s."
+  "message.deadwake.voice_unavailable": "Voice Draws Zombies is off: %s.",
+  "block.deadwake.supply_crate": "Supply Crate",
+  "container.deadwake.supply_crate": "Supply Crate",
+  "entity.deadwake.cargo_plane": "Cargo Plane",
+  "entity.deadwake.falling_crate": "Supply Drop",
+  "subtitles.deadwake.event.cargo_plane": "Plane engines drone",
+  "subtitles.deadwake.event.crate_land": "Supply crate lands",
+  "message.deadwake.airdrop": "A supply drop is coming down to the %s, about %s blocks away. Watch for the smoke.",
+  "config.deadwake.airdrops": "Airdrops",
+  "config.deadwake.airdrops.tooltip": "Every few days a cargo plane flies over and drops a supply crate on a parachute: medicine, food, armour, weapons and materials. The landing draws the dead.",
+  "config.deadwake.airdropEveryDays": "Airdrop Every",
+  "config.deadwake.airdropEveryDays.tooltip": "Days between supply drops.",
+  "config.deadwake.airdropMaxDistance": "Airdrop Distance",
+  "config.deadwake.airdropMaxDistance.tooltip": "How far away a drop can come down (the nearest is 120 blocks)."
 }

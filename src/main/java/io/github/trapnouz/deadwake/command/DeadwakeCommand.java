@@ -78,6 +78,14 @@ public final class DeadwakeCommand {
 					ctx.getSource().sendSuccess(() -> Component.literal(heli != null ? "The helicopter is coming." : "Couldn't send the helicopter."), true);
 					return heli != null ? 1 : 0;
 				}))
+			.then(Commands.literal("airdrop")
+				.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+				.executes(ctx -> {
+					var at = io.github.trapnouz.deadwake.airdrop.Airdrops.start(ctx.getSource().getLevel(), ctx.getSource().getPlayerOrException());
+					ctx.getSource().sendSuccess(() -> Component.literal(at != null ? "A supply drop is coming down at " + at.toShortString() + "."
+						: "Couldn't find anywhere for it to land."), true);
+					return at != null ? 1 : 0;
+				}))
 			.then(Commands.literal("population")
 				.executes(DeadwakeCommand::population))
 			.then(Commands.literal("infect")

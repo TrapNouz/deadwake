@@ -206,6 +206,19 @@ From day 2, now and then a big group of the dead (7 or more, growing with the da
 
 With the older spawner, night hordes are separate: from day 4 one may come straight for you at nightfall.
 
+### Airdrops
+Every 3 days (from day 2), some time between 09:00 and 17:00, you hear the deep drone of a four-engine cargo plane. It flies over you and drops a **supply crate on a parachute** somewhere 120 to 300 blocks out. A message tells you roughly where: *"A supply drop is coming down to the north-east, about 230 blocks away. Watch for the smoke."*
+
+- **Close enough, you watch it come down**, rocking under its canopy. Further out it lands all the same.
+- **A tall column of smoke** rises from the crate for about six minutes, so you can find it from far away.
+- **The supply crate** opens like a chest: medicine (bandages, disinfectant, antibiotics, rarely a cure serum), food, iron weapons and armour, a crossbow and arrows, tools, torches and building materials.
+- **But the landing is loud.** The dead within 64 blocks head for it, wandering hordes nearby turn toward it, and a few (more as the days pass) are already round the crate when you get there.
+- Settings: **Airdrops** on or off, **Airdrop Every** (days) and **Airdrop Distance**. `/deadwake airdrop` sends one now.
+
+![The cargo plane overhead](docs/screenshots/airdrop_plane.png)
+![The crate coming down on its parachute](docs/screenshots/airdrop_parachute.png)
+![Landed, smoking, and the dead already there](docs/screenshots/airdrop_crate.png)
+
 ### Your voice draws zombies (optional)
 Turn on **Voice Draws Zombies** in the settings and talking out loud makes noise like anything else: a quiet voice carries a few blocks, a shout 24. Sneaking halves it. A small meter under the day panel shows how loud you are.
 
@@ -323,6 +336,7 @@ The settings screen is frosted glass in the style of OneConfig: categories and s
 | `/deadwake summon <crawler\|runner\|sburg\|breacher>` | op | Summons one in front of you |
 | `/deadwake population` | everyone | Your region's dead: how many it started with, how many are left, how many are near you |
 | `/deadwake helicopter` | op | Sends the helicopter over you now |
+| `/deadwake airdrop` | op | Sends a cargo plane over you to drop a supply crate |
 | `/deadwake testdoor [zombies] [iron]` | op | Builds a hut with a villager behind a door and spawns zombies outside |
 | `/deadwake infect <incubating\|fever\|sickness\|terminal\|dying>` | op | Infects you at that stage (for testing) |
 | `/deadwake bleed` | op | Makes you bleed (for testing) |

@@ -170,6 +170,11 @@ public class DeadwakeConfigScreen extends Screen {
 			v -> v < 0.5 ? "off" : fmt("%.0f h", v)));
 		spawning.add(slider("respawnShare", 0, 1, 0.01, () -> c.respawnShare, v -> c.respawnShare = v, d.respawnShare, DeadwakeConfigScreen::pct));
 		spawning.add(toggle("helicopterEvent", () -> c.helicopterEvent, v -> c.helicopterEvent = v, d.helicopterEvent));
+		spawning.add(toggle("airdrops", () -> c.airdrops, v -> c.airdrops = v, d.airdrops));
+		spawning.add(slider("airdropEveryDays", 1, 14, 1, () -> c.airdropEveryDays, v -> c.airdropEveryDays = (int) Math.round(v), d.airdropEveryDays,
+			v -> fmt("%.0f days", v)));
+		spawning.add(slider("airdropMaxDistance", 140, 500, 10, () -> c.airdropMaxDistance, v -> c.airdropMaxDistance = (int) Math.round(v),
+			d.airdropMaxDistance, DeadwakeConfigScreen::blocks));
 		spawning.add(slider("minSpawnDistance", 8, 64, 1, () -> c.minSpawnDistance, v -> c.minSpawnDistance = (int) Math.round(v), d.minSpawnDistance, DeadwakeConfigScreen::blocks));
 		spawning.add(slider("maxSpawnDistance", 16, 128, 1, () -> c.maxSpawnDistance, v -> c.maxSpawnDistance = (int) Math.round(v), d.maxSpawnDistance, DeadwakeConfigScreen::blocks));
 		spawning.add(toggle("replaceVanillaZombieSpawns", () -> c.replaceVanillaZombieSpawns, v -> c.replaceVanillaZombieSpawns = v, d.replaceVanillaZombieSpawns).restart());

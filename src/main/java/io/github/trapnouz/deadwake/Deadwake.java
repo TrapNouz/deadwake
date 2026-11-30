@@ -42,6 +42,7 @@ public class Deadwake implements ModInitializer {
 		io.github.trapnouz.deadwake.registry.ModSounds.init();
 		ModItems.init();
 		io.github.trapnouz.deadwake.voice.Voice.init();
+		io.github.trapnouz.deadwake.airdrop.Airdrops.init();
 		io.github.trapnouz.deadwake.registry.ModEntities.init();
 		InfectionManager.init();
 		io.github.trapnouz.deadwake.zombie.ZombieInjuries.init();
@@ -85,6 +86,7 @@ public class Deadwake implements ModInitializer {
 			ZombieSpawner.onLevelTick(level);
 			io.github.trapnouz.deadwake.spawn.Population.onLevelTick(level);
 			io.github.trapnouz.deadwake.spawn.Helicopter.onLevelTick(level);
+			io.github.trapnouz.deadwake.airdrop.Airdrops.onLevelTick(level);
 			io.github.trapnouz.deadwake.zombie.CaveZombies.onLevelTick(level);
 			HordeEvents.onLevelTick(level);
 			io.github.trapnouz.deadwake.spawn.WanderingHordes.onLevelTick(level);

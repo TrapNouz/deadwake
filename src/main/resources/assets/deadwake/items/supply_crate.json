@@ -1,0 +1,6 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "deadwake:block/supply_crate"
+  }
+}
