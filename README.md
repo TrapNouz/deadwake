@@ -94,6 +94,8 @@ Speeds are real movement speed compared with the day's walker (a runner on day 1
 ![Both arms cut off, badly hurt](docs/screenshots/zombie_armless.png)
 
 ### A world already full of the dead (like Project Zomboid)
+[Watch and listen (13 s video)](docs/media/zomboid_helicopter.mp4): a populated village, then the helicopter drawing them in.
+
 By default (*Zomboid Spawning*), zombies don't appear around you as you go. **Every place already has its dead** when you first get near it, and they stay there.
 
 - **Where they are depends on what's there.** Per chunk (16x16 blocks), on day 1, on average:
@@ -128,6 +130,7 @@ Once per world, on a day between **6 and 9**, some time between 09:00 and 19:00,
 It follows you slowly if you run. Its rotor carries about 200 blocks. Turn it off with **The Helicopter** in the settings; `/deadwake helicopter` sends it now.
 
 ![The helicopter](docs/screenshots/helicopter.png)
+![Every zombie around came to it](docs/screenshots/helicopter_converge.png)
 
 ### Horde nights (optional)
 Off by default. Set **Horde Night Every** to a number of days (7 is a good start) and on those nights, from 22:00 to 04:00, they come for you in waves: 10 at a time the first time, 30 in all, more each horde night after. You can't sleep through it, the day panel counts down to it, and from the third one a breacher may come too.

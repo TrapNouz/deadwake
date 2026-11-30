@@ -1466,22 +1466,24 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 			});
 			int heli = onServer(s -> io.github.trapnouz.deadwake.spawn.Helicopter.start(s.overworld(), player(s)).getId());
 			cmd("gamemode spectator @a");
-			for (int i = 0; i < 160; i++) {
+			// Wait for it to arrive, then watch it circle from a little way off.
+			waitTicks(140);
+			for (int i = 0; i < 90; i++) {
 				var p = onServer(s -> {
 					var h = s.overworld().getEntity(heli);
 					return h == null ? null : h.position();
 				});
 				if (p != null) {
-					cmd("tp @a " + (top.getX() + 0.5) + " " + (top.getY() + 1) + " " + (top.getZ() + 0.5) + " facing " + p.x + " " + (p.y - 1.62 + 2) + " " + p.z);
+					cmd("tp @a " + (top.getX() + 0.5) + " " + (top.getY() + 6) + " " + (top.getZ() - 34.5) + " facing " + p.x + " " + (p.y - 1.62 + 1) + " " + p.z);
 				}
-				shot.accept(i < 110 ? "heli" : "converge");
-				if (i == 110) {
-					// Look down at the ones coming in.
-					cmd("tp @a " + (top.getX() + 0.5) + " " + (top.getY() + 12) + " " + (top.getZ() - 14.5) + " facing " + (top.getX() + 0.5) + " " + (top.getY() - 1.62) + " " + (top.getZ() + 0.5));
-				}
-				if (i >= 110) {
-					cmd("tp @a " + (top.getX() + 0.5) + " " + (top.getY() + 12) + " " + (top.getZ() - 14.5) + " facing " + (top.getX() + 0.5) + " " + (top.getY() - 1.62) + " " + (top.getZ() + 0.5));
-				}
+				shot.accept("heli");
+			}
+			// They've heard it: give them time to walk in, then look down on them.
+			// (It circles over the camera, so they gather under it.)
+			cmd("tp @a " + (top.getX() + 0.5) + " " + (top.getY() + 26) + " " + (top.getZ() - 10.5) + " facing " + (top.getX() + 0.5) + " " + (top.getY() - 1.62) + " " + (top.getZ() + 4.5));
+			waitTicks(500);
+			for (int i = 0; i < 70; i++) {
+				shot.accept("converge");
 			}
 			cmd("kill @e[type=!player,distance=..200]");
 		} finally {
@@ -2051,8 +2053,11 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 			long key = onServer(s -> {
 				var regions = io.github.trapnouz.deadwake.spawn.Population.regions(s.overworld());
 				return regions.regions.values().stream()
-					.filter(r -> r.original > 0 && io.github.trapnouz.deadwake.spawn.Population.regionCenter(r.key).distanceTo(
-						new net.minecraft.world.phys.Vec3(player(s).getX(), 0, player(s).getZ())) > 48)
+					.filter(r -> {
+						double d = io.github.trapnouz.deadwake.spawn.Population.regionCenter(r.key).distanceTo(
+							new net.minecraft.world.phys.Vec3(player(s).getX(), 0, player(s).getZ()));
+						return r.original > 0 && d > 48 && d < 150;
+					})
 					.max(java.util.Comparator.comparingInt(r -> r.original)).map(r -> r.key).orElse(Long.MIN_VALUE);
 			});
 			check(key != Long.MIN_VALUE, "some region nearby should have been populated");
