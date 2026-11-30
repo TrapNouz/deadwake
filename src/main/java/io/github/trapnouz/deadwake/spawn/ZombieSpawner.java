@@ -47,6 +47,7 @@ public final class ZombieSpawner {
 	public static void onLevelTick(ServerLevel level) {
 		DeadwakeConfig config = DeadwakeConfig.get();
 		if (level.dimension() != Level.OVERWORLD
+			|| config.zomboidSpawning()
 			|| level.getGameTime() % 20 != 0
 			|| level.getDifficulty() == Difficulty.PEACEFUL
 			|| !level.getGameRules().get(GameRules.SPAWN_MOBS)) {

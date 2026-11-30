@@ -36,7 +36,7 @@ public final class HordeEvents {
 		boolean nightFell = initialized && dark && !wasDark;
 		wasDark = dark;
 		initialized = true;
-		if (!nightFell || !DeadwakeConfig.get().nightHordes || level.getDifficulty() == Difficulty.PEACEFUL
+		if (!nightFell || !DeadwakeConfig.get().nightHordes || DeadwakeConfig.get().zomboidSpawning() || level.getDifficulty() == Difficulty.PEACEFUL
 			|| !level.getGameRules().get(GameRules.SPAWN_MOBS)) {
 			return;
 		}

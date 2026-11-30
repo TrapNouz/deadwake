@@ -36,6 +36,10 @@ public class BreacherZombie extends SpecialZombie {
 	private Vec3 lastCheck = Vec3.ZERO;
 	private int stuck;
 	private int roarCooldown;
+	/** Who it was last after, and when: losing sight of them behind a wall doesn't make it forget. */
+	private @Nullable LivingEntity hunted;
+	private int huntedAt;
+	private static final int REMEMBER_TICKS = 300;
 
 	public BreacherZombie(EntityType<? extends BreacherZombie> type, Level level) {
 		super(type, level);
@@ -77,6 +81,13 @@ public class BreacherZombie extends SpecialZombie {
 		}
 		// Every second and a half: if it's after someone but has hardly moved, there's a wall in the way.
 		LivingEntity target = this.getTarget();
+		if (target != null) {
+			this.hunted = target;
+			this.huntedAt = this.tickCount;
+		} else if (this.hunted != null && (!this.hunted.isAlive() || this.hunted.isRemoved() || this.tickCount - this.huntedAt > REMEMBER_TICKS)) {
+			this.hunted = null;
+		}
+		target = this.hunted;
 		if (target == null || this.tickCount % 30 != 0) {
 			return;
 		}
@@ -95,9 +106,13 @@ public class BreacherZombie extends SpecialZombie {
 		return DeadwakeConfig.get().breacherBreaksBlocks && level.getGameRules().get(GameRules.MOB_GRIEFING);
 	}
 
-	/** Smashes a hole 3 wide, 4 high and 2 deep in front of it, toward its target. Returns blocks broken. */
+	/** Smashes a hole 3 wide, 4 high and 3 deep in front of it, toward its target. Returns blocks broken. */
 	public int breakThrough(ServerLevel level) {
-		LivingEntity target = this.getTarget();
+		LivingEntity target = this.getTarget() != null ? this.getTarget() : this.hunted;
+		if (target != null && this.getTarget() == null && target.isAlive()) {
+			// Through the wall, it picks the chase back up.
+			this.setTarget(target);
+		}
 		Vec3 toward = target != null ? target.position().subtract(this.position()) : Vec3.directionFromRotation(0, this.getYRot());
 		toward = new Vec3(toward.x, 0, toward.z);
 		if (toward.lengthSqr() < 1.0E-4) {
@@ -107,7 +122,7 @@ public class BreacherZombie extends SpecialZombie {
 		Vec3 side = new Vec3(-toward.z, 0, toward.x);
 		double max = DeadwakeConfig.get().breacherMaxHardness;
 		int broken = 0;
-		for (int depth = 1; depth <= 2; depth++) {
+		for (int depth = 1; depth <= 3; depth++) {
 			for (int across = -1; across <= 1; across++) {
 				for (int up = 0; up <= 3; up++) {
 					Vec3 at = this.position().add(toward.scale(depth + this.getBbWidth() * 0.4)).add(side.scale(across));

@@ -159,6 +159,17 @@ public class DeadwakeConfigScreen extends Screen {
 		caves.add(slider("caveDepth", 0, 32, 1, () -> c.caveDepth, v -> c.caveDepth = (int) Math.round(v), d.caveDepth, DeadwakeConfigScreen::blocks));
 
 		Category spawning = category("spawning", 2);
+		spawning.add(toggle("zomboidSpawning", c::zomboidSpawning, v -> c.spawnMode = v ? "zomboid" : "around_player", d.zomboidSpawning()));
+		spawning.add(slider("townDensity", 0, 6, 0.1, () -> c.townDensity, v -> c.townDensity = v, d.townDensity, DeadwakeConfigScreen::perChunk));
+		spawning.add(slider("openDensity", 0, 2, 0.05, () -> c.openDensity, v -> c.openDensity = v, d.openDensity, DeadwakeConfigScreen::perChunk));
+		spawning.add(slider("forestDensity", 0, 2, 0.05, () -> c.forestDensity, v -> c.forestDensity = v, d.forestDensity, DeadwakeConfigScreen::perChunk));
+		spawning.add(slider("populationPeak", 1, 3, 0.05, () -> c.populationPeak, v -> c.populationPeak = v, d.populationPeak, DeadwakeConfigScreen::times2));
+		spawning.add(slider("populationPeakDay", 2, 100, 1, () -> c.populationPeakDay, v -> c.populationPeakDay = (int) Math.round(v), d.populationPeakDay,
+			DeadwakeConfigScreen::day));
+		spawning.add(slider("respawnHours", 0, 240, 6, () -> c.respawnHours, v -> c.respawnHours = (int) Math.round(v), d.respawnHours,
+			v -> v < 0.5 ? "off" : fmt("%.0f h", v)));
+		spawning.add(slider("respawnShare", 0, 1, 0.01, () -> c.respawnShare, v -> c.respawnShare = v, d.respawnShare, DeadwakeConfigScreen::pct));
+		spawning.add(toggle("helicopterEvent", () -> c.helicopterEvent, v -> c.helicopterEvent = v, d.helicopterEvent));
 		spawning.add(slider("minSpawnDistance", 8, 64, 1, () -> c.minSpawnDistance, v -> c.minSpawnDistance = (int) Math.round(v), d.minSpawnDistance, DeadwakeConfigScreen::blocks));
 		spawning.add(slider("maxSpawnDistance", 16, 128, 1, () -> c.maxSpawnDistance, v -> c.maxSpawnDistance = (int) Math.round(v), d.maxSpawnDistance, DeadwakeConfigScreen::blocks));
 		spawning.add(toggle("replaceVanillaZombieSpawns", () -> c.replaceVanillaZombieSpawns, v -> c.replaceVanillaZombieSpawns = v, d.replaceVanillaZombieSpawns).restart());
@@ -202,6 +213,10 @@ public class DeadwakeConfigScreen extends Screen {
 		Category category = new Category(id, icon);
 		this.categories.add(category);
 		return category;
+	}
+
+	private static String perChunk(double v) {
+		return fmt("%.2f / chunk", v);
 	}
 
 	private static ToggleSetting toggle(String key, Supplier<Boolean> get, Consumer<Boolean> set, boolean def) {

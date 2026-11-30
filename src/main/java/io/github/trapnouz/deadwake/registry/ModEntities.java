@@ -50,6 +50,16 @@ public final class ModEntities {
 			.noLootTable()
 			.build(FALLEN_DOOR_KEY));
 
+	public static final ResourceKey<EntityType<?>> HELICOPTER_KEY = ResourceKey.create(Registries.ENTITY_TYPE, Deadwake.id("helicopter"));
+	public static final EntityType<io.github.trapnouz.deadwake.spawn.Helicopter> HELICOPTER = Registry.register(BuiltInRegistries.ENTITY_TYPE, HELICOPTER_KEY,
+		EntityType.Builder.<io.github.trapnouz.deadwake.spawn.Helicopter>of(io.github.trapnouz.deadwake.spawn.Helicopter::new, MobCategory.MISC)
+			.sized(4.0F, 3.0F)
+			.clientTrackingRange(20)
+			.updateInterval(1)
+			.noLootTable()
+			.noSave()
+			.build(HELICOPTER_KEY));
+
 	private ModEntities() {
 	}
 

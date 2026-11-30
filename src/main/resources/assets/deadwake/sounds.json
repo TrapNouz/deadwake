@@ -202,5 +202,14 @@
       "deadwake:entity/breacher/step_2",
       "deadwake:entity/breacher/step_3"
     ]
+  },
+  "event.helicopter": {
+    "subtitle": "subtitles.deadwake.event.helicopter",
+    "sounds": [
+      {
+        "name": "deadwake:event/helicopter",
+        "attenuation_distance": 16
+      }
+    ]
   }
 }

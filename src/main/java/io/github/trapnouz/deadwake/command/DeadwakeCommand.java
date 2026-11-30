@@ -71,6 +71,15 @@ public final class DeadwakeCommand {
 					.then(Commands.literal("iron")
 						.executes(ctx -> testDoor(ctx, IntegerArgumentType.getInteger(ctx, "zombies"), true)))))
 			.then(Commands.literal("status").executes(DeadwakeCommand::status))
+			.then(Commands.literal("helicopter")
+				.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+				.executes(ctx -> {
+					var heli = io.github.trapnouz.deadwake.spawn.Helicopter.start(ctx.getSource().getLevel(), ctx.getSource().getPlayerOrException());
+					ctx.getSource().sendSuccess(() -> Component.literal(heli != null ? "The helicopter is coming." : "Couldn't send the helicopter."), true);
+					return heli != null ? 1 : 0;
+				}))
+			.then(Commands.literal("population")
+				.executes(DeadwakeCommand::population))
 			.then(Commands.literal("infect")
 				.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
 				.then(Commands.literal("incubating").executes(ctx -> infect(ctx, 0)))
@@ -127,6 +136,23 @@ public final class DeadwakeCommand {
 			+ "\nInfection: " + (data.infected()
 			? data.stage().name().toLowerCase(java.util.Locale.ROOT) + " (" + (data.ticks() / 1200) + " min since infected)"
 			: "none");
+		ctx.getSource().sendSuccess(() -> Component.literal(text), false);
+		return 1;
+	}
+
+	/** The region you're in: how many it started with, how many are left, and the nearest ones. */
+	private static int population(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+		ServerPlayer player = ctx.getSource().getPlayerOrException();
+		var level = ctx.getSource().getLevel();
+		long key = io.github.trapnouz.deadwake.spawn.Population.regionKey(player.getBlockX(), player.getBlockZ());
+		var region = io.github.trapnouz.deadwake.spawn.Population.regions(level).regions.get(key);
+		long clock = level.getServer().overworld().getOverworldClockTime();
+		String text = (io.github.trapnouz.deadwake.spawn.Population.enabled() ? "Zomboid spawning" : "Spawning around players")
+			+ "\nThis region: " + (region == null ? "not populated yet"
+			: region.alive + " of " + region.original + " still around" + (region.pending > 0 ? ", " + region.pending + " coming back" : ""))
+			+ "\nWithin 48 blocks: " + io.github.trapnouz.deadwake.spawn.Population.nearby(player, 48.0)
+			+ "\nPopulation growth today: x" + String.format(java.util.Locale.ROOT, "%.2f",
+			io.github.trapnouz.deadwake.spawn.Population.growth(io.github.trapnouz.deadwake.difficulty.Threat.exactDay(clock)));
 		ctx.getSource().sendSuccess(() -> Component.literal(text), false);
 		return 1;
 	}

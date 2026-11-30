@@ -30,7 +30,42 @@ public class DeadwakeConfig {
 	public boolean zombiesBurnInDaylight = false;
 
 	// --- Spawning ---
+	/**
+	 * How zombies come into the world. "zomboid" (default): like Project Zomboid, the world is already
+	 * full of them, more in towns, and they stay where they are; few come back. "around_player": the
+	 * older Deadwake spawner, which keeps a number of zombies around each player that grows at night.
+	 */
+	public String spawnMode = "zomboid";
 	public boolean replaceVanillaZombieSpawns = true;
+
+	// --- Zomboid spawning: zombies per chunk (16x16 blocks) on day 1, on average ---
+	public double townDensity = 2.4;
+	public double buildingDensity = 1.2;
+	public double openDensity = 0.35;
+	public double forestDensity = 0.15;
+	public double mountainDensity = 0.1;
+	/** Chance a chunk also has a group of 2 to 4 down in its caves. */
+	public double caveGroupChance = 0.2;
+	/** Zombies are never placed closer than this to a player. */
+	public int populationMinDistance = 28;
+	/** Within this radius of the world spawn, the population is a quarter as dense. */
+	public int populationQuietSpawnRadius = 40;
+	/** The population grows from 1x on day 1 to this on populationPeakDay, for new places and respawns. */
+	public double populationPeak = 1.5;
+	public int populationPeakDay = 28;
+	/** Every respawnHours in-game hours, regions nobody has been near for respawnUnseenHours get back this share of their first population. 0 hours turns respawn off. */
+	public int respawnHours = 72;
+	public int respawnUnseenHours = 16;
+	public double respawnShare = 0.1;
+
+	// --- The helicopter: once, between two days, it circles over a player and draws every zombie around ---
+	public boolean helicopterEvent = true;
+	public int helicopterFirstDay = 6;
+	public int helicopterLastDay = 9;
+	/** How long it circles (ticks; 3600 = 3 minutes). */
+	public int helicopterDurationTicks = 3600;
+	/** Zombies hear it from this far. */
+	public double helicopterNoiseRadius = 150.0;
 	/** How often (ticks) the custom spawner runs for each player. */
 	public int spawnIntervalTicks = 100;
 	/** Radius (blocks) around a player used to count nearby zombies against the cap. */
@@ -176,8 +211,8 @@ public class DeadwakeConfig {
 	public double gunshotHordeRange = 96.0;
 
 	// --- Horde night: every few days, from 22:00 to 04:00, they come for you in waves ---
-	/** Every this many days (day 7, 14, 21...). 0 turns horde nights off. */
-	public int hordeNightEvery = 7;
+	/** Every this many days (7: day 7, 14, 21...). 0 (the default) turns horde nights off. */
+	public int hordeNightEvery = 0;
 	/** How many may be coming at you at once on the first horde night, and how many more each one after. */
 	public int hordeNightAlive = 10;
 	public int hordeNightAliveGrowth = 2;
@@ -209,7 +244,7 @@ public class DeadwakeConfig {
 	public List<Tier> tiers = defaultTiers();
 
 	/** Bumped when default numbers change, so old config files can be upgraded once. */
-	public static final int CURRENT_VERSION = 4;
+	public static final int CURRENT_VERSION = 5;
 	/** The config format version this file was written with (0 = before versioning). */
 	public int configVersion = 0;
 
@@ -426,7 +461,15 @@ public class DeadwakeConfig {
 			}
 			Deadwake.LOGGER.info("deadwake.json: updated settings still at their old defaults for a busier day 1");
 		}
+		if (configVersion < 5) {
+			Deadwake.LOGGER.info("deadwake.json: zombies now populate the world like Project Zomboid (spawnMode \"zomboid\"); set it to \"around_player\" for the old spawner");
+		}
 		configVersion = CURRENT_VERSION;
+	}
+
+	/** True when the world is populated Project Zomboid style (the default). */
+	public boolean zomboidSpawning() {
+		return !"around_player".equals(spawnMode);
 	}
 
 	private void validate() {
@@ -473,6 +516,26 @@ public class DeadwakeConfig {
 		}
 		dailyRhythm.replaceAll(v -> v == null ? 1.0 : Math.clamp(v, 0.0, 2.0));
 		morningThinningShare = Math.clamp(morningThinningShare, 0.0, 1.0);
+		if (!"around_player".equals(spawnMode)) {
+			spawnMode = "zomboid";
+		}
+		townDensity = Math.max(0, townDensity);
+		buildingDensity = Math.max(0, buildingDensity);
+		openDensity = Math.max(0, openDensity);
+		forestDensity = Math.max(0, forestDensity);
+		mountainDensity = Math.max(0, mountainDensity);
+		caveGroupChance = Math.clamp(caveGroupChance, 0.0, 1.0);
+		populationMinDistance = Math.max(8, populationMinDistance);
+		populationQuietSpawnRadius = Math.max(0, populationQuietSpawnRadius);
+		populationPeak = Math.max(0.1, populationPeak);
+		populationPeakDay = Math.max(2, populationPeakDay);
+		respawnHours = Math.max(0, respawnHours);
+		respawnUnseenHours = Math.max(0, respawnUnseenHours);
+		respawnShare = Math.clamp(respawnShare, 0.0, 1.0);
+		helicopterFirstDay = Math.max(1, helicopterFirstDay);
+		helicopterLastDay = Math.max(helicopterFirstDay, helicopterLastDay);
+		helicopterDurationTicks = Math.max(200, helicopterDurationTicks);
+		helicopterNoiseRadius = Math.max(16.0, helicopterNoiseRadius);
 		noiseRaisesLimit = Math.max(0.0, noiseRaisesLimit);
 		sburgSpitCooldownTicks = Math.max(10, sburgSpitCooldownTicks);
 		spawnIntervalTicks = Math.max(20, spawnIntervalTicks);
