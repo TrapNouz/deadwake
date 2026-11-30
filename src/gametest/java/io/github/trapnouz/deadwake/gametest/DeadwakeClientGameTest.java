@@ -117,6 +117,7 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 			run("the helicopter circles over you and draws them in", this::testHelicopter);
 			run("your voice draws zombies (only its loudness is sent)", this::testVoice);
 			run("airdrops: a plane, a crate on a parachute, supplies, smoke, and the dead it draws", this::testAirdrops);
+			run("a starting TaCZ pistol with spare rounds (only when TaCZ is installed)", this::testStarterKit);
 			run("infected death rises as a zombie without duplicating gear", this::testDeathAndRise);
 			if (System.getenv("DEADWAKE_VIDEO") != null) {
 				run("video of the 3.7 features", this::recordVideo);
@@ -2339,6 +2340,31 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 			cmd("kill @e[type=!player,distance=..40]");
 			cmd("gamemode survival @a");
 		}
+	}
+
+	private void testStarterKit() {
+		// TaCZ isn't in the test game: nobody is given anything, and nobody is marked, so adding it later still arms them.
+		boolean none = onServer(s -> io.github.trapnouz.deadwake.start.StarterKit.kit().isEmpty());
+		Boolean marked = onServer(s -> player(s).getAttached(io.github.trapnouz.deadwake.start.StarterKit.GIVEN));
+		check(none && marked == null, "without TaCZ there's no kit and the player isn't marked as having had it");
+		// The kit as TaCZ reads it, built on stand-in items: the gun id, a full magazine, one chambered, and the spare rounds.
+		DeadwakeConfig config = DeadwakeConfig.get();
+		var kit = io.github.trapnouz.deadwake.start.StarterKit.build(net.minecraft.world.item.Items.IRON_INGOT, net.minecraft.world.item.Items.GOLD_NUGGET, config);
+		var gunTag = kit.getFirst().get(net.minecraft.core.component.DataComponents.CUSTOM_DATA).copyTag();
+		int spare = kit.stream().skip(1).mapToInt(net.minecraft.world.item.ItemStack::getCount).sum();
+		boolean ammoIds = kit.stream().skip(1).allMatch(st -> "tacz:9mm".equals(st.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA).copyTag().getStringOr("AmmoId", "")));
+		LOG.info("starter kit: {} stacks, gun {}, spare rounds {}", kit.size(), gunTag, spare);
+		check("tacz:glock_17".equals(gunTag.getStringOr("GunId", "")) && "SEMI".equals(gunTag.getStringOr("GunFireMode", ""))
+			&& gunTag.getIntOr("GunCurrentAmmoCount", 0) == 17 && gunTag.getBooleanOr("HasBulletInBarrel", false),
+			"the pistol is a loaded semi-automatic Glock 17 with one in the chamber");
+		check(spare == 34 && ammoIds, "two magazines of spare 9mm come with it");
+		int before = onServer(s -> player(s).getInventory().countItem(net.minecraft.world.item.Items.GOLD_NUGGET));
+		int after = onServer(s -> {
+			io.github.trapnouz.deadwake.start.StarterKit.give(player(s), kit);
+			return player(s).getInventory().countItem(net.minecraft.world.item.Items.GOLD_NUGGET);
+		});
+		check(after - before == 34, "the kit goes in the inventory");
+		cmd("clear @a");
 	}
 
 	private void testAirdrops() {

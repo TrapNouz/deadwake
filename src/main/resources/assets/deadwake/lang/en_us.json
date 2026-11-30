@@ -269,5 +269,9 @@
   "config.deadwake.airdropEveryDays": "Airdrop Every",
   "config.deadwake.airdropEveryDays.tooltip": "Days between supply drops.",
   "config.deadwake.airdropMaxDistance": "Airdrop Distance",
-  "config.deadwake.airdropMaxDistance.tooltip": "How far away a drop can come down (the nearest is 120 blocks)."
+  "config.deadwake.airdropMaxDistance.tooltip": "How far away a drop can come down (the nearest is 120 blocks).",
+  "config.deadwake.starterPistol": "Starting Pistol (TaCZ)",
+  "config.deadwake.starterPistol.tooltip": "With Timeless and Classics Zero installed, each player starts their first life in a world with a loaded Glock 17 and spare 9mm rounds. Does nothing without TaCZ.",
+  "config.deadwake.starterSpareRounds": "Starting Spare Rounds",
+  "config.deadwake.starterSpareRounds.tooltip": "Spare rounds for the starting pistol, on top of the full magazine. 17 is one more magazine."
 }

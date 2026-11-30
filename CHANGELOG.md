@@ -5,6 +5,11 @@ version; raising `version` in `gradle.properties` (with a new section below) sta
 
 Versions count 3.1, 3.2 … 3.10, then 4.0, 4.1 … 4.10, then 5.0. Versions before 3.1 used 0.x.y.
 
+## 4.2
+
+- **A sidearm to start with.** With **Timeless and Classics Zero (TaCZ)** installed, the first time you join a world you start with a loaded **Glock 17** (17 rounds, one chambered) and **34 spare 9mm rounds**. Once per player per world, not on every respawn. Without TaCZ nothing changes.
+  - Settings: Starting Pistol, Starting Spare Rounds. Another pack's pistol can be set in the config file (`starterGun`, `starterAmmo`, `starterMagazine`).
+
 ## 4.1
 
 - **Airdrops.** Every 3 days (from day 2), in daylight, a four-engine cargo plane drones over and drops a supply crate on a parachute, 120 to 300 blocks away; you're told which way and about how far.
