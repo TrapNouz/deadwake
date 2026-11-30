@@ -43,6 +43,11 @@ public class WoundLayer<S extends ZombieRenderState, M extends HumanoidModel<S>>
 		return MAIN_MODELS.contains(model);
 	}
 
+	/** Whether a part has a box of its own to carve the marks into. */
+	public static boolean canCarve(ModelPart part) {
+		return firstCube(part) != null;
+	}
+
 	public static boolean isMarked(List<WoundMarks.Mark> marks, byte part) {
 		return marked(marks, part);
 	}

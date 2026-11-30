@@ -5,6 +5,12 @@ version; raising `version` in `gradle.properties` (with a new section below) sta
 
 Versions count 3.1, 3.2 … 3.10, then 4.0, 4.1 … 4.10, then 5.0. Versions before 3.1 used 0.x.y.
 
+## 4.3
+
+- **Ragdoll deaths.** Dead zombies go down as physics bodies: they collapse away from the killing blow, arms and head flopping loose, necks and hips bending only as far as real ones, and land on whatever is there: over a ledge, down a step, against a wall. Setting: Ragdoll Deaths.
+- **Fixed: a hit to the head made the head disappear.** Any killing blow to the head used to take the head off, so a pistol headshot sent it flying. Now only a blade (axe, sword, hoe) beheads; a bullet, an arrow, a club or a fist kills it with its head on, and bullets from gun mods (like TaCZ) leave a bullet hole. A marked head is also never hidden unless its carved version can be drawn.
+- **Fixed: the starting ammo filled the inventory.** With TaCZ builds whose ammo doesn't stack yet, every round took its own slot. The spare rounds now come as one pile. (Ammo already given in a world stays as it is.)
+
 ## 4.2
 
 - **A sidearm to start with.** With **Timeless and Classics Zero (TaCZ)** installed, the first time you join a world you start with a loaded **Glock 17** (17 rounds, one chambered) and **34 spare 9mm rounds**. Once per player per world, not on every respawn. Without TaCZ nothing changes.

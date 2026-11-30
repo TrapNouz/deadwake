@@ -32,6 +32,9 @@ public class KindModel extends ZombieModel<KindRenderState> {
 			default -> {
 			}
 		}
+		if (this.kind != ZombieKind.CRAWLER && state.deathTime > 0.0F) {
+			io.github.trapnouz.deadwake.client.ragdoll.Ragdolls.pose(this, state, io.github.trapnouz.deadwake.client.WoundLayer.isMainModel(this));
+		}
 	}
 
 	/**

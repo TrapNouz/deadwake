@@ -273,5 +273,7 @@
   "config.deadwake.starterPistol": "Starting Pistol (TaCZ)",
   "config.deadwake.starterPistol.tooltip": "With Timeless and Classics Zero installed, each player starts their first life in a world with a loaded Glock 17 and spare 9mm rounds. Does nothing without TaCZ.",
   "config.deadwake.starterSpareRounds": "Starting Spare Rounds",
-  "config.deadwake.starterSpareRounds.tooltip": "Spare rounds for the starting pistol, on top of the full magazine. 17 is one more magazine."
+  "config.deadwake.starterSpareRounds.tooltip": "Spare rounds for the starting pistol, on top of the full magazine. 17 is one more magazine.",
+  "config.deadwake.ragdolls": "Ragdoll Deaths",
+  "config.deadwake.ragdolls.tooltip": "Dead zombies go down as ragdolls: the body collapses away from the killing blow, limbs flopping, and lands on whatever is around it (stairs, ledges, other blocks). Off: the simpler topple."
 }

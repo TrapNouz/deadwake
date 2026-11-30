@@ -120,6 +120,7 @@ public class DeadwakeConfigScreen extends Screen {
 		zombies.add(toggle("noBabyZombies", () -> c.noBabyZombies, v -> c.noBabyZombies = v, d.noBabyZombies));
 		zombies.add(toggle("zombiesBurnInDaylight", () -> c.zombiesBurnInDaylight, v -> c.zombiesBurnInDaylight = v, d.zombiesBurnInDaylight));
 		zombies.add(toggle("zombieInjuries", () -> c.zombieInjuries, v -> c.zombieInjuries = v, d.zombieInjuries));
+		zombies.add(toggle("ragdolls", () -> c.ragdolls, v -> c.ragdolls = v, d.ragdolls));
 		zombies.add(slider("severMinDamage", 1, 20, 1, () -> c.severMinDamage, v -> c.severMinDamage = v, d.severMinDamage, v -> fmt("%.0f dmg", v)));
 		zombies.add(slider("headDropChance", 0, 1, 0.01, () -> c.headDropChance, v -> c.headDropChance = v, d.headDropChance, DeadwakeConfigScreen::pct));
 		zombies.add(toggle("weaponWounds", () -> c.weaponWounds, v -> c.weaponWounds = v, d.weaponWounds));

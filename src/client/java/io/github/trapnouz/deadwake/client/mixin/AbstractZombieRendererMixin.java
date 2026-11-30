@@ -29,6 +29,7 @@ public abstract class AbstractZombieRendererMixin {
 		state.setData(ZombieVisuals.FALL_YAW, fallYaw != null ? fallYaw : 180.0F - zombie.yBodyRot);
 		// Only flash red as it dies, not the whole time the body lies there.
 		state.hasRedOverlay = zombie.hurtTime > 0 || (zombie.deathTime > 0 && zombie.deathTime < 8);
+		io.github.trapnouz.deadwake.client.ragdoll.Ragdolls.extract(zombie, state, partialTicks);
 		state.setData(ZombieVisuals.FLINCH, zombie.hurtTime > 0 ? Math.max(0.0F, (zombie.hurtTime - partialTicks) / 10.0F) : 0.0F);
 	}
 }

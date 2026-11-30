@@ -46,15 +46,23 @@ public abstract class HumanoidModelMixin {
 		// A marked head or torso is drawn carved by the wound layer instead (not on armour models).
 		java.util.List<io.github.trapnouz.deadwake.zombie.WoundMarks.Mark> marks = state.getData(ZombieVisuals.MARKS);
 		boolean main = io.github.trapnouz.deadwake.client.WoundLayer.isMainModel(this);
-		boolean headMarked = main && marks != null && io.github.trapnouz.deadwake.client.WoundLayer.isMarked(marks, io.github.trapnouz.deadwake.zombie.WoundMarks.HEAD);
+		// Only hide the plain head when the wound layer can draw the carved one in its place, so a hit
+		// never leaves the zombie with no head at all.
+		boolean headMarked = main && marks != null && io.github.trapnouz.deadwake.client.WoundLayer.isMarked(marks, io.github.trapnouz.deadwake.zombie.WoundMarks.HEAD)
+			&& io.github.trapnouz.deadwake.client.WoundLayer.canCarve(this.head);
 		this.head.skipDraw = headMarked;
 		if (headMarked) {
 			this.hat.visible = false;
 		}
-		this.body.skipDraw = main && marks != null && io.github.trapnouz.deadwake.client.WoundLayer.isMarked(marks, io.github.trapnouz.deadwake.zombie.WoundMarks.BODY);
+		this.body.skipDraw = main && marks != null && io.github.trapnouz.deadwake.client.WoundLayer.isMarked(marks, io.github.trapnouz.deadwake.zombie.WoundMarks.BODY)
+			&& io.github.trapnouz.deadwake.client.WoundLayer.canCarve(this.body);
 
 		if (state.deathTime > 0.0F) {
-			this.deadwake$fallPose(state);
+			// A ragdoll poses the body (the kinds' own model does this once its animation has run).
+			if ((Object) this instanceof io.github.trapnouz.deadwake.client.zombie.KindModel
+				|| !io.github.trapnouz.deadwake.client.ragdoll.Ragdolls.pose((HumanoidModel<?>) (Object) this, state, main)) {
+				this.deadwake$fallPose(state);
+			}
 			return;
 		}
 
