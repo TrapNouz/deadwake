@@ -41,6 +41,9 @@ public class Deadwake implements ModInitializer {
 		ModEffects.init();
 		io.github.trapnouz.deadwake.registry.ModSounds.init();
 		ModItems.init();
+		io.github.trapnouz.deadwake.registry.ModParticles.init();
+		io.github.trapnouz.deadwake.gun.GunSounds.init();
+		io.github.trapnouz.deadwake.gun.Guns.init();
 		io.github.trapnouz.deadwake.registry.ModEntities.init();
 		InfectionManager.init();
 		io.github.trapnouz.deadwake.zombie.ZombieInjuries.init();
@@ -93,6 +96,7 @@ public class Deadwake implements ModInitializer {
 			DoorDamageTracker.onLevelTick(level);
 		});
 		ServerTickEvents.END_SERVER_TICK.register(NoiseSystem::onServerTick);
+		ServerTickEvents.END_SERVER_TICK.register(io.github.trapnouz.deadwake.gun.GunLogic::onServerTick);
 		ServerTickEvents.END_SERVER_TICK.register(io.github.trapnouz.deadwake.noise.BloodScent::onServerTick);
 		PlayerBlockBreakEvents.AFTER.register((level, player, pos, state, blockEntity) -> NoiseSystem.onBlockBroken(level, player));
 		AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> NoiseSystem.onAttack(player, level));
@@ -100,6 +104,7 @@ public class Deadwake implements ModInitializer {
 			NoiseSystem.onUseBlock(player, level, level.getBlockState(hit.getBlockPos())));
 		ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
 			NoiseSystem.clear();
+			io.github.trapnouz.deadwake.gun.GunLogic.clear();
 			DayTracker.reset();
 			HordeEvents.reset();
 			io.github.trapnouz.deadwake.spawn.WanderingHordes.clear();

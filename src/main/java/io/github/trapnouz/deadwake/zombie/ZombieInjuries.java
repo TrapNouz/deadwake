@@ -219,6 +219,10 @@ public final class ZombieInjuries {
 
 	/** Where the blow landed: where the projectile struck, or along the attacker's line of sight. */
 	public static Optional<Vec3> hitPoint(Zombie zombie, DamageSource source) {
+		Optional<Vec3> bullet = io.github.trapnouz.deadwake.gun.GunLogic.bulletHit(zombie);
+		if (bullet.isPresent()) {
+			return bullet;
+		}
 		Entity direct = source.getDirectEntity();
 		AABB box = zombie.getBoundingBox().inflate(0.15);
 		if (direct instanceof Projectile projectile) {

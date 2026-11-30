@@ -1,0 +1,10 @@
+{
+  "model": {
+    "type": "minecraft:special",
+    "base": "deadwake:item/hunting_rifle",
+    "model": {
+      "type": "deadwake:gun",
+      "gun": "hunting_rifle"
+    }
+  }
+}

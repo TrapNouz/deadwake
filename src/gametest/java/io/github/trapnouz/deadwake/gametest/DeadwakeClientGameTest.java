@@ -1,5 +1,7 @@
 package io.github.trapnouz.deadwake.gametest;
 
+import io.github.trapnouz.deadwake.Deadwake;
+
 import io.github.trapnouz.deadwake.config.DeadwakeConfig;
 import io.github.trapnouz.deadwake.infection.InfectionData;
 import io.github.trapnouz.deadwake.infection.InfectionManager;
@@ -12,6 +14,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.gui.screens.DeathScreen;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
@@ -30,6 +33,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -109,6 +113,8 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 			run("zomboid spawning: the world is populated, towns most, and they stay", this::testZomboidPopulation);
 			run("zomboid respawn: unseen regions get a little back, growing with the days", this::testZomboidRespawn);
 			run("the helicopter circles over you and draws them in", this::testHelicopter);
+			run("guns look right: held, aimed, reloaded, in the inventory", this::testGunVisuals);
+			run("guns fire, hit, reload from your ammo and are loud", this::testGuns);
 			run("infected death rises as a zombie without duplicating gear", this::testDeathAndRise);
 			if (System.getenv("DEADWAKE_VIDEO") != null) {
 				run("video of the 3.7 features", this::recordVideo);
@@ -2238,6 +2244,231 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 			cmd("time set 4000");
 			cmd("gamemode survival @a");
 		}
+	}
+
+	// ------------------------------------------------------------------ guns
+
+	/** Frames to look at for each gun: the clip, the time into it, and how far it's aimed. */
+	private static final String[][] GUN_FRAMES = {
+		{"pistol", "hip:0:0", "aim:0:1", "tactical:9:0", "tactical:15:0", "empty:26:0", "inspect:15:0", "fire:0.5:0"},
+		{"revolver", "hip:0:0", "aim:0:1", "tactical:12:0", "tactical:28:0", "inspect:15:0"},
+		{"pump_shotgun", "hip:0:0", "aim:0:1", "cycle:6:0", "round:5:0", "inspect:15:0"},
+		{"hunting_rifle", "hip:0:0", "cycle:8:0", "round:6:0", "inspect:15:0"},
+		{"assault_rifle", "hip:0:0", "aim:0:1", "tactical:7:0", "tactical:18:0", "empty:38:0", "inspect:15:0"},
+	};
+
+	private void testGunVisuals() {
+		cmd("time set 6000");
+		BlockPos top = stage(-60, -140, 6);
+		cmd("gamemode creative @a");
+		this.context.runOnClient(mc -> { if (mc.gui.hud.isHidden()) mc.gui.hud.toggle(); });
+		try {
+			for (String[] gun : GUN_FRAMES) {
+				var item = BuiltInRegistries.ITEM.getValue(Deadwake.id(gun[0]));
+				this.server.runOnServer(s -> {
+					ServerPlayer p = player(s);
+					p.getInventory().setSelectedSlot(0);
+					ItemStack stack = new ItemStack(item);
+					stack.set(io.github.trapnouz.deadwake.gun.GunComponents.AMMO, ((io.github.trapnouz.deadwake.gun.GunItem) item).spec().magazine());
+					p.getInventory().setItem(0, stack);
+				});
+				cmd("tp @a " + (top.getX() + 0.5) + " " + top.getY() + " " + (top.getZ() + 0.5) + " 0 0");
+				waitTicks(25);
+				for (int i = 1; i < gun.length; i++) {
+					String[] f = gun[i].split(":");
+					String clip = f[0].equals("hip") || f[0].equals("aim") ? "none" : f[0];
+					float t = Float.parseFloat(f[1]);
+					float aim = Float.parseFloat(f[2]);
+					this.context.runOnClient(mc -> {
+						io.github.trapnouz.deadwake.client.gun.GunAnimator.forcedClip = clip;
+						io.github.trapnouz.deadwake.client.gun.GunAnimator.forcedTime = t;
+						io.github.trapnouz.deadwake.client.gun.GunAnimator.forcedAim = aim;
+					});
+					this.context.waitTicks(2);
+					this.context.takeScreenshot("gun_" + gun[0] + "_" + f[0] + (f[0].equals("hip") || f[0].equals("aim") ? "" : "_" + f[1].replace('.', '_')));
+				}
+			}
+			this.context.runOnClient(mc -> {
+				io.github.trapnouz.deadwake.client.gun.GunAnimator.forcedClip = null;
+				io.github.trapnouz.deadwake.client.gun.GunAnimator.forcedAim = -1;
+			});
+			// All five in the hotbar.
+			this.server.runOnServer(s -> {
+				ServerPlayer p = player(s);
+				for (int i = 0; i < 5; i++) {
+					p.getInventory().setItem(i, new ItemStack(BuiltInRegistries.ITEM.getValue(Deadwake.id(GUN_FRAMES[i][0]))));
+				}
+				p.getInventory().setItem(5, new ItemStack(io.github.trapnouz.deadwake.gun.Guns.AMMO_9MM, 32));
+				p.getInventory().setItem(6, new ItemStack(io.github.trapnouz.deadwake.gun.Guns.SHOTGUN_SHELL, 16));
+				p.getInventory().setSelectedSlot(8);
+			});
+			waitTicks(10);
+			this.context.takeScreenshot("gun_hotbar");
+			// Held by someone else: third person from the front.
+			this.server.runOnServer(s -> player(s).getInventory().setSelectedSlot(4));
+			this.context.runOnClient(mc -> mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT));
+			waitTicks(10);
+			this.context.takeScreenshot("gun_third_person");
+			this.context.runOnClient(mc -> mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
+		} finally {
+			this.context.runOnClient(mc -> {
+				io.github.trapnouz.deadwake.client.gun.GunAnimator.forcedClip = null;
+				io.github.trapnouz.deadwake.client.gun.GunAnimator.forcedAim = -1;
+				mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+			});
+			cmd("gamemode survival @a");
+		}
+	}
+
+	private int gunAmmo() {
+		return onServer(s -> io.github.trapnouz.deadwake.gun.GunItem.getAmmo(player(s).getMainHandItem()));
+	}
+
+	private void giveGun(net.minecraft.world.item.Item gun, int loaded, net.minecraft.world.item.Item ammo, int spare) {
+		this.server.runOnServer(s -> {
+			ServerPlayer p = player(s);
+			p.getInventory().clearContent();
+			p.getInventory().setSelectedSlot(0);
+			ItemStack stack = new ItemStack(gun);
+			stack.set(io.github.trapnouz.deadwake.gun.GunComponents.AMMO, loaded);
+			p.getInventory().setItem(0, stack);
+			if (spare > 0) {
+				p.getInventory().setItem(8, new ItemStack(ammo, spare));
+			}
+		});
+		waitTicks(5);
+	}
+
+	private void testGuns() {
+		cmd("time set 6000");
+		BlockPos top = stage(-120, -200, 16);
+		int y = top.getY();
+		io.github.trapnouz.deadwake.gun.GunLogic.testSpread = 0;
+		try {
+		// An empty pistol: a dry click, then a reload takes 15 rounds from the 30 carried.
+		giveGun(io.github.trapnouz.deadwake.gun.Guns.PISTOL, 0, io.github.trapnouz.deadwake.gun.Guns.AMMO_9MM, 30);
+		this.server.runOnServer(s -> io.github.trapnouz.deadwake.gun.GunLogic.fire(player(s), player(s).getYRot(), player(s).getXRot()));
+		check(gunAmmo() == 0, "an empty gun doesn't fire");
+		this.server.runOnServer(s -> io.github.trapnouz.deadwake.gun.GunLogic.startReload(player(s)));
+		waitTicks(10);
+		boolean midway = onServer(s -> io.github.trapnouz.deadwake.gun.GunItem.isReloading(player(s).getMainHandItem()));
+		check(midway && gunAmmo() == 0, "a reload takes time");
+		waitTicks(40);
+		int spare = onServer(s -> player(s).getInventory().countItem(io.github.trapnouz.deadwake.gun.Guns.AMMO_9MM));
+		LOG.info("pistol after reload: {} loaded, {} left carried", gunAmmo(), spare);
+		check(gunAmmo() == 15 && spare == 15, "a reload fills the magazine from the rounds you carry");
+
+		// Body shot and head shot on a zombie 6 blocks ahead.
+		int zombie = spawnFrozen(EntityTypes.ZOMBIE, top.getX() + 0.5, y, top.getZ() - 5.5, 0.0F);
+		float full = onServer(s -> ((Zombie) s.overworld().getEntity(zombie)).getHealth());
+		cmd("tp @a " + (top.getX() + 0.5) + " " + y + " " + (top.getZ() + 0.5) + " facing " + (top.getX() + 0.5) + " " + (y + 1.0 - 1.62 + 1.62) + " " + (top.getZ() - 5.5));
+		waitTicks(5);
+		this.server.runOnServer(s -> {
+			ServerPlayer p = player(s);
+			Vec3 chest = s.overworld().getEntity(zombie).position().add(0, 1.0, 0);
+			Vec3 d = chest.subtract(p.getEyePosition());
+			float yaw = (float) (Math.toDegrees(Math.atan2(-d.x, d.z)));
+			float pitch = (float) (-Math.toDegrees(Math.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z))));
+			io.github.trapnouz.deadwake.gun.GunLogic.fire(p, yaw, pitch);
+		});
+		waitTicks(5);
+		float afterBody = onServer(s -> ((Zombie) s.overworld().getEntity(zombie)).getHealth());
+		float bodyDamage = full - afterBody;
+		this.server.runOnServer(s -> {
+			ServerPlayer p = player(s);
+			Vec3 head = s.overworld().getEntity(zombie).position().add(0, 1.7, 0);
+			Vec3 d = head.subtract(p.getEyePosition());
+			float yaw = (float) (Math.toDegrees(Math.atan2(-d.x, d.z)));
+			float pitch = (float) (-Math.toDegrees(Math.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z))));
+			io.github.trapnouz.deadwake.gun.GunLogic.fire(p, yaw, pitch);
+		});
+		waitTicks(5);
+		float afterHead = onServer(s -> {
+			var e = s.overworld().getEntity(zombie);
+			return e == null ? 0.0F : ((Zombie) e).getHealth();
+		});
+		float headDamage = afterBody - afterHead;
+		LOG.info("pistol on a {} hp zombie: body shot {} damage, head shot {}", full, bodyDamage, headDamage);
+		check(bodyDamage > 4 && bodyDamage < 8, "a body shot does about the pistol's damage");
+		check(headDamage > bodyDamage * 1.5 || afterHead <= 0, "a head shot does double");
+		check(gunAmmo() == 13, "each shot uses a round");
+		// A killing head shot takes the head off (the first one, still standing, out of the way).
+		this.server.runOnServer(s -> s.overworld().getEntity(zombie).discard());
+		waitTicks(4);
+		int victim = spawnFrozen(EntityTypes.ZOMBIE, top.getX() + 0.5, y, top.getZ() - 5.5, 0.0F);
+		this.server.runOnServer(s -> ((Zombie) s.overworld().getEntity(victim)).setHealth(3.0F));
+		this.server.runOnServer(s -> {
+			ServerPlayer p = player(s);
+			Vec3 head = s.overworld().getEntity(victim).position().add(0, 1.7, 0);
+			Vec3 d = head.subtract(p.getEyePosition());
+			io.github.trapnouz.deadwake.gun.GunLogic.fire(p, (float) Math.toDegrees(Math.atan2(-d.x, d.z)),
+				(float) -Math.toDegrees(Math.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z))));
+		});
+		waitTicks(4);
+		boolean headless = onServer(s -> {
+			var e = s.overworld().getEntity(victim);
+			return e instanceof Zombie z && io.github.trapnouz.deadwake.zombie.ZombieInjuries.get(z).headless();
+		});
+		String state = onServer(s -> {
+			var e = s.overworld().getEntity(victim);
+			return e == null ? "gone" : (e instanceof Zombie z ? "alive=" + z.isAlive() + " hp=" + z.getHealth() + " injuries=" + io.github.trapnouz.deadwake.zombie.ZombieInjuries.get(z) : "?");
+		});
+		LOG.info("after the killing head shot: {} (ammo {})", state, gunAmmo());
+		check(headless, "a killing head shot takes the head off");
+		cmd("kill @e[type=!player,distance=..40]");
+		waitTicks(30);
+
+		// Loud: an idle zombie 40 blocks off comes to look; one 60 blocks off doesn't hear a pistol.
+		int near = spawnIdle(top.offset(40, 0, 0));
+		int far = spawnIdle(top.offset(-60, 0, 0));
+		waitTicks(25);
+		this.server.runOnServer(s -> io.github.trapnouz.deadwake.gun.GunLogic.fire(player(s), 0, -30));
+		waitTicks(3);
+		boolean nearHeard = onServer(s -> io.github.trapnouz.deadwake.noise.NoiseSystem.getInvestigation((Zombie) s.overworld().getEntity(near)) != null);
+		boolean farHeard = onServer(s -> io.github.trapnouz.deadwake.noise.NoiseSystem.getInvestigation((Zombie) s.overworld().getEntity(far)) != null);
+		LOG.info("pistol shot heard 40 blocks off: {}, 60 blocks off: {}", nearHeard, farHeard);
+		check(nearHeard && !farHeard, "a pistol shot carries 48 blocks");
+		cmd("kill @e[type=!player,distance=..100]");
+
+		// The shotgun loads shell by shell, and you can fire part way through.
+		giveGun(io.github.trapnouz.deadwake.gun.Guns.PUMP_SHOTGUN, 0, io.github.trapnouz.deadwake.gun.Guns.SHOTGUN_SHELL, 10);
+		this.server.runOnServer(s -> io.github.trapnouz.deadwake.gun.GunLogic.startReload(player(s)));
+		waitTicks(8 + 11 * 2 + 4);
+		int loaded = gunAmmo();
+		LOG.info("shotgun after {} ticks: {} shells in", 8 + 11 * 2 + 4, loaded);
+		check(loaded == 2, "shells go in one at a time");
+		this.server.runOnServer(s -> io.github.trapnouz.deadwake.gun.GunLogic.fire(player(s), 0, 0));
+		waitTicks(2);
+		boolean stopped = onServer(s -> !io.github.trapnouz.deadwake.gun.GunItem.isReloading(player(s).getMainHandItem()));
+		check(stopped && gunAmmo() == 1, "firing stops the loading and fires what's in");
+
+		// Full auto through the client: hold the trigger.
+		giveGun(io.github.trapnouz.deadwake.gun.Guns.ASSAULT_RIFLE, 30, io.github.trapnouz.deadwake.gun.Guns.AMMO_556, 0);
+		this.context.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(0));
+		waitTicks(20);
+		float pitchBefore = this.context.computeOnClient(mc -> mc.player.getXRot());
+		this.context.getInput().holdKey(options -> options.keyAttack);
+		this.context.waitTicks(12);
+		float pitchDuring = this.context.computeOnClient(mc -> mc.player.getXRot());
+		this.context.getInput().releaseKey(options -> options.keyAttack);
+		waitTicks(10);
+		int left = gunAmmo();
+		LOG.info("assault rifle: held the trigger 12 ticks, {} rounds left; aim climbed from {} to {}", left, pitchBefore, pitchDuring);
+		check(left <= 26 && left >= 18, "full auto fires about every other tick while held");
+		check(pitchDuring < pitchBefore - 1.0F, "the recoil climbs");
+		this.server.runOnServer(s -> player(s).getInventory().clearContent());
+		} finally {
+			io.github.trapnouz.deadwake.gun.GunLogic.testSpread = -1;
+		}
+	}
+
+	private int spawnIdle(BlockPos at) {
+		return onServer(s -> {
+			BlockPos ground = s.overworld().getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, at);
+			Zombie z = EntityTypes.ZOMBIE.spawn(s.overworld(), ground, EntitySpawnReason.COMMAND);
+			z.setPersistenceRequired();
+			return z.getId();
+		});
 	}
 
 	private void testZombieKinds() {

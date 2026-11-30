@@ -1,0 +1,10 @@
+{
+  "model": {
+    "type": "minecraft:special",
+    "base": "deadwake:item/assault_rifle",
+    "model": {
+      "type": "deadwake:gun",
+      "gun": "assault_rifle"
+    }
+  }
+}
