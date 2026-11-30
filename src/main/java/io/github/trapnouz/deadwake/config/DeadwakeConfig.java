@@ -118,6 +118,44 @@ public class DeadwakeConfig {
 	public double zombieBloodDropChance = 0.08;
 	public boolean addMedicalLoot = true;
 
+	// --- Kinds of zombie: how often each spawns (chance per zombie spawned) and its stats as multiples of the day's walkers ---
+	public Variant crawler = new Variant(1, 0.12, 0.22, 10, 1.35, 0.6, 0.8);
+	public Variant runner = new Variant(3, 0.06, 0.20, 12, 2.4, 0.75, 0.9);
+	public Variant sburg = new Variant(6, 0.025, 0.07, 20, 0.75, 4.0, 1.7);
+	/** Sburgs spit molten bile at targets in this range (blocks). */
+	public double sburgSpitRange = 16.0;
+	public double sburgSpitDamage = 4.0;
+	public int sburgSpitCooldownTicks = 70;
+	/** The spit sets the ground where it lands on fire (only with the mobGriefing game rule on). */
+	public boolean sburgSpitStartsFires = true;
+	/** A crawler that hits you grabs your ankles and slows you this long. */
+	public int crawlerGrabTicks = 40;
+
+	// --- Time of day: the day is for scavenging, dusk is when it turns ---
+	/** At night zombies move this much faster (real speed) and hit this much harder. */
+	public double nightSpeedMultiplier = 1.12;
+	public double nightDamageMultiplier = 1.2;
+	/** In daylight, runners and sburgs spawn this much less often. */
+	public double daylightSpecialChanceMultiplier = 0.3;
+	/** On day 1, the daytime cap is this fraction of the night cap (later days use daytimeCapMultiplier). */
+	public double firstDayDaytimeCapMultiplier = 0.35;
+
+	// --- Wandering hordes: a big group appears somewhere in the area and roams it ---
+	public boolean wanderingHordes = true;
+	public int wanderingHordeStartDay = 2;
+	/** On average how many wandering hordes appear per in-game day near each player. */
+	public double wanderingHordesPerDay = 0.6;
+	/** Never two within this many ticks of each other for the same player (half a day). */
+	public int wanderingHordeCooldownTicks = 12000;
+	public int wanderingHordeMinDistance = 40;
+	public int wanderingHordeMaxDistance = 140;
+
+	// --- Looks ---
+	/** Hits leave a mark shaped like the weapon: axes cut a wedge, blunt weapons cave in, arrows punch holes. */
+	public boolean weaponWounds = true;
+	/** A door broken by a horde falls flat and stays on the floor (it can be picked back up). */
+	public boolean brokenDoorsFall = true;
+
 	// --- Difficulty tiers (sorted by startDay) ---
 	public List<Tier> tiers = defaultTiers();
 
@@ -147,6 +185,43 @@ public class DeadwakeConfig {
 			new Tier(15, 0.21, 30, 6, 20, 2, 5, 0.15, 0.75, 0.35, 14, 22),
 			new Tier(30, 0.23, 34, 7, 26, 3, 6, 0.20, 1.0, 0.5, 16, 25)
 		);
+	}
+
+	/** How often a kind of zombie spawns and how strong it is. */
+	public static class Variant {
+		/** First day it can appear. */
+		public int startDay;
+		/** Chance each spawned zombie is this kind, on its first day... */
+		public double chance;
+		/** ...rising to this over rampDays days. */
+		public double maxChance;
+		public int rampDays;
+		/** Multiples of the day's walker: real movement speed, health and damage. */
+		public double speed;
+		public double health;
+		public double damage;
+
+		public Variant() {
+		}
+
+		public Variant(int startDay, double chance, double maxChance, int rampDays, double speed, double health, double damage) {
+			this.startDay = startDay;
+			this.chance = chance;
+			this.maxChance = maxChance;
+			this.rampDays = rampDays;
+			this.speed = speed;
+			this.health = health;
+			this.damage = damage;
+		}
+
+		/** Chance on a given day (0 before it starts). */
+		public double chanceOn(long day) {
+			if (day < this.startDay) {
+				return 0.0;
+			}
+			double ramp = this.rampDays <= 0 ? 1.0 : Math.min(1.0, (day - this.startDay) / (double) this.rampDays);
+			return this.chance + (this.maxChance - this.chance) * ramp;
+		}
 	}
 
 	public static class Tier {
@@ -275,6 +350,26 @@ public class DeadwakeConfig {
 		hordeMaxDistance = Math.max(hordeMaxDistance, hordeMinDistance + 1);
 		caveMaxSpawnDistance = Math.max(caveMaxSpawnDistance, caveMinSpawnDistance + 1);
 		caveDepth = Math.max(0, caveDepth);
+		DeadwakeConfig defaults = null;
+		if (crawler == null || runner == null || sburg == null) {
+			defaults = new DeadwakeConfig();
+			crawler = crawler == null ? defaults.crawler : crawler;
+			runner = runner == null ? defaults.runner : runner;
+			sburg = sburg == null ? defaults.sburg : sburg;
+		}
+		for (Variant v : List.of(crawler, runner, sburg)) {
+			v.chance = Math.clamp(v.chance, 0.0, 1.0);
+			v.maxChance = Math.clamp(v.maxChance, 0.0, 1.0);
+			// The first-day chance never exceeds the most it can reach.
+			v.chance = Math.min(v.chance, v.maxChance);
+			v.startDay = Math.max(1, v.startDay);
+			v.speed = Math.max(0.05, v.speed);
+			v.health = Math.max(0.05, v.health);
+			v.damage = Math.max(0.0, v.damage);
+		}
+		wanderingHordeMaxDistance = Math.max(wanderingHordeMaxDistance, wanderingHordeMinDistance + 1);
+		wanderingHordeCooldownTicks = Math.max(0, wanderingHordeCooldownTicks);
+		sburgSpitCooldownTicks = Math.max(10, sburgSpitCooldownTicks);
 		spawnIntervalTicks = Math.max(20, spawnIntervalTicks);
 		bleedDamageInterval = Math.max(20, bleedDamageInterval);
 		infectionFeverStartTicks = Math.max(1, infectionFeverStartTicks);

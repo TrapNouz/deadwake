@@ -4,6 +4,7 @@ import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.resources.Identifier;
 
 public class BodyPartRenderState extends EntityRenderState {
+	public byte variant;
 	public byte part;
 	public Identifier texture;
 	public float rotX;

@@ -27,6 +27,8 @@ import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
+import io.github.trapnouz.deadwake.registry.ModEntities;
+import io.github.trapnouz.deadwake.zombie.variant.ZombieKind;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -52,7 +54,9 @@ public final class ZombieSpawner {
 			if (player.isSpectator()) {
 				continue;
 			}
-			int cap = level.isDarkOutside() ? tier.capPerPlayer : (int) Math.round(tier.capPerPlayer * config.daytimeCapMultiplier);
+			// Daylight is the time to gear up: fewer of them, and on the first day far fewer.
+			double daytime = DayTracker.getDay(level.getServer()) <= 1 ? config.firstDayDaytimeCapMultiplier : config.daytimeCapMultiplier;
+			int cap = level.isDarkOutside() ? tier.capPerPlayer : (int) Math.round(tier.capPerPlayer * daytime);
 			int nearby = countZombies(level, player.position(), config.capCheckRadius);
 			if (nearby >= cap) {
 				continue;
@@ -87,6 +91,7 @@ public final class ZombieSpawner {
 		int spread = horde ? 5 : 3;
 		BlockPos worldSpawn = level.getRespawnData().pos();
 		int safeRadius = DayTracker.getSafeZoneRadius(level.getServer());
+		boolean sburgTaken = false;
 		for (int i = 0; i < size; i++) {
 			BlockPos pos = center;
 			for (int attempt = 0; attempt < 6 && i > 0; attempt++) {
@@ -99,13 +104,43 @@ public final class ZombieSpawner {
 					break;
 				}
 			}
-			EntityType<? extends Zombie> type = level.getBiome(pos).is(Biomes.DESERT) ? EntityTypes.HUSK : EntityTypes.ZOMBIE;
+			// At most one sburg in a group: they are the rare, dangerous ones.
+			ZombieKind kind = pickKind(level, random, sburgTaken);
+			sburgTaken |= kind == ZombieKind.SBURG;
+			EntityType<? extends Zombie> type = switch (kind) {
+				case CRAWLER -> ModEntities.CRAWLER;
+				case RUNNER -> ModEntities.RUNNER;
+				case SBURG -> ModEntities.SBURG;
+				case WALKER -> level.getBiome(pos).is(Biomes.DESERT) ? EntityTypes.HUSK : EntityTypes.ZOMBIE;
+			};
 			Zombie zombie = type.spawn(level, pos, horde ? EntitySpawnReason.EVENT : EntitySpawnReason.NATURAL);
 			if (zombie != null) {
 				spawned.add(zombie);
 			}
 		}
 		return spawned;
+	}
+
+	/**
+	 * Which kind of zombie to spawn: the stronger the kind, the rarer and the later it appears (see
+	 * the config's crawler, runner and sburg chances). Runners and sburgs mostly come out at night.
+	 */
+	public static ZombieKind pickKind(ServerLevel level, RandomSource random, boolean noSburg) {
+		DeadwakeConfig config = DeadwakeConfig.get();
+		long day = DayTracker.getDay(level.getServer());
+		double daylight = level.isDarkOutside() ? 1.0 : config.daylightSpecialChanceMultiplier;
+		double roll = random.nextDouble();
+		double sburg = noSburg ? 0.0 : config.sburg.chanceOn(day) * daylight;
+		if (roll < sburg) {
+			return ZombieKind.SBURG;
+		}
+		roll -= sburg;
+		double runner = config.runner.chanceOn(day) * daylight;
+		if (roll < runner) {
+			return ZombieKind.RUNNER;
+		}
+		roll -= runner;
+		return roll < config.crawler.chanceOn(day) ? ZombieKind.CRAWLER : ZombieKind.WALKER;
 	}
 
 	/**

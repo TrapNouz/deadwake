@@ -23,6 +23,7 @@ public final class DayTracker {
 	};
 
 	private static long lastDay = -1;
+	private static int lastNight = -1;
 
 	private DayTracker() {
 	}
@@ -55,9 +56,22 @@ public final class DayTracker {
 		return day - 1 < radii.size() ? radii.get((int) (day - 1)) : 0;
 	}
 
+	/** Dark in the overworld: from dusk to dawn. */
+	public static boolean isNight(MinecraftServer server) {
+		return server.overworld().isDarkOutside();
+	}
+
 	public static void onServerTick(MinecraftServer server) {
 		if (server.getTickCount() % 40 != 0) {
 			return;
+		}
+		int night = isNight(server) ? 1 : 0;
+		if (night != lastNight) {
+			boolean first = lastNight == -1;
+			lastNight = night;
+			if (!first) {
+				ZombieTweaks.refreshAll(server);
+			}
 		}
 		long day = getDay(server);
 		if (day == lastDay) {
@@ -83,6 +97,7 @@ public final class DayTracker {
 	}
 
 	public static void reset() {
+		lastNight = -1;
 		lastDay = -1;
 	}
 }

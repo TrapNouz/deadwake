@@ -39,10 +39,11 @@ public abstract class ZombieMixin extends Monster {
 	@Inject(method = "addBehaviourGoals", at = @At("TAIL"))
 	private void deadwake$addHordeDoorGoal(CallbackInfo ci) {
 		Object self = this;
-		if (GoalUtils.hasGroundPathNavigation(this) && (self.getClass() == Zombie.class || self instanceof Husk
+		if (GoalUtils.hasGroundPathNavigation(this) && (self.getClass() == Zombie.class || self instanceof Husk || self instanceof io.github.trapnouz.deadwake.zombie.variant.DeadwakeZombie
 			|| self instanceof net.minecraft.world.entity.monster.zombie.ZombieVillager)) {
 			this.goalSelector.addGoal(1, new HordeBreakDoorGoal(this));
 			this.goalSelector.addGoal(5, new InvestigateNoiseGoal(this));
+			this.goalSelector.addGoal(6, new io.github.trapnouz.deadwake.spawn.WanderWithHordeGoal((Zombie) (Object) this));
 			this.getNavigation().setCanOpenDoors(true);
 		}
 	}

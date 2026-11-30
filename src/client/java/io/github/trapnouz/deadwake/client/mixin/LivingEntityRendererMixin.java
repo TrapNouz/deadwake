@@ -31,6 +31,13 @@ public abstract class LivingEntityRendererMixin {
 		if (fallYaw == null) {
 			return;
 		}
+		if (state instanceof io.github.trapnouz.deadwake.client.zombie.KindRenderState kind
+			&& kind.kind == io.github.trapnouz.deadwake.zombie.variant.ZombieKind.CRAWLER) {
+			// Already on the ground: it just goes limp where it lies.
+			poseStack.rotateDegrees(Axis.YP, 180.0F - bodyRot);
+			ci.cancel();
+			return;
+		}
 		if (this.isShaking(state)) {
 			bodyRot += (float) (Math.cos(Mth.floor(state.ageInTicks) * 3.25F) * Math.PI * 0.4F);
 		}

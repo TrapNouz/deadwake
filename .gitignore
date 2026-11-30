@@ -42,3 +42,4 @@ replay_*.log
 # local builds and test output
 *.log
 logs/
+__pycache__/

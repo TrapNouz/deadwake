@@ -44,6 +44,8 @@ public class Deadwake implements ModInitializer {
 		io.github.trapnouz.deadwake.registry.ModEntities.init();
 		InfectionManager.init();
 		io.github.trapnouz.deadwake.zombie.ZombieInjuries.init();
+		io.github.trapnouz.deadwake.zombie.WoundMarks.init();
+		io.github.trapnouz.deadwake.spawn.WanderingHordes.init();
 		io.github.trapnouz.deadwake.zombie.CaveZombies.init();
 		MedicalLoot.init();
 
@@ -75,6 +77,7 @@ public class Deadwake implements ModInitializer {
 			ZombieSpawner.onLevelTick(level);
 			io.github.trapnouz.deadwake.zombie.CaveZombies.onLevelTick(level);
 			HordeEvents.onLevelTick(level);
+			io.github.trapnouz.deadwake.spawn.WanderingHordes.onLevelTick(level);
 			DoorDamageTracker.onLevelTick(level);
 		});
 		ServerTickEvents.END_SERVER_TICK.register(NoiseSystem::onServerTick);
@@ -86,6 +89,7 @@ public class Deadwake implements ModInitializer {
 			NoiseSystem.clear();
 			DayTracker.reset();
 			HordeEvents.reset();
+			io.github.trapnouz.deadwake.spawn.WanderingHordes.clear();
 			DoorDamageTracker.clear();
 		});
 		CommandRegistrationCallback.EVENT.register((dispatcher, context, selection) -> DeadwakeCommand.register(dispatcher));

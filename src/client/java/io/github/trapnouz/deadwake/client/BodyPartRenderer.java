@@ -22,11 +22,24 @@ public class BodyPartRenderer extends EntityRenderer<BodyPartEntity, BodyPartRen
 	private static final Identifier STUMP = Deadwake.id("textures/entity/zombie/gib_stump.png");
 
 	private final BodyPartModel model;
+	/** Crawler, runner and sburg parts have their own models, cut from their own bodies. */
+	private final BodyPartModel[] kindModels;
+	private static final io.github.trapnouz.deadwake.zombie.variant.ZombieKind[] KINDS = {
+		io.github.trapnouz.deadwake.zombie.variant.ZombieKind.CRAWLER, io.github.trapnouz.deadwake.zombie.variant.ZombieKind.RUNNER,
+		io.github.trapnouz.deadwake.zombie.variant.ZombieKind.SBURG};
 
 	public BodyPartRenderer(EntityRendererProvider.Context context) {
 		super(context);
 		this.model = new BodyPartModel(context.bakeLayer(BodyPartModel.LAYER));
+		this.kindModels = new BodyPartModel[KINDS.length];
+		for (int i = 0; i < KINDS.length; i++) {
+			this.kindModels[i] = new BodyPartModel(context.bakeLayer(io.github.trapnouz.deadwake.client.zombie.KindZombieRenderer.partsLayer(KINDS[i])));
+		}
 		this.shadowRadius = 0.15F;
+	}
+
+	private int kindIndex(int variant) {
+		return variant - BodyPartEntity.CRAWLER;
 	}
 
 	@Override
@@ -38,11 +51,14 @@ public class BodyPartRenderer extends EntityRenderer<BodyPartEntity, BodyPartRen
 	public void extractRenderState(BodyPartEntity entity, BodyPartRenderState state, float partialTicks) {
 		super.extractRenderState(entity, state, partialTicks);
 		state.part = entity.part();
-		state.texture = SKINS[Mth.clamp(entity.variant(), 0, SKINS.length - 1)];
+		state.variant = entity.variant();
+		int kind = this.kindIndex(state.variant);
+		state.texture = kind >= 0 && kind < KINDS.length ? io.github.trapnouz.deadwake.client.zombie.KindZombieRenderer.texture(KINDS[kind], "")
+			: SKINS[Mth.clamp(entity.variant(), 0, SKINS.length - 1)];
 		state.rotX = Mth.lerp(partialTicks, entity.rotXO, entity.rotX);
 		state.rotZ = Mth.lerp(partialTicks, entity.rotZO, entity.rotZ);
 		state.yaw = entity.getYRot();
-		state.scale = entity.isBabyPart() ? 0.6F : 1.0F;
+		state.scale = entity.isBabyPart() ? 0.6F : entity.variant() == BodyPartEntity.SBURG ? 1.35F : 1.0F;
 		state.sink = entity.sink(partialTicks);
 	}
 
@@ -59,6 +75,14 @@ public class BodyPartRenderer extends EntityRenderer<BodyPartEntity, BodyPartRen
 		poseStack.rotateDegrees(Axis.ZP, state.rotZ);
 		poseStack.scale(-state.scale, -state.scale, state.scale);
 		state.stumpPass = false;
+		int kind = this.kindIndex(state.variant);
+		if (kind >= 0 && kind < KINDS.length) {
+			// The kinds' skins already show the torn ends.
+			collector.submitModel(this.kindModels[kind], state, poseStack, state.texture, state.lightCoords, OverlayTexture.NO_OVERLAY, state.outlineColor);
+			poseStack.popPose();
+			super.submit(state, poseStack, collector, camera);
+			return;
+		}
 		collector.submitModel(this.model, state, poseStack, state.texture, state.lightCoords, OverlayTexture.NO_OVERLAY, state.outlineColor);
 		BodyPartRenderState stump = new BodyPartRenderState();
 		stump.part = state.part;

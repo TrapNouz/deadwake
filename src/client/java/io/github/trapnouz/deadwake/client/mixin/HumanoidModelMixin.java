@@ -43,6 +43,15 @@ public abstract class HumanoidModelMixin {
 		this.hat.visible = !injuries.headless();
 		this.leftArm.visible = !injuries.noLeftArm();
 		this.rightArm.visible = !injuries.noRightArm();
+		// A marked head or torso is drawn carved by the wound layer instead (not on armour models).
+		java.util.List<io.github.trapnouz.deadwake.zombie.WoundMarks.Mark> marks = state.getData(ZombieVisuals.MARKS);
+		boolean main = io.github.trapnouz.deadwake.client.WoundLayer.isMainModel(this);
+		boolean headMarked = main && marks != null && io.github.trapnouz.deadwake.client.WoundLayer.isMarked(marks, io.github.trapnouz.deadwake.zombie.WoundMarks.HEAD);
+		this.head.skipDraw = headMarked;
+		if (headMarked) {
+			this.hat.visible = false;
+		}
+		this.body.skipDraw = main && marks != null && io.github.trapnouz.deadwake.client.WoundLayer.isMarked(marks, io.github.trapnouz.deadwake.zombie.WoundMarks.BODY);
 
 		if (state.deathTime > 0.0F) {
 			this.deadwake$fallPose(state);

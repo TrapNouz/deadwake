@@ -48,6 +48,20 @@ public final class DeadwakeCommand {
 				.executes(ctx -> horde(ctx, DayTracker.getTier(ctx.getSource().getServer()).hordeMax))
 				.then(Commands.argument("size", IntegerArgumentType.integer(1, 100))
 					.executes(ctx -> horde(ctx, IntegerArgumentType.getInteger(ctx, "size")))))
+			.then(Commands.literal("wanderinghorde")
+				.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+				.executes(ctx -> {
+					ServerPlayer player = ctx.getSource().getPlayerOrException();
+					int spawned = io.github.trapnouz.deadwake.spawn.WanderingHordes.spawn(ctx.getSource().getLevel(), player, player.getRandom());
+					ctx.getSource().sendSuccess(() -> Component.literal(spawned > 0 ? "A wandering horde of " + spawned + " appeared."
+						: "No room for a wandering horde here."), true);
+					return spawned;
+				}))
+			.then(Commands.literal("summon")
+				.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+				.then(Commands.literal("crawler").executes(ctx -> summon(ctx, io.github.trapnouz.deadwake.registry.ModEntities.CRAWLER)))
+				.then(Commands.literal("runner").executes(ctx -> summon(ctx, io.github.trapnouz.deadwake.registry.ModEntities.RUNNER)))
+				.then(Commands.literal("sburg").executes(ctx -> summon(ctx, io.github.trapnouz.deadwake.registry.ModEntities.SBURG))))
 			.then(Commands.literal("testdoor")
 				.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
 				.executes(ctx -> testDoor(ctx, 10, false))
@@ -121,6 +135,16 @@ public final class DeadwakeCommand {
 		InfectionManager.forceInfect(player, ticks);
 		ctx.getSource().sendSuccess(() -> Component.literal("Infected: " + InfectionManager.get(player).stage().name().toLowerCase(java.util.Locale.ROOT)), true);
 		return 1;
+	}
+
+	private static int summon(CommandContext<CommandSourceStack> ctx, net.minecraft.world.entity.EntityType<? extends net.minecraft.world.entity.monster.zombie.Zombie> type)
+		throws CommandSyntaxException {
+		ServerPlayer player = ctx.getSource().getPlayerOrException();
+		net.minecraft.world.phys.Vec3 look = player.getLookAngle().multiply(1, 0, 1).normalize().scale(4);
+		var zombie = type.spawn(ctx.getSource().getLevel(), net.minecraft.core.BlockPos.containing(player.position().add(look)),
+			net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+		ctx.getSource().sendSuccess(() -> Component.literal(zombie != null ? "Summoned a " + type.getDescription().getString() + "." : "Couldn't summon it here."), true);
+		return zombie != null ? 1 : 0;
 	}
 
 	private static int horde(CommandContext<CommandSourceStack> ctx, int size) throws CommandSyntaxException {

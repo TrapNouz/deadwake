@@ -30,6 +30,9 @@ public class BodyPartEntity extends Entity {
 	public static final byte ZOMBIE = 0;
 	public static final byte HUSK = 1;
 	public static final byte DROWNED = 2;
+	public static final byte CRAWLER = 3;
+	public static final byte RUNNER = 4;
+	public static final byte SBURG = 5;
 
 	/** How long a part stays before it's removed (ticks); it sinks away over the last second. */
 	public static final int LIFETIME = 400;
@@ -54,7 +57,13 @@ public class BodyPartEntity extends Entity {
 	public static BodyPartEntity create(ServerLevel level, Zombie zombie, byte part) {
 		BodyPartEntity entity = new BodyPartEntity(io.github.trapnouz.deadwake.registry.ModEntities.BODY_PART, level);
 		entity.entityData.set(PART, part);
-		entity.entityData.set(VARIANT, zombie.getType() == EntityTypes.HUSK ? HUSK : zombie.getType() == EntityTypes.DROWNED ? DROWNED : ZOMBIE);
+		byte variant = switch (io.github.trapnouz.deadwake.zombie.variant.ZombieKind.of(zombie)) {
+			case CRAWLER -> CRAWLER;
+			case RUNNER -> RUNNER;
+			case SBURG -> SBURG;
+			case WALKER -> zombie.getType() == EntityTypes.HUSK ? HUSK : zombie.getType() == EntityTypes.DROWNED ? DROWNED : ZOMBIE;
+		};
+		entity.entityData.set(VARIANT, variant);
 		entity.entityData.set(BABY, zombie.isBaby());
 		return entity;
 	}

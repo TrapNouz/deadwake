@@ -81,5 +81,86 @@
   },
   "item.medical.silent": {
     "sounds": []
+  },
+  "entity.crawler.ambient": {
+    "subtitle": "subtitles.deadwake.entity.crawler.ambient",
+    "sounds": [
+      "deadwake:entity/crawler/ambient_1",
+      "deadwake:entity/crawler/ambient_2",
+      "deadwake:entity/crawler/ambient_3"
+    ]
+  },
+  "entity.crawler.drag": {
+    "subtitle": "subtitles.deadwake.entity.crawler.drag",
+    "sounds": [
+      "deadwake:entity/crawler/drag_1",
+      "deadwake:entity/crawler/drag_2",
+      "deadwake:entity/crawler/drag_3"
+    ]
+  },
+  "entity.runner.ambient": {
+    "subtitle": "subtitles.deadwake.entity.runner.ambient",
+    "sounds": [
+      "deadwake:entity/runner/ambient_1",
+      "deadwake:entity/runner/ambient_2",
+      "deadwake:entity/runner/ambient_3"
+    ]
+  },
+  "entity.runner.scream": {
+    "subtitle": "subtitles.deadwake.entity.runner.scream",
+    "sounds": [
+      "deadwake:entity/runner/scream_1",
+      "deadwake:entity/runner/scream_2",
+      "deadwake:entity/runner/scream_3"
+    ]
+  },
+  "entity.sburg.ambient": {
+    "subtitle": "subtitles.deadwake.entity.sburg.ambient",
+    "sounds": [
+      "deadwake:entity/sburg/ambient_1",
+      "deadwake:entity/sburg/ambient_2",
+      "deadwake:entity/sburg/ambient_3"
+    ]
+  },
+  "entity.sburg.spit": {
+    "subtitle": "subtitles.deadwake.entity.sburg.spit",
+    "sounds": [
+      "deadwake:entity/sburg/spit_1",
+      "deadwake:entity/sburg/spit_2",
+      "deadwake:entity/sburg/spit_3"
+    ]
+  },
+  "entity.sburg.splat": {
+    "subtitle": "subtitles.deadwake.entity.sburg.splat",
+    "sounds": [
+      "deadwake:entity/sburg/splat_1",
+      "deadwake:entity/sburg/splat_2",
+      "deadwake:entity/sburg/splat_3"
+    ]
+  },
+  "event.horde.distant": {
+    "subtitle": "subtitles.deadwake.event.horde.distant",
+    "sounds": [
+      {
+        "name": "deadwake:event/horde_distant_1",
+        "attenuation_distance": 64
+      },
+      {
+        "name": "deadwake:event/horde_distant_2",
+        "attenuation_distance": 64
+      },
+      {
+        "name": "deadwake:event/horde_distant_3",
+        "attenuation_distance": 64
+      }
+    ]
+  },
+  "block.door.fall": {
+    "subtitle": "subtitles.deadwake.block.door.fall",
+    "sounds": [
+      "deadwake:block/door_fall_1",
+      "deadwake:block/door_fall_2",
+      "deadwake:block/door_fall_3"
+    ]
   }
 }

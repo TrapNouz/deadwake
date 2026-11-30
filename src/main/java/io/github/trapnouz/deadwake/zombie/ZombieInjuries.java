@@ -81,6 +81,9 @@ public final class ZombieInjuries {
 		Zone zone = hit.map(p -> zoneOf(zombie, p)).orElse(Zone.BODY);
 		Vec3 at = hit.orElse(zombie.position().add(0, zombie.getBbHeight() * 0.6, 0));
 		bleed(level, at, Mth.clamp((int) (damage * 2), 3, 14));
+		if (hit.isPresent()) {
+			WoundMarks.onHit(zombie, source, zone, at);
+		}
 
 		switch (zone) {
 			case HEAD -> zombie.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 20, 3, false, false));
@@ -113,10 +116,12 @@ public final class ZombieInjuries {
 			return;
 		}
 		Vec3 at = hit.get();
-		if (zoneOf(zombie, at) == Zone.HEAD) {
+		Zone zone = zoneOf(zombie, at);
+		if (zone == Zone.HEAD) {
 			decapitate(level, zombie, push);
 		} else {
 			bleed(level, at, 10);
+			WoundMarks.onHit(zombie, source, zone, at);
 		}
 	}
 
@@ -233,6 +238,20 @@ public final class ZombieInjuries {
 
 	/** Splits the body the way the model is built: head is the top quarter, arms beside the torso. */
 	public static Zone zoneOf(Zombie zombie, Vec3 hit) {
+		if (zombie instanceof io.github.trapnouz.deadwake.zombie.variant.CrawlerZombie) {
+			// Lying flat: the head is at the front, the arms out to either side of it.
+			float yaw = zombie.yBodyRot * Mth.DEG_TO_RAD;
+			Vec3 offset = hit.subtract(zombie.position());
+			double forward = offset.x * -Mth.sin(yaw) + offset.z * Mth.cos(yaw);
+			double lateral = offset.dot(new Vec3(-Mth.cos(yaw), 0, -Mth.sin(yaw)));
+			if (forward > 0.12 && Math.abs(lateral) < 0.22) {
+				return Zone.HEAD;
+			}
+			if (forward > -0.1 && Math.abs(lateral) >= 0.22) {
+				return lateral > 0 ? Zone.RIGHT_ARM : Zone.LEFT_ARM;
+			}
+			return Zone.BODY;
+		}
 		double h = (hit.y - zombie.getY()) / zombie.getBbHeight();
 		if (h > 0.75) {
 			return Zone.HEAD;

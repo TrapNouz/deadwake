@@ -274,7 +274,11 @@ def write_ogg(path, sig):
 
 def main():
     os.makedirs(OUT, exist_ok=True)
+    # Other generators add their own entries to sounds.json: keep those.
     sounds_json = {}
+    if os.path.exists(SOUNDS_JSON):
+        with open(SOUNDS_JSON) as f:
+            sounds_json = {k: v for k, v in json.load(f).items() if not k.startswith("item.medical.")}
     for name, (make, subtitle) in SOUNDS.items():
         files = []
         for v in range(VARIANTS):

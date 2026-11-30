@@ -175,12 +175,49 @@ public final class DoorDamageTracker {
 		level.removeBlock(lower.above(), false);
 		level.removeBlock(lower, false);
 
-		if (wooden) {
+		int direction = DeadwakeConfig.get().brokenDoorsFall ? fallDirection(level, lower, state) : -1;
+		if (direction >= 0) {
+			// The door comes off its hinges and falls flat, away from the zombies that broke it.
+			level.addFreshEntity(FallenDoor.create(level, lower, state, direction));
+		} else if (wooden) {
 			Block.popResource(level, lower, new ItemStack(Items.STICK, 2 + level.getRandom().nextInt(3)));
 		} else {
 			Block.popResource(level, lower, new ItemStack(Items.IRON_NUGGET, 3 + level.getRandom().nextInt(4)));
 		}
 		Deadwake.LOGGER.info("A horde broke through a door at {}", lower.toShortString());
+	}
+
+	/**
+	 * Which way the door falls: away from the zombies that pushed it in, across its own plane. Needs
+	 * two clear blocks on that side to lie in; tries the other side if not. -1 if there's no room.
+	 */
+	private static int fallDirection(ServerLevel level, BlockPos lower, BlockState state) {
+		net.minecraft.core.Direction facing = state.hasProperty(DoorBlock.FACING) ? state.getValue(DoorBlock.FACING) : net.minecraft.core.Direction.NORTH;
+		net.minecraft.core.Direction.Axis axis = facing.getAxis();
+		net.minecraft.world.phys.Vec3 centre = net.minecraft.world.phys.Vec3.atCenterOf(lower);
+		double push = 0;
+		for (Zombie zombie : level.getEntitiesOfClass(Zombie.class, new AABB(lower).inflate(4), ZombieTweaks::isAffected)) {
+			push += axis == net.minecraft.core.Direction.Axis.X ? centre.x - zombie.getX() : centre.z - zombie.getZ();
+		}
+		net.minecraft.core.Direction away = net.minecraft.core.Direction.fromAxisAndDirection(axis,
+			push >= 0 ? net.minecraft.core.Direction.AxisDirection.POSITIVE : net.minecraft.core.Direction.AxisDirection.NEGATIVE);
+		for (net.minecraft.core.Direction dir : new net.minecraft.core.Direction[] {away, away.getOpposite()}) {
+			BlockPos a = lower.relative(dir);
+			BlockPos b = a.relative(dir);
+			if (clear(level, a) && clear(level, b)) {
+				return switch (dir) {
+					case SOUTH -> 0;
+					case WEST -> 1;
+					case NORTH -> 2;
+					default -> 3;
+				};
+			}
+		}
+		return -1;
+	}
+
+	private static boolean clear(ServerLevel level, BlockPos pos) {
+		return level.getBlockState(pos).getCollisionShape(level, pos).isEmpty();
 	}
 
 	private static void clearCracks(ServerLevel level, BlockPos lower) {

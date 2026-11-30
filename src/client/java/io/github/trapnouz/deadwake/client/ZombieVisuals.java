@@ -18,6 +18,9 @@ public final class ZombieVisuals {
 	public static final RenderStateDataKey<Integer> WOUNDS = RenderStateDataKey.create(() -> "deadwake:wounds");
 	/** 0..1, how hard the zombie is flinching from the last hit. */
 	public static final RenderStateDataKey<Float> FLINCH = RenderStateDataKey.create(() -> "deadwake:flinch");
+	/** Weapon marks carved into the head and torso (synced from the server). */
+	public static final RenderStateDataKey<java.util.List<io.github.trapnouz.deadwake.zombie.WoundMarks.Mark>> MARKS =
+		RenderStateDataKey.create(() -> "deadwake:wound_marks");
 	/** World direction (degrees, atan2(x, z)) a dying zombie falls toward. */
 	public static final RenderStateDataKey<Float> FALL_YAW = RenderStateDataKey.create(() -> "deadwake:fall_yaw");
 
@@ -59,9 +62,24 @@ public final class ZombieVisuals {
 		net.fabricmc.fabric.api.client.rendering.v1.ModelLayerRegistry.registerModelLayer(BodyPartModel.LAYER, BodyPartModel::createLayer);
 		net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry.register(
 			io.github.trapnouz.deadwake.registry.ModEntities.BODY_PART, BodyPartRenderer::new);
+		// Crawlers, runners and sburgs, and the sburg's spit.
+		io.github.trapnouz.deadwake.client.zombie.KindZombieRenderer.registerLayers();
+		net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry.register(io.github.trapnouz.deadwake.registry.ModEntities.CRAWLER,
+			c -> new io.github.trapnouz.deadwake.client.zombie.KindZombieRenderer(c, io.github.trapnouz.deadwake.zombie.variant.ZombieKind.CRAWLER));
+		net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry.register(io.github.trapnouz.deadwake.registry.ModEntities.RUNNER,
+			c -> new io.github.trapnouz.deadwake.client.zombie.KindZombieRenderer(c, io.github.trapnouz.deadwake.zombie.variant.ZombieKind.RUNNER));
+		net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry.register(io.github.trapnouz.deadwake.registry.ModEntities.SBURG,
+			c -> new io.github.trapnouz.deadwake.client.zombie.KindZombieRenderer(c, io.github.trapnouz.deadwake.zombie.variant.ZombieKind.SBURG));
+		net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry.register(io.github.trapnouz.deadwake.registry.ModEntities.LAVA_SPIT,
+			io.github.trapnouz.deadwake.client.zombie.LavaSpitRenderer::new);
+		net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry.register(io.github.trapnouz.deadwake.registry.ModEntities.FALLEN_DOOR,
+			io.github.trapnouz.deadwake.client.door.FallenDoorRenderer::new);
 		LivingEntityRenderLayerRegistrationCallback.EVENT.register((type, renderer, helper, context) -> {
 			if (type == EntityTypes.ZOMBIE || type == EntityTypes.HUSK || type == EntityTypes.DROWNED) {
-				helper.register(new BloodLayer((RenderLayerParent<ZombieRenderState, ZombieModel<ZombieRenderState>>) (LivingEntityRenderer<?, ?, ?>) renderer));
+				var parent = (RenderLayerParent<ZombieRenderState, ZombieModel<ZombieRenderState>>) (LivingEntityRenderer<?, ?, ?>) renderer;
+				var living = (LivingEntityRenderer<?, ZombieRenderState, ?>) renderer;
+				helper.register(new BloodLayer<>(parent));
+				helper.register(new WoundLayer<>(parent, living::getTextureLocation));
 			}
 		});
 	}

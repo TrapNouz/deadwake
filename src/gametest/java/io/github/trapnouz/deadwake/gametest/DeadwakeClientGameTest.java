@@ -88,6 +88,9 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 			run("medical items are 3D and animate when used", this::testMedicalAnimations);
 			run("medical sounds play on the animation's beats", this::testMedicalSounds);
 			run("settings opened from Mod Menu respond to real clicks", this::testSettingsFromModMenu);
+			run("crawlers, runners and sburgs: stats, looks and moves", this::testZombieKinds);
+			run("weapons leave marks shaped like the weapon", this::testWeaponWounds);
+			run("stronger kinds come later and rarer; nights are harder; wandering hordes roam", this::testSpawnCurveAndHordes);
 			run("infected death rises as a zombie without duplicating gear", this::testDeathAndRise);
 		}
 
@@ -526,16 +529,41 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 		int ticks = 0;
 		boolean broken = false;
 		while (ticks < 1200) {
-			waitTicks(10);
-			ticks += 10;
+			waitTicks(2);
+			ticks += 2;
 			broken = onServer(s -> !(player(s).level().getBlockState(door).getBlock() instanceof DoorBlock));
 			if (broken) {
 				break;
 			}
 		}
-		waitTicks(30);
-		this.context.takeScreenshot("door_broken");
 		check(broken, "12 zombies should break a wooden door within a minute");
+		// It comes off its frame and falls in, away from the horde, then lies flat on the floor.
+		cmd("tp @a " + (door.getX() + 2.6) + " " + (door.getY() + 0.4) + " " + (door.getZ() - 2.6) + " facing " + (door.getX() + 0.5) + " "
+			+ (door.getY() + 0.5) + " " + (door.getZ() - 0.6));
+		waitTicks(io.github.trapnouz.deadwake.door.FallenDoor.landingTick() / 2);
+		this.context.takeScreenshot("door_falling");
+		waitTicks(io.github.trapnouz.deadwake.door.FallenDoor.landingTick() / 2 + 12);
+		this.context.takeScreenshot("door_broken");
+		double[] fallen = onServer(s -> {
+			var doors = player(s).level().getEntitiesOfClass(io.github.trapnouz.deadwake.door.FallenDoor.class, new AABB(door).inflate(4));
+			if (doors.isEmpty()) {
+				return new double[0];
+			}
+			var d = doors.getFirst();
+			double zombieZ = player(s).level().getEntitiesOfClass(Zombie.class, new AABB(door).inflate(6)).stream()
+				.mapToDouble(Zombie::getZ).average().orElse(door.getZ() + 3);
+			return new double[] {d.getZ(), zombieZ, d.age(), io.github.trapnouz.deadwake.door.FallenDoor.angle(d.age())};
+		});
+		check(fallen.length > 0, "the broken door should fall to the floor");
+		LOG.info("fallen door at z {} (frame z {}), zombies around z {}, age {}, angle {}", fallen[0], door.getZ() + 0.5, fallen[1], fallen[2], fallen[3]);
+		check(Math.signum(fallen[0] - (door.getZ() + 0.5)) != Math.signum(fallen[1] - (door.getZ() + 0.5)),
+			"the door should fall away from the zombies that broke it");
+		check(Math.abs(fallen[3] - Math.PI / 2) < 0.02, "the door should end up flat on the floor");
+		// It stays there, and can be picked back up.
+		waitTicks(60);
+		int stillThere = onServer(s -> player(s).level().getEntitiesOfClass(io.github.trapnouz.deadwake.door.FallenDoor.class,
+			new AABB(door).inflate(4)).size());
+		check(stillThere == 1, "the fallen door should stay on the floor");
 		this.server.runOnServer(s -> {
 			for (var e : player(s).level().getEntitiesOfClass(net.minecraft.world.entity.npc.villager.Villager.class,
 				new AABB(hut).inflate(20))) {
@@ -692,6 +720,386 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 	}
 
 	/** Spawns a frozen zombie 2.5 blocks north of the player, facing the player. */
+	/** A clear, flat stone stage 20 blocks east of spawn; returns the floor's top centre. */
+	private BlockPos stage(int dx, int dz, int half) {
+		BlockPos spawn = onServer(s -> s.overworld().getRespawnData().pos());
+		// Creative while hanging in the air over the spot, so the wait for the chunk isn't a fatal fall.
+		cmd("gamemode creative @a");
+		setPlayerPos(spawn.getX() + dx + 0.5, 120, spawn.getZ() + dz + 0.5);
+		waitTicks(20);
+		BlockPos top = onServer(s -> s.overworld().getHeightmapPos(
+			net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, spawn.offset(dx, 0, dz)));
+		cmd("fill " + (top.getX() - half) + " " + (top.getY() - 1) + " " + (top.getZ() - half) + " " + (top.getX() + half) + " "
+			+ (top.getY() - 1) + " " + (top.getZ() + half) + " stone");
+		cmd("fill " + (top.getX() - half) + " " + top.getY() + " " + (top.getZ() - half) + " " + (top.getX() + half) + " "
+			+ (top.getY() + 6) + " " + (top.getZ() + half) + " air");
+		cmd("kill @e[type=!player,distance=..40]");
+		setPlayerPos(top.getX() + 0.5, top.getY(), top.getZ() + 0.5);
+		cmd("gamemode survival @a");
+		return top;
+	}
+
+	private int spawnFrozen(net.minecraft.world.entity.EntityType<? extends Zombie> type, double x, double y, double z, float yaw) {
+		return onServer(s -> {
+			Zombie zombie = type.spawn(s.overworld(), BlockPos.containing(x, y, z), EntitySpawnReason.COMMAND);
+			zombie.setNoAi(true);
+			zombie.setPersistenceRequired();
+			zombie.snapTo(x, y, z, yaw, 0.0F);
+			zombie.setYHeadRot(yaw);
+			zombie.yBodyRot = yaw;
+			return zombie.getId();
+		});
+	}
+
+	/** Strikes a frozen zombie with an item from straight in front, at a height on its body. */
+	private void strike(int id, ItemStack weapon, double heightFraction) {
+		this.server.runOnServer(s -> {
+			ServerPlayer p = player(s);
+			Zombie z = (Zombie) p.level().getEntity(id);
+			p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, weapon.copy());
+			p.snapTo(z.getX(), z.getY(), z.getZ() + 2.0, 180.0F, 0.0F);
+			p.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, z.position().add(0, z.getBbHeight() * heightFraction, 0));
+			z.setHealth(z.getMaxHealth());
+			z.setInvulnerableTime(0);
+			p.attack(z);
+			z.setHealth(z.getMaxHealth());
+		});
+		// A full swing each time: wait for the attack to recharge.
+		waitTicks(14);
+	}
+
+	private List<io.github.trapnouz.deadwake.zombie.WoundMarks.Mark> marks(int id) {
+		return onServer(s -> {
+			var e = s.overworld().getEntity(id);
+			if (e == null) {
+				throw new AssertionError("zombie " + id + " is gone");
+			}
+			return io.github.trapnouz.deadwake.zombie.WoundMarks.get(e);
+		});
+	}
+
+	private static boolean i_sword_head(int[] ids) {
+		return ids.length > 1;
+	}
+
+	private void testWeaponWounds() {
+		cmd("time set 1000");
+		cmd("gamemode survival @a");
+		BlockPos top = stage(-24, 0, 9);
+		int y = top.getY();
+		double cx = top.getX() + 0.5;
+		double cz = top.getZ() + 0.5;
+		// Each zombie faces south, toward where the player strikes from.
+		int axe = spawnFrozen(EntityTypes.ZOMBIE, cx - 6, y, cz - 3, 0.0F);
+		int sword = spawnFrozen(io.github.trapnouz.deadwake.registry.ModEntities.RUNNER, cx - 3, y, cz - 3, 0.0F);
+		int mace = spawnFrozen(EntityTypes.ZOMBIE, cx, y, cz - 3, 0.0F);
+		int pick = spawnFrozen(EntityTypes.HUSK, cx + 3, y, cz - 3, 0.0F);
+		int arrow = spawnFrozen(EntityTypes.ZOMBIE, cx + 6, y, cz - 3, 0.0F);
+		int sburg = spawnFrozen(io.github.trapnouz.deadwake.registry.ModEntities.SBURG, cx + 1.5, y, cz - 8, 0.0F);
+		waitTicks(5);
+
+		strike(axe, new ItemStack(Items.IRON_AXE), 0.9);
+		strike(sword, new ItemStack(Items.IRON_SWORD), 0.55);
+		strike(sword, new ItemStack(Items.IRON_SWORD), 0.9);
+		strike(mace, new ItemStack(Items.MACE), 0.9);
+		strike(pick, new ItemStack(Items.IRON_PICKAXE), 0.88);
+		strike(sburg, new ItemStack(Items.DIAMOND_AXE), 0.6);
+		strike(sburg, new ItemStack(Items.MACE), 0.45);
+		cmd("summon arrow " + (cx + 6) + " " + (y + 1.75) + " " + (cz - 1.6) + " {Motion:[0.0d,0.0d,-1.5d]}");
+		waitTicks(10);
+		this.server.runOnServer(s -> player(s).setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ItemStack.EMPTY));
+
+		String[] names = {"axe", "sword", "mace", "pickaxe", "arrow", "sburg"};
+		int[] ids = {axe, sword, mace, pick, arrow, sburg};
+		for (int i = 0; i < ids.length; i++) {
+			int id = ids[i];
+			String state = onServer(s -> {
+				var e = s.overworld().getEntity(id);
+				return e == null ? "gone" : e instanceof Zombie z ? "health " + z.getHealth() + (z.isDeadOrDying() ? " dead" : "") : e.toString();
+			});
+			LOG.info("{}: {}", names[i], state);
+		}
+		for (int i = 0; i < ids.length; i++) {
+			LOG.info("{} marks: {}", names[i], marks(ids[i]));
+		}
+		java.util.function.BiPredicate<Integer, io.github.trapnouz.deadwake.zombie.WoundMarks.Type> has = (id, type) ->
+			marks(id).stream().anyMatch(m -> m.kind() == type);
+		check(has.test(axe, io.github.trapnouz.deadwake.zombie.WoundMarks.Type.CHOP) && marks(axe).getFirst().part() == io.github.trapnouz.deadwake.zombie.WoundMarks.HEAD,
+			"an axe to the head should leave a chop in the head");
+		check(marks(sword).stream().filter(m -> m.kind() == io.github.trapnouz.deadwake.zombie.WoundMarks.Type.SLASH).count() == 2,
+			"two sword hits should leave two slashes");
+		check(marks(sword).stream().anyMatch(m -> m.part() == io.github.trapnouz.deadwake.zombie.WoundMarks.BODY), "the chest slash should be on the torso");
+		check(has.test(mace, io.github.trapnouz.deadwake.zombie.WoundMarks.Type.CRUSH), "a mace should cave the head in");
+		check(has.test(pick, io.github.trapnouz.deadwake.zombie.WoundMarks.Type.PIERCE), "a pickaxe should punch a hole");
+		check(has.test(arrow, io.github.trapnouz.deadwake.zombie.WoundMarks.Type.HOLE), "an arrow should leave a small hole");
+		check(marks(axe).getFirst().face() == 4, "a blow from the front should land on the front of the head, face " + marks(axe).getFirst().face());
+
+		// Close-ups of each.
+		this.context.runOnClient(mc -> { if (!mc.gui.hud.isHidden()) mc.gui.hud.toggle(); });
+		cmd("gamemode spectator @a");
+		double[] heights = {0.9, 0.62, 0.9, 0.9, 0.9};
+		for (int i = 0; i < 5; i++) {
+			int id = ids[i];
+			double h = heights[i];
+			double[] at = onServer(s -> {
+				var e = s.overworld().getEntity(id);
+				return new double[] {e.getX(), e.getY() + e.getBbHeight() * h, e.getZ()};
+			});
+			// A little to one side, so the depth of the cut shows.
+			cmd("tp @a " + (at[0] + 0.45) + " " + (at[1] - 1.62 - 0.35) + " " + (at[2] + 1.05) + " facing " + at[0] + " " + (at[1] - 0.6) + " " + at[2]);
+			waitTicks(4);
+			this.context.takeScreenshot("wound_" + names[i]);
+		}
+		if (i_sword_head(ids)) {
+			double[] at = onServer(s -> {
+				var e = s.overworld().getEntity(sword);
+				return new double[] {e.getX(), e.getY() + e.getBbHeight() * 0.9, e.getZ()};
+			});
+			cmd("tp @a " + (at[0] - 0.5) + " " + (at[1] - 1.62 - 0.35) + " " + (at[2] + 1.0) + " facing " + at[0] + " " + (at[1] - 0.6) + " " + at[2]);
+			waitTicks(4);
+			this.context.takeScreenshot("wound_sword_head");
+		}
+		double[] sb = onServer(s -> {
+			var e = s.overworld().getEntity(sburg);
+			return new double[] {e.getX(), e.getY(), e.getZ()};
+		});
+		cmd("tp @a " + (sb[0] + 1.0) + " " + (sb[1] + 0.6) + " " + (sb[2] + 2.4) + " facing " + sb[0] + " " + (sb[1] + 1.5) + " " + sb[2]);
+		waitTicks(4);
+		this.context.takeScreenshot("wound_sburg");
+		cmd("tp @a " + cx + " " + (y + 1.3) + " " + (cz + 2.5) + " facing " + cx + " " + (y + 1.2) + " " + (cz - 3));
+		waitTicks(4);
+		this.context.takeScreenshot("wound_lineup");
+
+		// Marks are saved with the zombie.
+		boolean saved = onServer(s -> {
+			Zombie z = (Zombie) s.overworld().getEntity(axe);
+			var output = net.minecraft.world.level.storage.TagValueOutput.createWithoutContext(net.minecraft.util.ProblemReporter.DISCARDING);
+			z.saveWithoutId(output);
+			return output.buildResult().toString().contains("wound_marks");
+		});
+		check(saved, "wound marks should be saved with the zombie");
+		cmd("kill @e[type=!player,distance=..40]");
+		cmd("gamemode survival @a");
+		this.context.runOnClient(mc -> { if (mc.gui.hud.isHidden()) mc.gui.hud.toggle(); });
+	}
+
+	private void testSpawnCurveAndHordes() {
+		DeadwakeConfig config = DeadwakeConfig.get();
+		// Which kinds spawn: sampled straight from the spawner's choice, by day and time of day.
+		java.util.function.BiFunction<Long, Boolean, int[]> sample = (day, night) -> {
+			cmd("time set " + (24000L * (day - 1) + (night ? 18000 : 6000)));
+			waitTicks(5);
+			return onServer(s -> {
+				ServerLevel level = s.overworld();
+				var random = net.minecraft.util.RandomSource.create(42);
+				int[] counts = new int[4];
+				for (int i = 0; i < 20000; i++) {
+					counts[io.github.trapnouz.deadwake.spawn.ZombieSpawner.pickKind(level, random, false).ordinal()]++;
+				}
+				return counts;
+			});
+		};
+		int[] day1 = sample.apply(1L, true);
+		int[] day1Noon = sample.apply(1L, false);
+		int[] day4 = sample.apply(4L, true);
+		int[] day10 = sample.apply(10L, true);
+		int[] day10Noon = sample.apply(10L, false);
+		LOG.info("kinds per 20000 (walker, crawler, runner, sburg): day 1 night {}, day 1 noon {}, day 4 night {}, day 10 night {}, day 10 noon {}",
+			java.util.Arrays.toString(day1), java.util.Arrays.toString(day1Noon), java.util.Arrays.toString(day4), java.util.Arrays.toString(day10),
+			java.util.Arrays.toString(day10Noon));
+		check(day1[1] > 1500 && day1[2] == 0 && day1[3] == 0, "day 1: walkers and crawlers only");
+		check(day4[2] > 0 && day4[3] == 0, "runners from day " + config.runner.startDay + ", no sburgs yet");
+		check(day10[3] > 0 && day10[3] < day10[2] && day10[2] < day10[0], "by day 10 sburgs appear, rarer than runners, rarer than walkers");
+		check(day10Noon[2] < day10[2] * 0.5 && day10Noon[3] < day10[3], "runners and sburgs mostly come out at night");
+
+		// Night makes every zombie quicker and stronger; dawn takes it back.
+		cmd("time set 6000");
+		waitTicks(60);
+		BlockPos top = stage(0, 30, 6);
+		int id = spawnFrozen(EntityTypes.ZOMBIE, top.getX() + 0.5, top.getY(), top.getZ() - 3.5, 0.0F);
+		java.util.function.Supplier<double[]> stats = () -> onServer(s -> {
+			Zombie z = (Zombie) s.overworld().getEntity(id);
+			return new double[] {z.getAttributeValue(Attributes.MOVEMENT_SPEED), z.getAttributeValue(Attributes.ATTACK_DAMAGE)};
+		});
+		double[] noon = stats.get();
+		cmd("time set 14000");
+		waitTicks(60);
+		double[] night = stats.get();
+		cmd("time set 1000");
+		waitTicks(60);
+		double[] morning = stats.get();
+		LOG.info("speed/damage at noon {}/{}, night {}/{}, next morning {}/{}", noon[0], noon[1], night[0], night[1], morning[0], morning[1]);
+		check(Math.abs(night[0] / noon[0] - Math.sqrt(config.nightSpeedMultiplier)) < 1e-3, "zombies should be quicker at night");
+		check(Math.abs(night[1] / noon[1] - config.nightDamageMultiplier) < 1e-3, "zombies should hit harder at night");
+		check(Math.abs(morning[0] - noon[0]) < 1e-6, "dawn should bring them back to their day speed");
+
+		// The chance of a wandering horde: none in the cooldown, then rising the longer it has been.
+		double inCooldown = io.github.trapnouz.deadwake.spawn.WanderingHordes.chance(config.wanderingHordeCooldownTicks - 1, config);
+		double justAfter = io.github.trapnouz.deadwake.spawn.WanderingHordes.chance(config.wanderingHordeCooldownTicks, config);
+		double dayLater = io.github.trapnouz.deadwake.spawn.WanderingHordes.chance(config.wanderingHordeCooldownTicks + 24000, config);
+		LOG.info("wandering horde chance per check: cooldown {}, just after {}, a day later {}", inCooldown, justAfter, dayLater);
+		check(inCooldown == 0 && justAfter > 0 && dayLater > justAfter * 2.5, "horde chance: cooldown, then rising");
+
+		// One appears, all together, somewhere around the player, and roams as a group.
+		cmd("kill @e[type=!player,distance=..200]");
+		cmd("time set " + (24000L * 2 + 6000));
+		cmd("gamemode survival @a");
+		waitTicks(5);
+		int size = onServer(s -> io.github.trapnouz.deadwake.spawn.WanderingHordes.spawn(s.overworld(), player(s), s.overworld().getRandom()));
+		check(size >= 7, "a wandering horde should spawn, got " + size);
+		java.util.function.Supplier<double[]> spread = () -> onServer(s -> {
+			ServerPlayer p = player(s);
+			List<Zombie> horde = p.level().getEntitiesOfClass(Zombie.class, p.getBoundingBox().inflate(160),
+				z -> z.getAttached(io.github.trapnouz.deadwake.spawn.WanderingHordes.HORDE) != null);
+			double mx = horde.stream().mapToDouble(Zombie::getX).average().orElse(0);
+			double mz = horde.stream().mapToDouble(Zombie::getZ).average().orElse(0);
+			double radius = horde.stream().mapToDouble(z -> Math.hypot(z.getX() - mx, z.getZ() - mz)).max().orElse(0);
+			return new double[] {horde.size(), mx, mz, radius, Math.hypot(mx - p.getX(), mz - p.getZ())};
+		});
+		double[] start = spread.get();
+		LOG.info("wandering horde of {} at {} blocks from the player, spread over {} blocks", (int) start[0], start[4], start[3]);
+		check(start[4] >= config.wanderingHordeMinDistance - 8 && start[4] <= config.wanderingHordeMaxDistance + 10,
+			"the horde should appear " + config.wanderingHordeMinDistance + "-" + config.wanderingHordeMaxDistance + " blocks away");
+		check(start[3] < 16, "a horde appears together in one area");
+		waitTicks(300);
+		double[] later = spread.get();
+		double moved = Math.hypot(later[1] - start[1], later[2] - start[2]);
+		LOG.info("after 15 s the horde's middle moved {} blocks; spread {}", moved, later[3]);
+		check(moved > 4, "the horde should roam");
+		check(later[3] < 24, "the horde should stay together as it roams");
+		cmd("kill @e[type=!player,distance=..200]");
+		cmd("time set 1000");
+	}
+
+	private void testZombieKinds() {
+		cmd("time set 1000");
+		BlockPos top = stage(24, 0, 9);
+		int y = top.getY();
+		double cx = top.getX() + 0.5;
+		double cz = top.getZ() + 0.5;
+		int walker = spawnFrozen(EntityTypes.ZOMBIE, cx - 4.5, y, cz - 5, 0.0F);
+		int crawler = spawnFrozen(io.github.trapnouz.deadwake.registry.ModEntities.CRAWLER, cx - 1.5, y, cz - 5, 0.0F);
+		int runner = spawnFrozen(io.github.trapnouz.deadwake.registry.ModEntities.RUNNER, cx + 1.5, y, cz - 5, 0.0F);
+		int sburg = spawnFrozen(io.github.trapnouz.deadwake.registry.ModEntities.SBURG, cx + 5.0, y, cz - 5, 0.0F);
+		waitTicks(5);
+
+		// Stats are the day's walker scaled by each kind's settings.
+		double[] stats = onServer(s -> {
+			DeadwakeConfig.Tier tier = io.github.trapnouz.deadwake.difficulty.DayTracker.getTier(s);
+			ServerLevel level = s.overworld();
+			double[] out = new double[8];
+			int i = 0;
+			for (int id : new int[] {crawler, runner, sburg, walker}) {
+				Zombie z = (Zombie) level.getEntity(id);
+				out[i++] = z.getAttributeValue(Attributes.MOVEMENT_SPEED) / tier.speed;
+				out[i++] = z.getMaxHealth() / tier.health;
+				if (i >= 8) {
+					break;
+				}
+			}
+			return out;
+		});
+		DeadwakeConfig config = DeadwakeConfig.get();
+		LOG.info("kinds vs walker: crawler speed x{} health x{}, runner speed x{} health x{}, sburg speed x{} health x{}, walker speed x{} health x{}",
+			stats[0], stats[1], stats[2], stats[3], stats[4], stats[5], stats[6], stats[7]);
+		check(Math.abs(stats[0] - Math.sqrt(config.crawler.speed)) < 0.01 && Math.abs(stats[1] - config.crawler.health) < 0.01, "crawler stats");
+		check(Math.abs(stats[2] - Math.sqrt(config.runner.speed)) < 0.01 && Math.abs(stats[3] - config.runner.health) < 0.01, "runner stats");
+		check(Math.abs(stats[4] - Math.sqrt(config.sburg.speed)) < 0.01 && Math.abs(stats[5] - config.sburg.health) < 0.01, "sburg stats");
+		check(Math.abs(stats[6] - 1) < 0.01 && Math.abs(stats[7] - 1) < 0.01, "walker stats unchanged");
+
+		// The line-up, from the front and from the side.
+		this.context.runOnClient(mc -> { if (!mc.gui.hud.isHidden()) mc.gui.hud.toggle(); });
+		cmd("gamemode spectator @a");
+		cmd("tp @a " + cx + " " + (y + 1.2) + " " + (cz + 2.5) + " facing " + cx + " " + (y + 1.0) + " " + (cz - 5));
+		waitTicks(10);
+		this.context.takeScreenshot("kinds_lineup");
+		cmd("tp @a " + (cx + 6.5) + " " + (y + 1.6) + " " + (cz - 1.0) + " facing " + (cx - 1) + " " + (y + 0.6) + " " + (cz - 5));
+		waitTicks(5);
+		this.context.takeScreenshot("kinds_three_quarter");
+		cmd("tp @a " + (cx - 1.0) + " " + (y + 0.35) + " " + (cz - 2.6) + " facing " + (cx - 1.5) + " " + (y + 0.45) + " " + (cz - 5));
+		waitTicks(5);
+		this.context.takeScreenshot("kinds_crawler_close");
+		cmd("tp @a " + (cx + 5.0) + " " + (y + 2.2) + " " + (cz - 1.5) + " facing " + (cx + 5.0) + " " + (y + 2.0) + " " + (cz - 5));
+		waitTicks(5);
+		this.context.takeScreenshot("kinds_sburg_close");
+
+		// Let them loose on a villager behind the camera: crawling, sprinting, lumbering.
+		this.server.runOnServer(s -> {
+			ServerLevel level = s.overworld();
+			var villager = EntityTypes.VILLAGER.spawn(level, BlockPos.containing(cx, y, cz + 8), EntitySpawnReason.COMMAND);
+			villager.setNoAi(true);
+			villager.addEffect(new net.minecraft.world.effect.MobEffectInstance(MobEffects.RESISTANCE, 2000, 9));
+			for (int id : new int[] {walker, crawler, runner, sburg}) {
+				Zombie z = (Zombie) level.getEntity(id);
+				z.setNoAi(false);
+				z.setTarget(villager);
+			}
+		});
+		cmd("tp @a " + (cx + 7.5) + " " + (y + 2.0) + " " + (cz + 1.5) + " facing " + cx + " " + (y + 0.8) + " " + (cz - 1));
+		waitTicks(12);
+		this.context.takeScreenshot("kinds_moving_1");
+		waitTicks(6);
+		this.context.takeScreenshot("kinds_moving_2");
+		// Speeds once they are under way (the runner's lunge is excluded by measuring later).
+		java.util.function.Supplier<double[]> zs = () -> onServer(s -> {
+			ServerLevel level = s.overworld();
+			return new double[] {level.getEntity(walker).getZ(), level.getEntity(crawler).getZ(), level.getEntity(runner).getZ(),
+				level.getEntity(sburg).getZ()};
+		});
+		double[] before = zs.get();
+		waitTicks(20);
+		double[] after = zs.get();
+		double[] moved = new double[4];
+		for (int i = 0; i < 4; i++) {
+			moved[i] = after[i] - before[i];
+		}
+		LOG.info("blocks per second: walker {}, crawler {}, runner {}, sburg {}", moved[0], moved[1], moved[2], moved[3]);
+		check(moved[2] > moved[0] * 1.3, "the runner should outpace the walker");
+		check(moved[1] > moved[0], "the crawler should be quicker than the walker");
+		check(moved[3] > 0.3 && moved[3] < moved[0], "the sburg should lumber, slower than the walker");
+
+		// The sburg spits at a target out of reach.
+		this.server.runOnServer(s -> {
+			ServerLevel level = s.overworld();
+			for (int id : new int[] {walker, crawler, runner}) {
+				level.getEntity(id).discard();
+			}
+			Zombie z = (Zombie) level.getEntity(sburg);
+			z.snapTo(cx, y, cz - 6, 0.0F, 0.0F);
+		});
+		int spitTicks = -1;
+		boolean heaving = false;
+		for (int t = 0; t < 140; t++) {
+			waitTicks(1);
+			int windup = onServer(s -> ((io.github.trapnouz.deadwake.zombie.variant.SburgZombie) s.overworld().getEntity(sburg)).spitWindup());
+			if (windup > 0 && windup < io.github.trapnouz.deadwake.zombie.variant.SburgZombie.SPIT_WINDUP && !heaving) {
+				// Frame it from the side as it heaves.
+				double[] at = onServer(s -> {
+					var e = s.overworld().getEntity(sburg);
+					return new double[] {e.getX(), e.getY(), e.getZ()};
+				});
+				cmd("tp @a " + (at[0] + 4.5) + " " + (at[1] + 1.4) + " " + (at[2] + 2.5) + " facing " + at[0] + " " + (at[1] + 2.0) + " " + (at[2] + 0.5));
+				if (windup < io.github.trapnouz.deadwake.zombie.variant.SburgZombie.SPIT_WINDUP / 2) {
+					heaving = true;
+					this.context.takeScreenshot("kinds_sburg_heave");
+				}
+			}
+			int spits = onServer(s -> s.overworld().getEntitiesOfClass(io.github.trapnouz.deadwake.zombie.variant.LavaSpit.class,
+				new AABB(cx - 20, y - 5, cz - 20, cx + 20, y + 10, cz + 20)).size());
+			if (spits > 0) {
+				spitTicks = t;
+				waitTicks(3);
+				this.context.takeScreenshot("kinds_sburg_spit");
+				break;
+			}
+		}
+		LOG.info("sburg spat after {} ticks (heaved first: {})", spitTicks, heaving);
+		check(heaving && spitTicks >= 0, "the sburg should heave and spit at a target out of reach");
+		cmd("kill @e[type=!player,distance=..40]");
+		cmd("gamemode survival @a");
+		this.context.runOnClient(mc -> { if (mc.gui.hud.isHidden()) mc.gui.hud.toggle(); });
+	}
+
 	private int frozenZombieInFront() {
 		int id = onServer(s -> {
 			ServerPlayer p = player(s);
