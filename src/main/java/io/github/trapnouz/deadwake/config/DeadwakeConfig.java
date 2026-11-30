@@ -156,8 +156,6 @@ public class DeadwakeConfig {
 	/** Zombies drop what they carried when they turned, fitting who they were (a nurse a bandage, a soldier arrows...). */
 	public boolean zombieLoot = true;
 	public boolean addMedicalLoot = true;
-	/** Ammunition (often) and guns (rarely) in chests. */
-	public boolean addWeaponLoot = true;
 
 	// --- Kinds of zombie: how often each spawns (chance per zombie spawned) and its stats as multiples of the day's walkers ---
 	public Variant crawler = new Variant(1, 0.12, 0.22, 10, 1.35, 0.6, 0.8);

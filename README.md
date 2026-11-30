@@ -206,43 +206,6 @@ From day 2, now and then a big group of the dead (7 or more, growing with the da
 
 With the older spawner, night hordes are separate: from day 4 one may come straight for you at nightfall.
 
-### Guns
-> **Alpha (4.0):** the guns work, but their sounds and animations are still rough and are being redone. 3.10 is the latest full release.
-
-[Watch and listen (22 s video)](docs/media/guns.mp4): every gun shooting zombies and being reloaded.
-
-Deadwake has its own guns, built and animated the way gun packs like TaCZ and Point Blank do it: detailed models with moving parts, held in both of your own hands, every action animated.
-
-| Gun | Rounds | Holds | Fires | Damage | Heard from |
-|---|---|---|---|---|---|
-| **9mm Pistol** | 9mm | 15 | semi-auto | 6 | 48 blocks |
-| **.357 Revolver** | .357 | 6 | double action | 11 | 56 blocks |
-| **Pump Shotgun** | 12 gauge | 6 | pump, 8 pellets | 8 x 3.5 | 80 blocks |
-| **Hunting Rifle** | .308 | 5 | bolt action, scope | 18 | 96 blocks |
-| **Assault Rifle** | 5.56 | 30 | full auto | 6 | 80 blocks |
-
-- **Left click** fires, **hold right click** to aim down the sights (the view narrows; the rifle's scope fills the screen), **R** reloads, **I** looks the gun over.
-- **Each gun handles like itself:**
-  - The pistol's slide kicks back on every shot and locks open when it's empty. A reload with rounds still in it is a quick magazine swap; from empty you also rack the slide.
-  - The revolver's cylinder turns with each shot. To reload, the cylinder swings out, the gun tips up and the empties are punched out, then a speedloader goes in and the cylinder snaps shut.
-  - The shotgun is pumped after every shot. It's loaded shell by shell, and you can stop and fire at any point.
-  - The rifle's bolt is worked by hand after every shot. It's loaded round by round, then the bolt is closed.
-  - The assault rifle fires as long as you hold the trigger. From empty, the bolt is locked back until you pull the charging handle.
-- **It feels like a gun:** each shot kicks your aim up (full auto climbs, and you pull it back down), the gun sways behind your turns, bobs as you walk and drops at a run. You get a muzzle flash, and spent brass and shotgun hulls fly out of the port and bounce on the ground.
-- **Real hits:** bullets go where you aim (tighter aiming or crouching, wider on the move). A head shot does double damage, and a killing one takes the head off. Every hit leaves a bullet hole in the zombie. Glass shatters.
-- **Loud:** every idle zombie in earshot comes to look, wandering hordes turn toward the shot, and the area stays stirred up. A gun solves the problem in front of you and brings the next one.
-- **Finding them:** ammunition is a common find in chests, and police officers and soldiers among the dead carry rounds. Guns are rare finds in chests, and worn. Each round is a separate item, and reloading takes them from your inventory.
-- Seen from outside, a player holds a gun in both hands, up at the shoulder while aiming.
-
-Every model, texture and sound is made from code in this repository (`tools/generate_guns.py`, `tools/generate_gun_sounds.py`).
-
-![The pistol, slide locked back on an empty magazine](docs/screenshots/guns_pistol.png)
-![The revolver's cylinder swung out to reload](docs/screenshots/guns_revolver_reload.png)
-![Loading the shotgun shell by shell](docs/screenshots/guns_shotgun_loading.png)
-![Working the rifle's bolt](docs/screenshots/guns_rifle_bolt.png)
-![Through the scope](docs/screenshots/guns_scope.png)
-![Full auto, brass in the air](docs/screenshots/guns_assault_rifle.png)
-
 ### Your voice draws zombies (optional)
 Turn on **Voice Draws Zombies** in the settings and talking out loud makes noise like anything else: a quiet voice carries a few blocks, a shout 24. Sneaking halves it. A small meter under the day panel shows how loud you are.
 
@@ -277,7 +240,6 @@ Idle zombies walk over to investigate noises. Sneaking halves the noise you make
 | Fighting | 16 blocks |
 | Zombies pounding on a door | 24 blocks |
 | **Gunshots (any mod)** | **48 blocks** |
-| **Deadwake's guns** | **48 to 96 blocks** (see Guns) |
 | **Your voice** (if turned on) | **4 to 24 blocks** |
 
 ### Wounds and infection
@@ -423,10 +385,6 @@ The Zomboid spawning follows Project Zomboid's population settings and its helic
 - [PZwiki: Helicopter](https://pzwiki.net/wiki/Helicopter): one visit on day 6 to 9, between 9 AM and 7 PM, drawing the dead from all around.
 - [All sandbox settings](https://wiki.indifferentbroccoli.com/ProjectZomboid/AllSandboxSettings): population start and peak multipliers, peak day, and respawn hours, unseen hours and multiplier.
 - [Zombie respawn guide](https://www.bisecthosting.com/blog/project-zomboid-zombies-respawn-time) and [zombie spawning guide](https://www.gameskinny.com/tips/project-zomboid-zombie-spawning-how-to-adjust-spawns/): respawn every 72 hours into cells unseen for 16 hours, at 10%.
-
-The guns follow how the best Minecraft gun mods build theirs, and what makes first-person weapons feel right:
-- [TaCZ (Timeless and Classics Zero)](https://www.curseforge.com/minecraft/mc-mods/timeless-and-classics-zero) and [Vic's Point Blank](https://modrinth.com/mod/vics-point-blank): detailed Blockbench-style models, every gun with its own draw, reload (with and without rounds left), inspect and fire animations.
-- [First-person animation guide](https://mocaponline.com/blogs/mocap-news/first-person-animation-guide) and the [s&box first-person weapons docs](https://docs.facepunch.com/s/sbox-dev/doc/first-person-weapons-OFv2GIW4Jf): sway that lags your turns, less of it aiming, recoil that climbs in sustained fire, separate empty and tactical reloads.
 
 ## Credits
 

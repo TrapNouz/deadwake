@@ -11,7 +11,6 @@ import net.minecraft.world.damagesource.DamageType;
 public final class ModDamageTypes {
 	public static final ResourceKey<DamageType> BLEEDING = ResourceKey.create(Registries.DAMAGE_TYPE, Deadwake.id("bleeding"));
 	public static final ResourceKey<DamageType> INFECTION = ResourceKey.create(Registries.DAMAGE_TYPE, Deadwake.id("infection"));
-	public static final ResourceKey<DamageType> BULLET = ResourceKey.create(Registries.DAMAGE_TYPE, Deadwake.id("bullet"));
 
 	private ModDamageTypes() {
 	}

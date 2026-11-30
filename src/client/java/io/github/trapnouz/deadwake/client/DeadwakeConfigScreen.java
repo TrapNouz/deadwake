@@ -203,7 +203,6 @@ public class DeadwakeConfigScreen extends Screen {
 		infection.add(slider("lacerationInfectionChance", 0, 1, 0.01, () -> c.lacerationInfectionChance, v -> c.lacerationInfectionChance = v, d.lacerationInfectionChance, DeadwakeConfigScreen::pct));
 		infection.add(slider("zombieBloodDropChance", 0, 1, 0.01, () -> c.zombieBloodDropChance, v -> c.zombieBloodDropChance = v, d.zombieBloodDropChance, DeadwakeConfigScreen::pct));
 		infection.add(toggle("addMedicalLoot", () -> c.addMedicalLoot, v -> c.addMedicalLoot = v, d.addMedicalLoot).restart());
-		infection.add(toggle("addWeaponLoot", () -> c.addWeaponLoot, v -> c.addWeaponLoot = v, d.addWeaponLoot).restart());
 
 		Category display = category("display", 5);
 		display.add(toggle("dayHud", () -> c.dayHud, v -> c.dayHud = v, d.dayHud).clientOnly());

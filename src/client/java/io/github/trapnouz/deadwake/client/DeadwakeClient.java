@@ -6,7 +6,6 @@ public class DeadwakeClient implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
 		ZombieVisuals.init();
-		io.github.trapnouz.deadwake.client.gun.GunClient.init();
 		io.github.trapnouz.deadwake.client.voice.VoiceClient.init();
 		WalkerSkins.init();
 		ConditionHud.init();

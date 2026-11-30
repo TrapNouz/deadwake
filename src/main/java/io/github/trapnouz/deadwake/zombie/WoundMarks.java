@@ -128,9 +128,6 @@ public final class WoundMarks {
 			return null;
 		}
 		ItemStack weapon = attacker.getMainHandItem();
-		if (weapon.getItem() instanceof io.github.trapnouz.deadwake.gun.GunItem) {
-			return Type.HOLE;
-		}
 		if (weapon.is(ItemTags.AXES)) {
 			return Type.CHOP;
 		}
