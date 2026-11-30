@@ -38,6 +38,8 @@ public final class ModSounds {
 	public static final Holder<SoundEvent> BREACHER_SMASH = register("entity.breacher.smash");
 	public static final Holder<SoundEvent> BREACHER_STEP = register("entity.breacher.step");
 	public static final Holder<SoundEvent> HELICOPTER = register("event.helicopter");
+	public static final Holder<SoundEvent> CARGO_PLANE = register("event.cargo_plane");
+	public static final Holder<SoundEvent> CRATE_LAND = register("event.crate_land");
 	/** Given to the medical items as their eating/drinking sound, which the timed sounds replace. */
 	public static final Holder<SoundEvent> SILENT = register("item.medical.silent");
 

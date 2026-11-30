@@ -192,6 +192,19 @@ public class DeadwakeConfig {
 	public boolean morningThinning = true;
 	public double morningThinningShare = 0.7;
 
+	// --- Airdrops: every few days a cargo plane drops a supply crate on a parachute, somewhere out from a player ---
+	public boolean airdrops = true;
+	public int airdropFirstDay = 2;
+	/** Days between drops. */
+	public int airdropEveryDays = 3;
+	/** How far from the player it comes down (blocks). */
+	public int airdropMinDistance = 120;
+	public int airdropMaxDistance = 300;
+	/** Zombies hear it land from this far. */
+	public double airdropNoiseRadius = 64.0;
+	/** About this many of the dead are round it when it lands (more as the days pass; 0 for none). */
+	public int airdropGuards = 4;
+
 	// --- Voice: your microphone's loudness (measured on your own computer; no sound is sent) draws zombies ---
 	/** Each player turns it on for themselves in the settings (client side). Off by default. */
 	public boolean voiceDrawsZombies = false;
@@ -548,6 +561,12 @@ public class DeadwakeConfig {
 		helicopterDurationTicks = Math.max(200, helicopterDurationTicks);
 		helicopterNoiseRadius = Math.max(16.0, helicopterNoiseRadius);
 		voiceThreshold = Math.clamp(voiceThreshold, 0.0, 1.0);
+		airdropFirstDay = Math.max(1, airdropFirstDay);
+		airdropEveryDays = Math.max(1, airdropEveryDays);
+		airdropMinDistance = Math.max(16, airdropMinDistance);
+		airdropMaxDistance = Math.max(airdropMinDistance + 1, airdropMaxDistance);
+		airdropNoiseRadius = Math.max(0.0, airdropNoiseRadius);
+		airdropGuards = Math.max(0, airdropGuards);
 		voiceMinRadius = Math.max(0.0, voiceMinRadius);
 		voiceMaxRadius = Math.max(voiceMinRadius, voiceMaxRadius);
 		noiseRaisesLimit = Math.max(0.0, noiseRaisesLimit);

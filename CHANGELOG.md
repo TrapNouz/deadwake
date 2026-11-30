@@ -5,6 +5,14 @@ version; raising `version` in `gradle.properties` (with a new section below) sta
 
 Versions count 3.1, 3.2 … 3.10, then 4.0, 4.1 … 4.10, then 5.0. Versions before 3.1 used 0.x.y.
 
+## 4.1
+
+- **Airdrops.** Every 3 days (from day 2), in daylight, a four-engine cargo plane drones over and drops a supply crate on a parachute, 120 to 300 blocks away; you're told which way and about how far.
+  - Close enough, you see it come down rocking under its canopy; a tall column of smoke rises from it for about six minutes.
+  - The new **supply crate** holds medicine, food, iron weapons and armour, a crossbow and arrows, tools and materials.
+  - The landing is loud: the dead within 64 blocks come, wandering hordes turn toward it, and a few are already round it when you arrive.
+  - Settings: Airdrops, Airdrop Every, Airdrop Distance. New command `/deadwake airdrop`.
+
 ## 4.0
 
 - **Your voice draws zombies** (optional, off by default): turn on *Voice Draws Zombies* in the settings and talking out loud makes noise, from a few blocks for a quiet voice to 24 for a shout (half while sneaking). A small meter under the day panel shows how loud you are.

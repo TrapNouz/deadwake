@@ -211,5 +211,21 @@
         "attenuation_distance": 16
       }
     ]
+  },
+  "event.cargo_plane": {
+    "subtitle": "subtitles.deadwake.event.cargo_plane",
+    "sounds": [
+      {
+        "name": "deadwake:event/cargo_plane"
+      }
+    ]
+  },
+  "event.crate_land": {
+    "subtitle": "subtitles.deadwake.event.crate_land",
+    "sounds": [
+      "deadwake:event/crate_land_1",
+      "deadwake:event/crate_land_2",
+      "deadwake:event/crate_land_3"
+    ]
   }
 }
