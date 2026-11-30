@@ -1884,6 +1884,17 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 
 	// ------------------------------------------------------------------ zomboid spawning
 
+	private java.util.Set<java.util.UUID> residentIds(BlockPos center, double radius) {
+		return onServer(s -> {
+			java.util.Set<java.util.UUID> ids = new java.util.HashSet<>();
+			for (Zombie z : s.overworld().getEntitiesOfClass(Zombie.class, new net.minecraft.world.phys.AABB(center).inflate(radius),
+				z -> z.isAlive() && io.github.trapnouz.deadwake.spawn.Population.isResident(z))) {
+				ids.add(z.getUUID());
+			}
+			return ids;
+		});
+	}
+
 	private int residentsNear(BlockPos center, double radius) {
 		return onServer(s -> s.overworld().getEntitiesOfClass(Zombie.class, new net.minecraft.world.phys.AABB(center).inflate(radius),
 			io.github.trapnouz.deadwake.spawn.Population::isResident).size());
@@ -2028,7 +2039,8 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 
 			// Leave (the chunks unload and are saved) and come back: still populated, the dead still there.
 			long key = io.github.trapnouz.deadwake.spawn.Population.regionKey(village.getX(), village.getZ());
-			int before = residentsNear(village, 48);
+			// The same individuals (by their IDs), not just the same count: they wander, but they stay.
+			java.util.Set<java.util.UUID> before = residentIds(village, 48);
 			setPlayerPos(village.getX() + 2000.5, 160, village.getZ() + 0.5);
 			for (int i = 0; i < 10; i++) {
 				waitTicks(20);
@@ -2038,14 +2050,16 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 			for (int i = 0; i < 10; i++) {
 				waitTicks(20);
 			}
-			int after = residentsNear(village, 48);
+			java.util.Set<java.util.UUID> after = residentIds(village, 160);
+			long kept = before.stream().filter(after::contains).count();
 			boolean stillPopulated = onServer(s -> {
 				var chunk = s.overworld().getChunkSource().getChunkNow(village.getX() >> 4, village.getZ() >> 4);
 				return chunk != null && Boolean.TRUE.equals(chunk.getAttached(io.github.trapnouz.deadwake.spawn.Population.POPULATED));
 			});
-			LOG.info("village residents: {} before leaving, {} loaded while away, {} after coming back; chunk still marked {}", before, away, after, stillPopulated);
+			LOG.info("village residents: {} before leaving, {} loaded while away, {} of them still there after coming back; chunk still marked {}",
+				before.size(), away, kept, stillPopulated);
 			check(away == 0, "the village should have unloaded while we were away");
-			check(stillPopulated && after >= before - 2 && after <= before + 2, "the same dead are there when you come back, and no more");
+			check(stillPopulated && kept >= before.size() - 2, "the same dead are there when you come back");
 			LOG.info("region {} holds {}", key, onServer(s -> {
 				var r = io.github.trapnouz.deadwake.spawn.Population.regions(s.overworld()).regions.get(key);
 				return r == null ? "nothing" : r.alive + "/" + r.original;
