@@ -5,6 +5,19 @@ version; raising `version` in `gradle.properties` (with a new section below) sta
 
 Versions count 3.1, 3.2 … 3.10, then 4.0, 4.1 … 4.10, then 5.0. Versions before 3.1 used 0.x.y.
 
+## 3.7
+
+- **Three new kinds of infected**, each with its own model, skin, animations and voice:
+  - **Crawler** (from day 1): lost its legs and drags itself along on its arms, jaw hanging open. It's low, quicker than a walker, fits under one-block gaps, and grabs your ankles so you can barely move.
+  - **Runner** (from day 3): recently turned. It shrieks when it spots you, sprints and lunges. Walking won't get you away; sprinting will.
+  - **Sburg** (from day 6, rare): a huge, bloated corpse with four times the health. It heaves and spits molten bile that burns you and sets the ground on fire.
+  - The stronger the kind, the later and rarer it is. Runners and sburgs mostly come out at night. All the chances are in the settings (new **Infected Kinds** page).
+- **Weapons leave marks shaped like the weapon**, carved into the zombie's head or chest: an axe cuts a deep wedge through to the skull, a sword slashes, a mace caves the head in, a pickaxe or spear punches a hole, an arrow a small one.
+- **Broken doors fall down.** When a horde breaks a door it comes off its hinges, falls flat into the room away from them, slams down and stays on the floor. Hit it to get the door back.
+- **Days to gear up, nights to fear.** Day 1 has far fewer zombies in daylight. After dark, every zombie is quicker and hits harder until dawn.
+- **Wandering hordes** (from day 2): a big group sometimes appears together somewhere around you, near or far, and roams the area. They come for you only if they notice you. Never two in half a day, likelier the longer it's been quiet, and you hear them from their direction.
+- New commands: `/deadwake summon <crawler|runner|sburg>` and `/deadwake wanderinghorde`.
+
 ## 3.6
 
 - **Fixed: the settings screen ignoring clicks** when opened from some mod lists, such as OneConfig's on macOS. The pointer and hover effects worked, but clicking a category, switch, slider or button did nothing.

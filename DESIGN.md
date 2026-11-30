@@ -10,7 +10,7 @@ All numbers below are starting values. Every one of them goes in the config file
 
 ## 1. Zombies (vanilla zombies, modified)
 
-We keep the **vanilla Zombie** (and Husk/Drowned variants). We change its stats and behaviour with attribute modifiers and a few mixins. We don't add a new mob.
+We keep the **vanilla Zombie** (and Husk/Drowned variants) as the walker. We change its stats and behaviour with attribute modifiers and a few mixins. Three stronger kinds were added later as zombie subclasses (see section 8), so everything below applies to them too.
 
 | Change | How |
 |---|---|
@@ -128,6 +128,35 @@ State lives in a Fabric **data attachment** on the player (persistent and synced
 
 ---
 
+## 8. Infected kinds, weapon marks and wandering hordes
+
+### Kinds
+`CrawlerZombie`, `RunnerZombie` and `SburgZombie` extend `Zombie`, so tiers, injuries, noise, door pounding and hordes all work on them. Their stats are the day's walker times a per-kind multiplier (`crawler`, `runner`, `sburg` in the config). Speed multipliers are for real speed, so the stat takes the square root.
+
+| Kind | Chance per spawned zombie | Real speed | Health | Damage | Special |
+|---|---|---|---|---|---|
+| Crawler | 12% from day 1, ramping to 22% over 10 days | 1.35x | 0.6x | 0.8x | 0.7 blocks tall; a hit gives Slowness III for 2 s |
+| Runner | 6% from day 3, to 20% over 12 days | 2.4x | 0.75x | 0.9x | Shriek on spotting a target, leap goal |
+| Sburg | 2.5% from day 6, to 7% over 20 days; max one per group | 0.75x | 4x | 1.7x | Spit goal: 18-tick heave, then a molten bile projectile (4 damage, sets on fire, lights the ground if mobGriefing) |
+
+In daylight, runner and sburg chances are multiplied by 0.3. Specials never carry gear, never become drowned and never call reinforcements.
+
+**Models and skins** come from `tools/generate_zombie_models.py`. It defines each body as boxes, packs their UVs and paints 2-pixels-per-unit textures with 3D procedural noise (skin, rot, veins, clothes, blood, stumps, the sburg's glowing seams). It writes the model as JSON, which the game loads, so geometry and skin always match. Sounds come from `tools/generate_zombie_sounds.py` (formant-filtered voices, bubbling, retching, splats, a distant horde, a door crash).
+
+### Weapon marks
+On each hit to the head or torso, the server traces the blow into the part's box (in the model's own space, undoing the renderer's flip, scale and head turn) and stores a mark: part, face, position on the face, angle and weapon type (axes chop, swords slash, blunt items crush, picks/spears/tridents pierce, arrows hole). Marks are a synced, saved attachment (up to 8).
+
+The client rebuilds a marked box from half-unit voxels, removes the voxels each weapon's profile cuts away (a deep wedge, a long shallow line, a bowl, a narrow shaft) and draws the outside with the model's own skin (texture coordinates taken from the box's polygons) and the walls with layered flesh: skin edge, then bone (the skull on a head), then darker tissue. Skin next to a wound is tinted with blood. The plain box is hidden while it is marked (armour models are untouched).
+
+### Falling doors
+A broken door becomes a `FallenDoor` entity: the closed door's two halves, pivoting on the panel's bottom edge away from the zombies that pushed it (needs two clear blocks; otherwise the other way; if neither, the old splinters-and-sticks). The fall is a simulated rigid plank: gravity tips it faster and faster, then it bounces and settles. It is saved settled, and hitting it gives the door back.
+
+### Time of day
+At night, zombies get +12% real speed and +20% damage (modifiers swapped at dusk and dawn). On day 1 the daytime cap is 35% of the night cap (later days 60%).
+
+### Wandering hordes
+From day 2, checked every 10 s per player: no chance during a half-day cooldown after the last one, then 0.6 a day, rising by twice that rate per day overdue. A horde of 7–11 (growing by tier) spawns together 40–140 blocks away (uniform distance, any direction). Members share a destination 24–48 blocks on; when the group's middle reaches it, they pick the next, mostly keeping their heading. They keep normal targeting, so they notice players who come near. The player hears a distant horde from its direction and gets a rough direction and distance.
+
 ## 7. Build order
 
 | Phase | Deliverable | Status |
@@ -152,11 +181,15 @@ State lives in a Fabric **data attachment** on the player (persistent and synced
 | 17 | Medical item sounds timed to the animations | Done |
 | 18 | Two-handed, step-by-step first-person medical animations | Done |
 | 19 | Settings clicks that never arrive as events (OneConfig on macOS) are read from the window | Done |
+| 20 | Crawlers, runners and sburgs with their own models, skins, animations and sounds | Done |
+| 21 | Weapon-shaped wounds carved into heads and torsos | Done |
+| 22 | Broken doors fall flat and stay down | Done |
+| 23 | Easier days, harder nights; wandering hordes | Done |
 
 Trapdoors and fence gates are not breakable yet; zombies treat them as walls.
 
 ### How it's tested
-`./gradlew runClientGameTest` starts a real client, creates a world and runs 24 end-to-end checks, taking screenshots along the way:
+`./gradlew runClientGameTest` starts a real client, creates a world and runs 27 end-to-end checks, taking screenshots along the way:
 - tiers, daylight and the spawner rules
 - noise
 - door breaking
@@ -169,6 +202,10 @@ Trapdoors and fence gates are not breakable yet; zombies treat them as walls.
 - the death fall and flying body parts
 - wound timers, tooltips, health bars and no baby zombies
 - the settings screen by real clicks from Mod Menu and the title screen, at several GUI scales, and with click events that never arrive
+- crawler, runner and sburg stats, speeds and looks, and the sburg's spit
+- weapon marks for each kind of weapon, and that they are saved
+- the spawn mix by day and time of day, the night boost, and a wandering horde appearing together and roaming
+- broken doors falling away from the horde and staying down
 
 The door threshold was also tested on a dedicated server:
 - 10 zombies break a wooden door; 6 can't.

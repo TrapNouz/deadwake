@@ -92,6 +92,9 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 			run("weapons leave marks shaped like the weapon", this::testWeaponWounds);
 			run("stronger kinds come later and rarer; nights are harder; wandering hordes roam", this::testSpawnCurveAndHordes);
 			run("infected death rises as a zombie without duplicating gear", this::testDeathAndRise);
+			if (System.getenv("DEADWAKE_VIDEO") != null) {
+				run("video of the 3.7 features", this::recordVideo);
+			}
 		}
 
 		// Back on the title screen, with no world: the settings must work there too.
@@ -971,6 +974,165 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 		cmd("time set 1000");
 	}
 
+	// ------------------------------------------------------------------ video (only with DEADWAKE_VIDEO)
+
+	private int videoFrame;
+
+	/**
+	 * Captures frames: the game runs at a quarter speed so every frame lands on its own tick, and
+	 * played back at 20 frames a second the motion is real time.
+	 */
+	private void film(String scene, int frames, java.util.function.IntPredicate stop) {
+		for (int i = 0; i < frames; i++) {
+			this.context.takeScreenshot(String.format(java.util.Locale.ROOT, "video_%04d_%s", this.videoFrame++, scene));
+			if (stop != null && stop.test(i)) {
+				break;
+			}
+			this.context.waitTicks(1);
+		}
+	}
+
+	private void recordVideo() {
+		cmd("gamerule send_command_feedback false");
+		cmd("time set 10500");
+		cmd("gamerule advance_time false");
+		BlockPos top = stage(24, 24, 12);
+		int y = top.getY();
+		double cx = top.getX() + 0.5;
+		double cz = top.getZ() + 0.5;
+		this.context.runOnClient(mc -> { if (!mc.gui.hud.isHidden()) mc.gui.hud.toggle(); });
+
+		// 1. The new kinds coming for a villager, side on.
+		int walker = spawnFrozen(EntityTypes.ZOMBIE, cx - 4.5, y, cz - 5, 0.0F);
+		int crawler = spawnFrozen(io.github.trapnouz.deadwake.registry.ModEntities.CRAWLER, cx - 1.5, y, cz - 5, 0.0F);
+		int runner = spawnFrozen(io.github.trapnouz.deadwake.registry.ModEntities.RUNNER, cx + 1.5, y, cz - 5, 0.0F);
+		int sburg = spawnFrozen(io.github.trapnouz.deadwake.registry.ModEntities.SBURG, cx + 5.0, y, cz - 5, 0.0F);
+		cmd("gamemode spectator @a");
+		// (tp's "facing" aims from the feet, so targets are lowered by the eye height, 1.62.)
+		cmd("tp @a " + (cx + 0.3) + " " + (y + 0.1) + " " + (cz + 4) + " facing " + (cx + 0.3) + " " + (y + 1.0 - 1.62) + " " + (cz - 5));
+		waitTicks(10);
+		cmd("tick rate 5");
+		film("lineup", 20, null);
+		this.server.runOnServer(s -> {
+			ServerLevel level = s.overworld();
+			var villager = EntityTypes.VILLAGER.spawn(level, BlockPos.containing(cx + 0.3, y, cz + 10), EntitySpawnReason.COMMAND);
+			villager.setNoAi(true);
+			villager.addEffect(new net.minecraft.world.effect.MobEffectInstance(MobEffects.RESISTANCE, 6000, 9));
+			for (int id : new int[] {walker, crawler, runner}) {
+				Zombie z = (Zombie) level.getEntity(id);
+				z.setNoAi(false);
+				z.setTarget(villager);
+			}
+		});
+		film("charge", 70, null);
+
+		// 2. The sburg heaves and spits.
+		cmd("tick rate 20");
+		this.server.runOnServer(s -> {
+			ServerLevel level = s.overworld();
+			for (int id : new int[] {walker, crawler, runner}) {
+				level.getEntity(id).discard();
+			}
+			Zombie z = (Zombie) level.getEntity(sburg);
+			z.snapTo(cx + 0.3, y, cz - 5, 0.0F, 0.0F);
+			z.setNoAi(false);
+			var villager = level.getEntitiesOfClass(net.minecraft.world.entity.npc.villager.Villager.class, new AABB(top).inflate(20)).getFirst();
+			z.setTarget(villager);
+		});
+		cmd("tp @a " + (cx + 6.5) + " " + (y + 0.6) + " " + (cz - 2.5) + " facing " + (cx + 0.5) + " " + (y + 1.6 - 1.62) + " " + (cz + 0.5));
+		for (int t = 0; t < 200; t++) {
+			int windup = onServer(s -> ((io.github.trapnouz.deadwake.zombie.variant.SburgZombie) s.overworld().getEntity(sburg)).spitWindup());
+			if (windup > 0) {
+				break;
+			}
+			waitTicks(1);
+		}
+		cmd("tick rate 5");
+		film("spit", 60, null);
+		cmd("tick rate 20");
+		cmd("kill @e[type=!player,distance=..40]");
+		cmd("fill " + (top.getX() - 12) + " " + y + " " + (top.getZ() - 12) + " " + (top.getX() + 12) + " " + (y + 1) + " " + (top.getZ() + 12) + " air");
+
+		// 3. Weapon marks, first person: an axe to the head, a sword, then a mace.
+		cmd("gamemode survival @a");
+		int victim = spawnFrozen(EntityTypes.ZOMBIE, cx, y, cz - 2, 0.0F);
+		int second = spawnFrozen(io.github.trapnouz.deadwake.registry.ModEntities.RUNNER, cx + 3, y, cz - 2, 0.0F);
+		this.server.runOnServer(s -> {
+			for (int id : new int[] {victim, second}) {
+				Zombie z = (Zombie) s.overworld().getEntity(id);
+				z.getAttribute(Attributes.MAX_HEALTH).setBaseValue(400);
+				z.setHealth(400);
+			}
+		});
+		this.context.runOnClient(mc -> { if (mc.gui.hud.isHidden()) mc.gui.hud.toggle(); });
+		String[][] swings = {{"iron_axe", "0"}, {"iron_sword", "1"}, {"mace", "1"}};
+		for (String[] swing : swings) {
+			int target = swing[1].equals("0") ? victim : second;
+			double tx = swing[1].equals("0") ? cx : cx + 3;
+			cmd("tp @a " + tx + " " + y + " " + (cz - 0.1) + " facing " + tx + " " + (y + 1.72 - 1.62) + " " + (cz - 2));
+			this.server.runOnServer(s -> player(s).setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,
+				new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(Identifier.withDefaultNamespace(swing[0])))));
+			waitTicks(25);
+			this.context.runOnClient(mc -> {
+				mc.gui.hud.getChat().clearMessages(false);
+				mc.gui.toastManager().clear();
+			});
+			cmd("tick rate 5");
+			film("hit_" + swing[0], 6, null);
+			// The game's own attack, as a left click does it (with the swing in first person). The test
+			// window never grabs the mouse, so a simulated click doesn't reach it.
+			this.context.runOnClient(mc -> {
+				try {
+					var attack = net.minecraft.client.Minecraft.class.getDeclaredMethod("startAttack");
+					attack.setAccessible(true);
+					attack.invoke(mc);
+				} catch (ReflectiveOperationException e) {
+					throw new RuntimeException(e);
+				}
+			});
+			film("hit_" + swing[0], 28, null);
+			cmd("tick rate 20");
+		}
+		this.context.runOnClient(mc -> { if (!mc.gui.hud.isHidden()) mc.gui.hud.toggle(); });
+		cmd("kill @e[type=!player,distance=..40]");
+
+		// 4. A horde breaks a door, which falls in and stays down.
+		cmd("gamemode spectator @a");
+		BlockPos hut = top.offset(0, 0, 40);
+		cmd("execute positioned " + hut.getX() + " " + hut.getY() + " " + hut.getZ() + " run deadwake testdoor 12");
+		BlockPos door = hut.offset(0, 0, -5);
+		cmd("tp @a " + (door.getX() + 2.6) + " " + (door.getY() - 0.4) + " " + (door.getZ() - 2.8) + " facing " + (door.getX() + 0.5) + " "
+			+ (door.getY() + 0.7 - 1.62) + " " + (door.getZ() - 0.6));
+		for (int t = 0; t < 1400; t += 2) {
+			waitTicks(2);
+			int stage = onServer(s -> {
+				var state = s.overworld().getBlockState(door);
+				return state.getBlock() instanceof DoorBlock ? 0 : 1;
+			});
+			if (stage == 1) {
+				break;
+			}
+			if (t % 40 == 0 && t > 200) {
+				this.context.takeScreenshot(String.format(java.util.Locale.ROOT, "video_%04d_door", this.videoFrame++));
+			}
+		}
+		// The villager they came for is out of the way of the shot.
+		this.server.runOnServer(s -> {
+			for (var e : s.overworld().getEntitiesOfClass(net.minecraft.world.entity.npc.villager.Villager.class, new AABB(hut).inflate(20))) {
+				e.discard();
+			}
+		});
+		cmd("tick rate 5");
+		film("door", 50, null);
+		cmd("tick rate 20");
+		cmd("kill @e[type=!player,distance=..60]");
+		cmd("gamerule send_command_feedback true");
+		cmd("gamerule advance_time false");
+		cmd("time set 1000");
+		cmd("gamemode survival @a");
+		this.context.runOnClient(mc -> { if (mc.gui.hud.isHidden()) mc.gui.hud.toggle(); });
+	}
+
 	private void testZombieKinds() {
 		cmd("time set 1000");
 		BlockPos top = stage(24, 0, 9);
@@ -1023,7 +1185,10 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 		waitTicks(5);
 		this.context.takeScreenshot("kinds_sburg_close");
 
-		// Let them loose on a villager behind the camera: crawling, sprinting, lumbering.
+		// Let them loose on a villager behind the camera: crawling, sprinting, lumbering. The sburg
+		// would stop to spit at it, so spitting waits until its walk has been measured.
+		double spitRange = DeadwakeConfig.get().sburgSpitRange;
+		DeadwakeConfig.get().sburgSpitRange = 0;
 		this.server.runOnServer(s -> {
 			ServerLevel level = s.overworld();
 			var villager = EntityTypes.VILLAGER.spawn(level, BlockPos.containing(cx, y, cz + 8), EntitySpawnReason.COMMAND);
@@ -1056,7 +1221,10 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 		LOG.info("blocks per second: walker {}, crawler {}, runner {}, sburg {}", moved[0], moved[1], moved[2], moved[3]);
 		check(moved[2] > moved[0] * 1.3, "the runner should outpace the walker");
 		check(moved[1] > moved[0], "the crawler should be quicker than the walker");
-		check(moved[3] > 0.3 && moved[3] < moved[0], "the sburg should lumber, slower than the walker");
+		// (Its speed stat against a walker's is checked exactly above; walkers weave through the
+		// others here, so they make a poor yardstick.)
+		check(moved[3] > 0.3 && moved[3] < moved[1] && moved[3] < moved[2], "the sburg should lumber along, slower than crawlers and runners");
+		DeadwakeConfig.get().sburgSpitRange = spitRange;
 
 		// The sburg spits at a target out of reach.
 		this.server.runOnServer(s -> {

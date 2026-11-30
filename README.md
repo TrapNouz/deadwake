@@ -22,6 +22,24 @@ What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 - **No burning in daylight.** Day is still dangerous; it's just the best time to scavenge. You can turn burning back on in the config.
 - **No baby zombies.** Any zombie that would be a baby (spawned, summoned or loaded from an old save) is an adult.
 
+### Infected kinds
+[Watch and listen (15 s video)](docs/media/infected_kinds.mp4): the new kinds charging, a sburg's spit, axe, sword and mace marks, and a door coming down.
+
+Not every corpse is a slow walker. Stronger kinds come later and are rarer; runners and sburgs mostly come out at night.
+
+| Kind | From | How common | Speed | Health | Damage | What it does |
+|---|---|---|---|---|---|---|
+| **Walker** | day 1 | most of them | 1x | 1x | 1x | The ordinary dead (vanilla zombies and husks, slowed down) |
+| **Crawler** | day 1 | 12%, up to 22% by day 11 | 1.35x | 0.6x | 0.8x | Lost its legs and drags itself along on its arms. It keeps low, fits under one-block gaps, and grabs your ankles: a hit slows you right down for 2 seconds. |
+| **Runner** | day 3 | 6%, up to 20% by day 15 | 2.4x | 0.75x | 0.9x | Recently turned. It shrieks when it spots you, sprints flat out and lunges the last few blocks. A walking player can't outrun it; sprinting can. |
+| **Sburg** | day 6 | 2.5%, up to 7% by day 26; one per group at most | 0.75x | 4x | 1.7x | A huge, bloated corpse. It's hard to knock back and very hard to kill. From 4 to 16 blocks away it heaves and spits a glob of molten bile that burns you and sets the ground alight. |
+
+Speeds are real movement speed compared with the day's walker (a runner on day 1 does about 4.6 blocks a second). In daylight, runners and sburgs are a third as common. Each kind has its own model, skin, animations and voice, and they all bleed, lose limbs, carry weapon marks and break doors like any zombie.
+
+![Walker, crawler, runner and sburg](docs/screenshots/kinds_lineup.png)
+![Crawling, sprinting and lumbering after a villager](docs/screenshots/kinds_moving.png)
+![A sburg heaving up a spit](docs/screenshots/kinds_sburg_heave.png)
+
 ### Health bars
 - Mobs within 24 blocks have a rusty, blood-filled health bar. Damage you just dealt shows as a pale chunk that drains away.
 - Skulls beside the bar show how dangerous the mob is (1–5). For zombies this is the current day tier, and a zombie with the cave boost has skulls with **glowing red eyes**.
@@ -39,11 +57,20 @@ What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 - **Hard hits to an arm (5+ damage, like a sword or axe) can cut it off.** The arm drops whatever it was holding, and the zombie hits 35% weaker for each lost arm.
 - Zombies flinch when hit and get bloodier as they lose health (three blood levels).
 - **Dead zombies topple like a real body.** They fall away from the killing blow, pivoting on their feet and speeding up as they go. They hit the ground with a bounce, arms flung up then splayed out, and lie there for 4 seconds.
+- **Weapons leave marks shaped like the weapon**, carved into the head or torso where the hit landed:
+  - an **axe** cuts a deep wedge, showing the skin, then the skull, then what's inside;
+  - a **sword** leaves long, shallow slashes;
+  - a **mace**, shovel or other blunt item caves the surface in;
+  - a **pickaxe**, spear or trident punches a narrow, deep hole, and an **arrow** a small one.
+
+  The skin around each wound is stained with blood. A zombie keeps up to 8 marks; they're saved with the world.
 - **Severed heads and arms fly off with physics.** They tumble through the air leaving a blood trail, bounce off the ground and walls, settle flat, and sink away after 20 seconds.
 
 ![Falling](docs/screenshots/death_falling.png)
 ![Hitting the ground while the head bounces away](docs/screenshots/death_landed.png)
 ![The body and the head at rest](docs/screenshots/death_corpse.png)
+
+![Axe, sword, mace, pickaxe, arrow and sword marks](docs/screenshots/weapon_wounds.png)
 
 ![A zombie losing its head](docs/screenshots/zombie_decapitated.png)
 ![Both arms cut off, badly hurt](docs/screenshots/zombie_armless.png)
@@ -61,22 +88,33 @@ Speed is the zombie's speed stat: 0.21 is about 1.9 blocks a second and 0.27 abo
 
 Zombies that are already loaded update when the tier changes. A message announces each new day.
 
+**The day is for gearing up; dusk is when it turns.** On day 1 there are only about a third as many zombies by day as at night, and runners and sburgs rarely come out in daylight. After dark every zombie really moves 12% faster and hits 20% harder; it wears off at dawn.
+
 ### Fair spawning
 - No zombies spawn within 48 blocks of world spawn on day 1, 32 on day 2 and 16 on day 3.
 - Zombies spawn 24–56 blocks away, preferably behind you, in small spread-out groups.
 - They only spawn on natural ground (grass, dirt, sand, stone, snow and so on), never on your roof or floors. Out of the sky's view they need darkness, so lit tunnels and rooms stay clear.
-- Each player has a cap on nearby zombies, lower during the day (60% of the night cap).
+- Each player has a cap on nearby zombies, lower during the day (60% of the night cap, 35% on day 1).
 - Husks spawn in deserts. Vanilla zombie spawning is replaced by this spawner.
+
+### Wandering hordes
+From day 2, now and then a big group of the dead (7 or more, growing with the days) appears together somewhere around you, anywhere from 40 to 140 blocks away. It roams the area as one group, drifting from place to place. It doesn't know where you are; it comes for you only if it gets close enough to notice you.
+
+- **Fair odds:** about 0.6 a day on average, never two within half a day of each other, and the longer it has been quiet, the likelier the next one.
+- **You hear them coming:** a swell of distant groans from their direction, and a message like *"A horde is moving not far, to the north-east..."*
+
+Night hordes are separate: from day 4 one may come straight for you at nightfall.
 
 ### Doors only fall to a horde
 - **Fewer than 10 zombies can't break a wooden door.** It shakes and splinters, but holds, and heals over time.
-- **10 or more zombies:** a crack overlay grows across both halves of the door. Then it bursts apart with a crash, a shower of splinters and dropped sticks.
+- **10 or more zombies:** a crack overlay grows across both halves of the door. Then it bursts off its hinges and **falls flat into the room**, away from the horde: it tips over faster and faster, slams down with a bounce and a cloud of splinters, and stays on the floor. Hit it to pick the door back up.
 - **Iron doors need 20 zombies** and take longer.
 - Zombies that reach a door stay on it, and nearby zombies join in, but only if what they're hunting is on the other side.
 - The banging carries: zombies up to 24 blocks away come to see what the noise is.
 
 ![Door cracking under a horde](docs/screenshots/door_cracking.png)
-![The horde breaks through](docs/screenshots/door_broken.png)
+![The door coming down](docs/screenshots/door_falling.png)
+![Down, and the horde walks in](docs/screenshots/door_broken.png)
 
 ### Noise
 Idle zombies walk over to investigate noises. Sneaking halves the noise you make.
@@ -165,6 +203,8 @@ The settings screen is frosted glass in the style of OneConfig: categories and s
 | `/deadwake` | everyone | Shows the day, tier and current settings |
 | `/deadwake status` | everyone | Shows your bleeding and infection state |
 | `/deadwake horde [size]` | op | Spawns a horde near you that hunts you |
+| `/deadwake wanderinghorde` | op | Starts a wandering horde somewhere around you |
+| `/deadwake summon <crawler\|runner\|sburg>` | op | Summons one in front of you |
 | `/deadwake testdoor [zombies] [iron]` | op | Builds a hut with a villager behind a door and spawns zombies outside |
 | `/deadwake infect <incubating\|fever\|sickness\|terminal\|dying>` | op | Infects you at that stage (for testing) |
 | `/deadwake bleed` | op | Makes you bleed (for testing) |
@@ -197,6 +237,10 @@ The automated tests create a world and check:
 - the death fall and flying body parts, with screenshots
 - wound timers, tooltips, health bars and no baby zombies, with screenshots
 - the Mod Menu entry and settings screen, with screenshots
+- crawlers, runners and sburgs: their stats, speeds, looks and the sburg's spit, with screenshots
+- weapon marks for an axe, sword, mace, pickaxe and arrow, with close-ups
+- which kinds spawn on which days and times of day, the night boost, and wandering hordes appearing together and roaming
+- broken doors falling away from the horde and staying down
 
 To run the tests on a machine with no display, use Xvfb and set `DEADWAKE_HEADLESS_TEST=1` and `LIBGL_ALWAYS_SOFTWARE=1`.
 
