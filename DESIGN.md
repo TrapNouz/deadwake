@@ -151,11 +151,23 @@ The client rebuilds a marked box from half-unit voxels, removes the voxels each 
 ### Falling doors
 A broken door becomes a `FallenDoor` entity: the closed door's two halves, pivoting on the panel's bottom edge away from the zombies that pushed it (needs two clear blocks; otherwise the other way; if neither, the old splinters-and-sticks). The fall is a simulated rigid plank: gravity tips it faster and faster, then it bounces and settles. It is saved settled, and hitting it gives the door back.
 
-### Time of day
-At night, zombies get +12% real speed and +20% damage (modifiers swapped at dusk and dawn). On day 1 the daytime cap is 35% of the night cap (later days 60%).
+### Time of day (3.8)
+See section 9.
 
 ### Wandering hordes
 From day 2, checked every 10 s per player: no chance during a half-day cooldown after the last one, then 0.6 a day, rising by twice that rate per day overdue. A horde of 7–11 (growing by tier) spawns together 40–140 blocks away (uniform distance, any direction). Members share a destination 24–48 blocks on; when the group's middle reaches it, they pick the next, mostly keeping their heading. They keep normal targeting, so they notice players who come near. The player hears a distant horde from its direction and gets a rough direction and distance.
+
+## 9. Smooth days, the daily rhythm, gunfire and the day panel (3.8)
+
+`difficulty/Threat` turns the clock into numbers. The day is `clock / 24000 + 1` with its fraction; the hour is `(clock % 24000) / 1000 + 6`.
+
+- **Smooth days:** every tier field is interpolated between its tier's start day and the next tier's, by the exact day. Night hordes still begin on the first tier with a horde chance. Zombie stats are refreshed every in-game hour. `gradualDays = false` restores the steps.
+- **Daily rhythm:** `dailyRhythm` holds the share of the night limit at 06, 09, 12, 15, 18, 21, 00 and 03 (default 40/25/30/45/70/100/100/75%), interpolated linearly. The limit is `nightLimit(day) * share(hour) * (1 + noiseRaisesLimit * alarm)`, rounded. A group may spawn every `spawnIntervalTicks` at night and twice that by day, sliding with the night strength.
+- **Night strength** is 0 from 09:00 to 18:00, eases up 18→21, is 1 until 06:00 and eases down 06→09. The night speed and damage modifiers and the runner/sburg daylight factor scale with it; modifiers are refreshed in 1/20 steps.
+- **Morning thinning:** every 10 s from 06:00 to 09:00, each eligible zombie (40+ blocks from every player, not seen by any, no target, not persistent, not in a roaming horde) leaves with a chance that removes `morningThinningShare` (70%) of them by 09:00.
+- **Wandering hordes** carry their end time (`HORDE_UNTIL`, saved). Until then, `Mob#checkDespawn` is skipped for members. Every 10 s a horde with no player within 160 blocks leaves all at once, and one whose time is up loses its tags and becomes ordinary zombies. One active horde per player.
+- **Gunfire:** a mixin on `ServerLevel#playSeededSound` checks every sound's id. A non-vanilla id whose words include a shot word (shoot, shot, fire, gun, rifle, pistol, shotgun, blast...) and no quiet word (reload, dry, click, ambient, inspect...), played within 4 blocks of a player, is a shot. So is a non-vanilla projectile owned by a player whose id isn't an arrow, bolt or thrown thing. A shot is a 48-block noise, raises the alarm of every player in range by 0.12 (the alarm fades by 1 an in-game hour), and turns wandering hordes within 96 blocks toward it. Door pounding raises the alarm too.
+- **Day panel:** the server sends each player a `HudState` (tier, current limit, limit ÷ night limit, alarm) once a second when it changes. The client reads the day and time from its own clock, draws the panel (`DayHud`) and plays the new-day announcement: title fades in with its letters drawing together (650 ms), holds, then flies into the panel (900 ms), with a bell toll.
 
 ## 7. Build order
 
@@ -185,11 +197,14 @@ From day 2, checked every 10 s per player: no chance during a half-day cooldown 
 | 21 | Weapon-shaped wounds carved into heads and torsos | Done |
 | 22 | Broken doors fall flat and stay down | Done |
 | 23 | Easier days, harder nights; wandering hordes | Done |
+| 24 | Smooth days, daily rhythm, morning thinning, lasting hordes | Done |
+| 25 | Gunshots from any mod are loud and draw more | Done |
+| 26 | Day panel with the new-day announcement and threat meter | Done |
 
 Trapdoors and fence gates are not breakable yet; zombies treat them as walls.
 
 ### How it's tested
-`./gradlew runClientGameTest` starts a real client, creates a world and runs 27 end-to-end checks, taking screenshots along the way:
+`./gradlew runClientGameTest` starts a real client, creates a world and runs 30 end-to-end checks, taking screenshots along the way:
 - tiers, daylight and the spawner rules
 - noise
 - door breaking
@@ -206,6 +221,8 @@ Trapdoors and fence gates are not breakable yet; zombies treat them as walls.
 - weapon marks for each kind of weapon, and that they are saved
 - the spawn mix by day and time of day, the night boost, and a wandering horde appearing together and roaming
 - broken doors falling away from the horde and staying down
+- the smooth day growth, the daily rhythm, morning thinning and lasting wandering hordes
+- gunshots from any mod and the day panel
 
 The door threshold was also tested on a dedicated server:
 - 10 zombies break a wooden door; 6 can't.

@@ -162,5 +162,13 @@
       "deadwake:block/door_fall_2",
       "deadwake:block/door_fall_3"
     ]
+  },
+  "event.new_day": {
+    "subtitle": "subtitles.deadwake.event.new_day",
+    "sounds": [
+      "deadwake:event/new_day_1",
+      "deadwake:event/new_day_2",
+      "deadwake:event/new_day_3"
+    ]
   }
 }

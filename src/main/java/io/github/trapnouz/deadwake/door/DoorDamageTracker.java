@@ -104,8 +104,8 @@ public final class DoorDamageTracker {
 
 			if (active) {
 				// The banging carries: it draws more of them in.
-				io.github.trapnouz.deadwake.noise.NoiseSystem.makeNoise(level, net.minecraft.world.phys.Vec3.atCenterOf(pos),
-					config.doorPoundingNoiseRadius);
+				io.github.trapnouz.deadwake.noise.NoiseSystem.loudNoise(level, net.minecraft.world.phys.Vec3.atCenterOf(pos),
+					config.doorPoundingNoiseRadius, 0.03);
 				int pushing = countPushing(level, pos, door, config.doorPressRadius);
 				if (pushing >= minZombies) {
 					door.damage += pushing;

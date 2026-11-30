@@ -20,4 +20,14 @@ public abstract class MobMixin {
 			ci.cancel();
 		}
 	}
+
+	/** A wandering horde that is still roaming doesn't fade away zombie by zombie. */
+	@Inject(method = "checkDespawn", at = @At("HEAD"), cancellable = true)
+	private void deadwake$hordeStaysTogether(CallbackInfo ci) {
+		if ((Object) this instanceof net.minecraft.world.entity.monster.zombie.Zombie zombie
+			&& io.github.trapnouz.deadwake.spawn.WanderingHordes.keepsTogether(zombie)
+			&& zombie.level().getDifficulty() != net.minecraft.world.Difficulty.PEACEFUL) {
+			ci.cancel();
+		}
+	}
 }

@@ -75,7 +75,20 @@ Speeds are real movement speed compared with the day's walker (a runner on day 1
 ![A zombie losing its head](docs/screenshots/zombie_decapitated.png)
 ![Both arms cut off, badly hurt](docs/screenshots/zombie_armless.png)
 
+### The day panel
+A small panel in the top-left corner shows the **day**, the **time** and a **threat meter**: how many zombies may be around you right now compared with a full night (*Calm*, *Uneasy*, *Danger*, *Deadly*). It pulses red while gunfire or other noise has stirred them up.
+
+When a new day starts, a bell tolls and **DAY 7** draws together in the middle of the screen with the day's line underneath, then shrinks and flies into the panel. A day that starts a harder tier comes up in red. Both can be turned off in the settings.
+
+[Watch it (11 s video)](docs/media/day_panel.mp4).
+
+![The panel in the morning](docs/screenshots/hud_day_morning.png)
+![At night](docs/screenshots/hud_day_night.png)
+![A new day](docs/screenshots/hud_new_day.png)
+
 ### Difficulty that rises by day
+The tier table gives the numbers on each tier's first day. **In between, everything grows smoothly**, a little every in-game hour: day 6 is halfway between day 4 and day 8, not stuck at day 4's numbers. (Turn off *Gradual Days* for the old steps.)
+
 | Tier | Days | Speed | Health | Damage | Max near you | Group size | Bite chance | Night horde |
 |---|---|---|---|---|---|---|---|---|
 | 1 | 1–3 | 0.21 | 20 | 4 | 10 | 1–3 | 6% | none |
@@ -86,15 +99,34 @@ Speeds are real movement speed compared with the day's walker (a runner on day 1
 
 Speed is the zombie's speed stat: 0.21 is about 1.9 blocks a second and 0.27 about 3.2. You walk at 4.3 and sprint at 5.6.
 
-Zombies that are already loaded update when the tier changes. A message announces each new day.
+Zombies already out in the world keep up as the numbers change.
 
-**The day is for gearing up; dusk is when it turns.** On day 1 there are only about a third as many zombies by day as at night, and runners and sburgs rarely come out in daylight. After dark every zombie really moves 12% faster and hits 20% harder; it wears off at dawn.
+### The time of day
+The day is for gearing up; dusk is when it turns. The time of day sets **how many zombies may be around you**, as a share of that day's night limit, sliding smoothly between these marks:
+
+| Time | 06:00 | 09:00 | 12:00 | 15:00 | 18:00 | 21:00 | 00:00 | 03:00 |
+|---|---|---|---|---|---|---|---|---|
+| Share | 40% | **25%** | **30%** | 45% | 70% | 100% | 100% | 75% |
+
+Which comes to, at most, around you at once:
+
+| Day | 06:00 | 09:00 | 12:00 | 15:00 | 18:00 | 21:00 | 00:00 | 03:00 |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 4 | 3 | 3 | 5 | 7 | 11 | 11 | 8 |
+| 4 | 5 | 3 | 4 | 6 | 9 | 13 | 14 | 10 |
+| 10 | 7 | 4 | 5 | 8 | 12 | 18 | 18 | 13 |
+| 20 | 9 | 6 | 7 | 10 | 16 | 22 | 22 | 17 |
+| 30+ | 10 | 7 | 8 | 12 | 18 | 26 | 26 | 20 |
+
+- It's a ceiling: below it, a new group can arrive every 10 seconds by day and every 5 at night, so evenings build up instead of filling at once. Zombies already there don't vanish when it drops.
+- **Night is harder:** every zombie really moves 12% faster and hits 20% harder. It fades in from 18:00 to 21:00 and out from 06:00 to 09:00. Runners and sburgs follow the same fade: only 30% as common in full daylight.
+- **Morning thinning:** between 06:00 and 09:00, the night's stragglers drift off. Zombies 40+ blocks from everyone, that nobody can see and that aren't hunting anyone may leave; about 70% of them are gone by 09:00. Ones near you or after you stay.
 
 ### Fair spawning
 - No zombies spawn within 48 blocks of world spawn on day 1, 32 on day 2 and 16 on day 3.
 - Zombies spawn 24–56 blocks away, preferably behind you, in small spread-out groups.
 - They only spawn on natural ground (grass, dirt, sand, stone, snow and so on), never on your roof or floors. Out of the sky's view they need darkness, so lit tunnels and rooms stay clear.
-- Each player has a cap on nearby zombies, lower during the day (60% of the night cap, 35% on day 1).
+- Each player has a limit on nearby zombies (within 64 blocks), set by the day and the time of day (see above), and raised by noise.
 - Husks spawn in deserts. Vanilla zombie spawning is replaced by this spawner.
 
 ### Wandering hordes
@@ -102,6 +134,8 @@ From day 2, now and then a big group of the dead (7 or more, growing with the da
 
 - **Fair odds:** about 0.6 a day on average, never two within half a day of each other, and the longer it has been quiet, the likelier the next one.
 - **You hear them coming:** a swell of distant groans from their direction, and a message like *"A horde is moving not far, to the north-east..."*
+- **It lasts:** a horde roams together for 12 in-game hours (10 real minutes) without fading away, then breaks up into ordinary zombies. Only one at a time near each player.
+- **Gunfire pulls it in:** a shot within 96 blocks of a wandering horde turns it toward the sound.
 
 Night hordes are separate: from day 4 one may come straight for you at nightfall.
 
@@ -119,6 +153,8 @@ Night hordes are separate: from day 4 one may come straight for you at nightfall
 ### Noise
 Idle zombies walk over to investigate noises. Sneaking halves the noise you make.
 
+**Gunshots from any mod's guns are very loud.** Deadwake recognises them without knowing the mod: a shot sound from a mod (*rifle.shoot*, *gunshot*, *pistol_fire*... but not reloads or dry clicks), or a bullet entity fired by a player. Every idle zombie within 48 blocks comes to look, a nearby wandering horde turns toward it, and **noise raises the limit of zombies around you** by up to 50% for about an in-game hour (the meter pulses red). Shooting solves the problem in front of you, but brings the next one.
+
 | Noise | Heard from |
 |---|---|
 | Sprinting | 12 blocks |
@@ -126,6 +162,7 @@ Idle zombies walk over to investigate noises. Sneaking halves the noise you make
 | Breaking a block | 14 blocks |
 | Fighting | 16 blocks |
 | Zombies pounding on a door | 24 blocks |
+| **Gunshots (any mod)** | **48 blocks** |
 
 ### Wounds and infection
 Each zombie hit can leave a wound. Armour lowers the odds.
@@ -241,6 +278,10 @@ The automated tests create a world and check:
 - weapon marks for an axe, sword, mace, pickaxe and arrow, with close-ups
 - which kinds spawn on which days and times of day, the night boost, and wandering hordes appearing together and roaming
 - broken doors falling away from the horde and staying down
+- the smooth growth between tier days, the daily rhythm for day 1 and day 10, and the night boost fading in at dusk
+- morning thinning (only far, unseen, idle zombies) and wandering hordes that don't fade away and then break up
+- gun sounds and bullets from any mod being recognised, heard 40 blocks away, and raising the limit
+- the day panel and the new day announcement, with screenshots
 
 To run the tests on a machine with no display, use Xvfb and set `DEADWAKE_HEADLESS_TEST=1` and `LIBGL_ALWAYS_SOFTWARE=1`.
 

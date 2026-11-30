@@ -46,6 +46,7 @@ public class Deadwake implements ModInitializer {
 		io.github.trapnouz.deadwake.zombie.ZombieInjuries.init();
 		io.github.trapnouz.deadwake.zombie.WoundMarks.init();
 		io.github.trapnouz.deadwake.spawn.WanderingHordes.init();
+		io.github.trapnouz.deadwake.difficulty.HudState.init();
 		io.github.trapnouz.deadwake.zombie.CaveZombies.init();
 		MedicalLoot.init();
 
@@ -60,7 +61,9 @@ public class Deadwake implements ModInitializer {
 		}
 
 		ServerEntityEvents.ENTITY_LOAD.register(ZombieTweaks::onEntityLoad);
+		ServerEntityEvents.ENTITY_LOAD.register(io.github.trapnouz.deadwake.noise.Gunfire::onEntityLoad);
 		ServerTickEvents.END_SERVER_TICK.register(DayTracker::onServerTick);
+		ServerTickEvents.END_SERVER_TICK.register(io.github.trapnouz.deadwake.difficulty.HudState::onServerTick);
 		ServerTickEvents.END_SERVER_TICK.register(InfectionManager::onServerTick);
 		ServerTickEvents.END_SERVER_TICK.register(io.github.trapnouz.deadwake.infection.Reanimation::onServerTickEnd);
 		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, baseDamage, damageTaken, blocked) -> {
@@ -78,6 +81,7 @@ public class Deadwake implements ModInitializer {
 			io.github.trapnouz.deadwake.zombie.CaveZombies.onLevelTick(level);
 			HordeEvents.onLevelTick(level);
 			io.github.trapnouz.deadwake.spawn.WanderingHordes.onLevelTick(level);
+			io.github.trapnouz.deadwake.spawn.MorningThinning.onLevelTick(level);
 			DoorDamageTracker.onLevelTick(level);
 		});
 		ServerTickEvents.END_SERVER_TICK.register(NoiseSystem::onServerTick);
@@ -90,6 +94,8 @@ public class Deadwake implements ModInitializer {
 			DayTracker.reset();
 			HordeEvents.reset();
 			io.github.trapnouz.deadwake.spawn.WanderingHordes.clear();
+			io.github.trapnouz.deadwake.noise.Gunfire.clear();
+			ZombieSpawner.clear();
 			DoorDamageTracker.clear();
 		});
 		CommandRegistrationCallback.EVENT.register((dispatcher, context, selection) -> DeadwakeCommand.register(dispatcher));

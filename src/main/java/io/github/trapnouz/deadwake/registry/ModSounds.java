@@ -32,6 +32,7 @@ public final class ModSounds {
 	public static final Holder<SoundEvent> SBURG_SPLAT = register("entity.sburg.splat");
 	public static final Holder<SoundEvent> HORDE_DISTANT = register("event.horde.distant");
 	public static final Holder<SoundEvent> DOOR_FALL = register("block.door.fall");
+	public static final Holder<SoundEvent> NEW_DAY = register("event.new_day");
 	/** Given to the medical items as their eating/drinking sound, which the timed sounds replace. */
 	public static final Holder<SoundEvent> SILENT = register("item.medical.silent");
 

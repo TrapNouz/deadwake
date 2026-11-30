@@ -37,8 +37,6 @@ public class DeadwakeConfig {
 	public int capCheckRadius = 64;
 	public int minSpawnDistance = 24;
 	public int maxSpawnDistance = 56;
-	/** Fraction of the night cap used during the day. */
-	public double daytimeCapMultiplier = 0.6;
 	/** Spawn safe-zone radius around world spawn, indexed by day (day 1 = first entry). Days past the end use 0. */
 	public List<Integer> spawnSafeZoneByDay = new ArrayList<>(List.of(48, 32, 16));
 
@@ -58,6 +56,10 @@ public class DeadwakeConfig {
 	public boolean noBabyZombies = true;
 	/** Health bars with a danger rating over mobs (client side). */
 	public boolean healthBars = true;
+	/** A small panel in the corner with the day, the time and how dangerous it is now (client side). */
+	public boolean dayHud = true;
+	/** A new day is announced in the middle of the screen, then flies into the corner panel (client side). */
+	public boolean newDayAnimation = true;
 	/** How far away health bars show, in blocks. */
 	public double healthBarRange = 24.0;
 	/** Show bars on passive animals only after they've been hurt. */
@@ -131,14 +133,30 @@ public class DeadwakeConfig {
 	/** A crawler that hits you grabs your ankles and slows you this long. */
 	public int crawlerGrabTicks = 40;
 
-	// --- Time of day: the day is for scavenging, dusk is when it turns ---
-	/** At night zombies move this much faster (real speed) and hit this much harder. */
+	// --- Days and the time of day ---
+	/** Stats grow smoothly between the tier days (false: they jump on each tier's first day). */
+	public boolean gradualDays = true;
+	/**
+	 * The daily rhythm: how many zombies may be around you, as a share of that day's night limit,
+	 * at 06:00, 09:00, 12:00, 15:00, 18:00, 21:00, 00:00 and 03:00. It slides smoothly in between.
+	 */
+	public List<Double> dailyRhythm = new ArrayList<>(List.of(0.40, 0.25, 0.30, 0.45, 0.70, 1.0, 1.0, 0.75));
+	/** At night (fading in from 18:00 to 21:00 and out from 06:00 to 09:00) zombies really move this much faster and hit this much harder. */
 	public double nightSpeedMultiplier = 1.12;
 	public double nightDamageMultiplier = 1.2;
-	/** In daylight, runners and sburgs spawn this much less often. */
+	/** In full daylight, runners and sburgs are this much as common as at night. */
 	public double daylightSpecialChanceMultiplier = 0.3;
-	/** On day 1, the daytime cap is this fraction of the night cap (later days use daytimeCapMultiplier). */
-	public double firstDayDaytimeCapMultiplier = 0.35;
+	/** Between 06:00 and 09:00, far, unseen, idle zombies drift away: this share of them is gone by 09:00. */
+	public boolean morningThinning = true;
+	public double morningThinningShare = 0.7;
+
+	// --- Loud noises (gunfire from any mod, explosions) ---
+	/** Gunshots from any mod's guns: zombies hear them from this far. */
+	public double gunshotNoiseRadius = 48.0;
+	/** Lots of noise near you raises the limit of zombies around you by up to this much, for about an in-game hour. */
+	public double noiseRaisesLimit = 0.5;
+	/** Gunfire pulls a wandering horde within this range toward it. */
+	public double gunshotHordeRange = 96.0;
 
 	// --- Wandering hordes: a big group appears somewhere in the area and roams it ---
 	public boolean wanderingHordes = true;
@@ -147,6 +165,8 @@ public class DeadwakeConfig {
 	public double wanderingHordesPerDay = 0.6;
 	/** Never two within this many ticks of each other for the same player (half a day). */
 	public int wanderingHordeCooldownTicks = 12000;
+	/** How long a wandering horde roams together before it breaks up (half a day). */
+	public int wanderingHordeLifetimeTicks = 12000;
 	public int wanderingHordeMinDistance = 40;
 	public int wanderingHordeMaxDistance = 140;
 
@@ -160,7 +180,7 @@ public class DeadwakeConfig {
 	public List<Tier> tiers = defaultTiers();
 
 	/** Bumped when default numbers change, so old config files can be upgraded once. */
-	public static final int CURRENT_VERSION = 2;
+	public static final int CURRENT_VERSION = 3;
 	/** The config format version this file was written with (0 = before versioning). */
 	public int configVersion = 0;
 
@@ -335,6 +355,9 @@ public class DeadwakeConfig {
 				Deadwake.LOGGER.info("Kept your customised difficulty tiers in deadwake.json; the new defaults raise day 1 zombie speed to 0.21");
 			}
 		}
+		if (configVersion < 3) {
+			Deadwake.LOGGER.info("deadwake.json: the day and night zombie limits are now a smooth daily rhythm (dailyRhythm)");
+		}
 		configVersion = CURRENT_VERSION;
 	}
 
@@ -369,6 +392,14 @@ public class DeadwakeConfig {
 		}
 		wanderingHordeMaxDistance = Math.max(wanderingHordeMaxDistance, wanderingHordeMinDistance + 1);
 		wanderingHordeCooldownTicks = Math.max(0, wanderingHordeCooldownTicks);
+		wanderingHordeLifetimeTicks = Math.max(1200, wanderingHordeLifetimeTicks);
+		List<Double> rhythm = new DeadwakeConfig().dailyRhythm;
+		if (dailyRhythm == null || dailyRhythm.size() != 8) {
+			dailyRhythm = rhythm;
+		}
+		dailyRhythm.replaceAll(v -> v == null ? 1.0 : Math.clamp(v, 0.0, 2.0));
+		morningThinningShare = Math.clamp(morningThinningShare, 0.0, 1.0);
+		noiseRaisesLimit = Math.max(0.0, noiseRaisesLimit);
 		sburgSpitCooldownTicks = Math.max(10, sburgSpitCooldownTicks);
 		spawnIntervalTicks = Math.max(20, spawnIntervalTicks);
 		bleedDamageInterval = Math.max(20, bleedDamageInterval);

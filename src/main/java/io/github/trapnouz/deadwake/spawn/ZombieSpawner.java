@@ -41,22 +41,31 @@ public final class ZombieSpawner {
 	private ZombieSpawner() {
 	}
 
+	/** When each player last had a group spawn near them (game time). */
+	private static final java.util.Map<java.util.UUID, Long> LAST_SPAWN = new java.util.HashMap<>();
+
 	public static void onLevelTick(ServerLevel level) {
 		DeadwakeConfig config = DeadwakeConfig.get();
 		if (level.dimension() != Level.OVERWORLD
-			|| level.getGameTime() % config.spawnIntervalTicks != 0
+			|| level.getGameTime() % 20 != 0
 			|| level.getDifficulty() == Difficulty.PEACEFUL
 			|| !level.getGameRules().get(GameRules.SPAWN_MOBS)) {
 			return;
 		}
 		DeadwakeConfig.Tier tier = DayTracker.getTier(level.getServer());
+		long clock = level.getServer().overworld().getOverworldClockTime();
+		// A new group at most every 5 seconds at night, every 10 by day: evenings build up.
+		int interval = io.github.trapnouz.deadwake.difficulty.Threat.spawnInterval(io.github.trapnouz.deadwake.difficulty.Threat.hour(clock));
+		long now = level.getGameTime();
 		for (ServerPlayer player : List.copyOf(level.players())) {
 			if (player.isSpectator()) {
 				continue;
 			}
-			// Daylight is the time to gear up: fewer of them, and on the first day far fewer.
-			double daytime = DayTracker.getDay(level.getServer()) <= 1 ? config.firstDayDaytimeCapMultiplier : config.daytimeCapMultiplier;
-			int cap = level.isDarkOutside() ? tier.capPerPlayer : (int) Math.round(tier.capPerPlayer * daytime);
+			Long last = LAST_SPAWN.get(player.getUUID());
+			if (last != null && now - last < interval && now >= last) {
+				continue;
+			}
+			int cap = limitFor(player);
 			int nearby = countZombies(level, player.position(), config.capCheckRadius);
 			if (nearby >= cap) {
 				continue;
@@ -69,8 +78,23 @@ public final class ZombieSpawner {
 				: findSpawnPos(level, player, config.minSpawnDistance, config.maxSpawnDistance, true);
 			if (center != null) {
 				spawnGroup(level, center, groupSize, false, config.minSpawnDistance);
+				LAST_SPAWN.put(player.getUUID(), now);
 			}
 		}
+	}
+
+	/**
+	 * The most zombies that may be around a player right now: the day's night limit, times the daily
+	 * rhythm's share for this hour, raised for a while by loud noise near them.
+	 */
+	public static int limitFor(ServerPlayer player) {
+		long clock = player.level().getServer().overworld().getOverworldClockTime();
+		double raise = 1.0 + DeadwakeConfig.get().noiseRaisesLimit * io.github.trapnouz.deadwake.noise.NoiseSystem.alarm(player);
+		return (int) Math.floor(io.github.trapnouz.deadwake.difficulty.Threat.limit(clock) * raise + 0.5);
+	}
+
+	public static void clear() {
+		LAST_SPAWN.clear();
 	}
 
 	public static int countZombies(ServerLevel level, Vec3 center, double radius) {
@@ -128,7 +152,9 @@ public final class ZombieSpawner {
 	public static ZombieKind pickKind(ServerLevel level, RandomSource random, boolean noSburg) {
 		DeadwakeConfig config = DeadwakeConfig.get();
 		long day = DayTracker.getDay(level.getServer());
-		double daylight = level.isDarkOutside() ? 1.0 : config.daylightSpecialChanceMultiplier;
+		// Runners and sburgs come out as night falls, and go back as it ends.
+		double night = DayTracker.nightStrength(level.getServer());
+		double daylight = config.daylightSpecialChanceMultiplier + (1.0 - config.daylightSpecialChanceMultiplier) * night;
 		double roll = random.nextDouble();
 		double sburg = noSburg ? 0.0 : config.sburg.chanceOn(day) * daylight;
 		if (roll < sburg) {

@@ -214,6 +214,27 @@ def door_fall(rng):
     return finish(out, -2)
 
 
+def new_day(rng):
+    """A new day: one deep, far-off bell toll over a low wind, with a faint groan in the distance."""
+    dur = 3.2
+    n = int(dur * SR)
+    x = np.arange(n) / SR
+    out = np.zeros(n)
+    f = rng.uniform(98, 104)
+    # A struck bell: inharmonic partials, the higher ones dying away faster.
+    for ratio, gain, decay in ((0.5, 0.6, 2.4), (1.0, 1.0, 1.8), (1.19, 0.5, 1.3), (1.5, 0.35, 1.0), (2.0, 0.4, 0.8), (2.74, 0.2, 0.5)):
+        out += gain * np.sin(2 * np.pi * f * ratio * x + rng.uniform(0, 6.28)) * np.exp(-x / decay)
+    out *= np.minimum(1, x / 0.004)
+    strike = band(noise(rng, 0.05), 800, 5000) * env(int(0.05 * SR), 0.001, 0.01)
+    place(out, strike * 0.4, 0.0)
+    wind = band(noise(rng, dur), 80, 500) * (0.5 + 0.5 * np.sin(2 * np.pi * 0.3 * x)) * 0.25
+    out += wind * np.minimum(1, x / 0.6) * np.minimum(1, (dur - x) / 0.8)
+    groan = formants(glottal(rng, 1.4, np.linspace(95, 70, int(1.4 * SR)), 0.05, 0.5), [(480, 250, 1.0), (900, 300, 0.5)])
+    groan = band(groan * env(len(groan), 0.4, 0.8, 0.2, 0.4), 100, 1200) * 0.12
+    place(out, groan, 1.4)
+    return finish(reverb(out, 1.8, 0.4, rng)[:n], -4)
+
+
 SOUNDS = {
     "entity.crawler.ambient": (crawler_ambient, "entity/crawler/ambient"),
     "entity.crawler.drag": (crawler_drag, "entity/crawler/drag"),
@@ -224,6 +245,7 @@ SOUNDS = {
     "entity.sburg.splat": (sburg_splat, "entity/sburg/splat"),
     "event.horde.distant": (horde_distant, "event/horde_distant"),
     "block.door.fall": (door_fall, "block/door_fall"),
+    "event.new_day": (new_day, "event/new_day"),
 }
 
 

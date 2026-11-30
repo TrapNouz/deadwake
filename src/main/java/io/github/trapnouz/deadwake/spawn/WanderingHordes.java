@@ -45,6 +45,12 @@ public final class WanderingHordes {
 	public static final AttachmentType<Integer> HORDE = AttachmentRegistry.<Integer>builder()
 		.persistent(Codec.INT)
 		.buildAndRegister(Deadwake.id("wandering_horde"));
+	/** When the zombie's horde breaks up (game time; saved with it). */
+	public static final AttachmentType<Long> HORDE_UNTIL = AttachmentRegistry.<Long>builder()
+		.persistent(Codec.LONG)
+		.buildAndRegister(Deadwake.id("wandering_horde_until"));
+	/** If every player is this far from a horde, the whole horde leaves at once. */
+	private static final double LEAVE_DISTANCE = 160.0;
 
 	private static final int CHECK_INTERVAL = 200;
 
@@ -52,9 +58,12 @@ public final class WanderingHordes {
 	public static final class Horde {
 		public Vec3 destination;
 		public long lastMoved;
+		public long until;
+		public @Nullable UUID player;
 
-		Horde(Vec3 destination) {
+		Horde(Vec3 destination, long until) {
 			this.destination = destination;
+			this.until = until;
 		}
 	}
 
@@ -70,6 +79,9 @@ public final class WanderingHordes {
 	}
 
 	public static void onLevelTick(ServerLevel level) {
+		if (level.dimension() == Level.OVERWORLD && level.getGameTime() % CHECK_INTERVAL == 100) {
+			upkeep(level);
+		}
 		DeadwakeConfig config = DeadwakeConfig.get();
 		if (level.dimension() != Level.OVERWORLD || level.getGameTime() % CHECK_INTERVAL != 0 || !config.wanderingHordes
 			|| level.getDifficulty() == Difficulty.PEACEFUL || !level.getGameRules().get(GameRules.SPAWN_MOBS)
@@ -82,6 +94,10 @@ public final class WanderingHordes {
 				continue;
 			}
 			long last = LAST_HORDE.computeIfAbsent(player.getUUID(), id -> now);
+			// One at a time: never while this player's last one is still roaming.
+			if (hasActiveHorde(player, now)) {
+				continue;
+			}
 			if (level.getRandom().nextDouble() < chance(now - last, config)) {
 				spawn(level, player, level.getRandom());
 			}
@@ -119,9 +135,13 @@ public final class WanderingHordes {
 			return 0;
 		}
 		int id = nextId++;
-		HORDES.put(id, new Horde(pickDestination(level, Vec3.atBottomCenterOf(center), random, null)));
+		long until = level.getGameTime() + config.wanderingHordeLifetimeTicks;
+		Horde group = new Horde(pickDestination(level, Vec3.atBottomCenterOf(center), random, null), until);
+		group.player = player.getUUID();
+		HORDES.put(id, group);
 		for (Zombie zombie : horde) {
 			zombie.setAttached(HORDE, id);
+			zombie.setAttached(HORDE_UNTIL, until);
 		}
 		LAST_HORDE.put(player.getUUID(), level.getGameTime());
 		warn(player, Vec3.atCenterOf(center), horde.size());
@@ -168,7 +188,71 @@ public final class WanderingHordes {
 			return null;
 		}
 		nextId = Math.max(nextId, id + 1);
-		return HORDES.computeIfAbsent(id, k -> new Horde(pickDestination(level, zombie.position(), zombie.getRandom(), null)));
+		long until = zombie.getAttachedOrElse(HORDE_UNTIL, level.getGameTime() + DeadwakeConfig.get().wanderingHordeLifetimeTicks);
+		if (level.getGameTime() >= until) {
+			return null;
+		}
+		return HORDES.computeIfAbsent(id, k -> new Horde(pickDestination(level, zombie.position(), zombie.getRandom(), null), until));
+	}
+
+	/** Whether this zombie is in a horde that is still roaming (and so mustn't fade away). */
+	public static boolean keepsTogether(Zombie zombie) {
+		Long until = zombie.getAttached(HORDE_UNTIL);
+		return until != null && zombie.getAttached(HORDE) != null && zombie.level().getGameTime() < until;
+	}
+
+	private static boolean hasActiveHorde(ServerPlayer player, long now) {
+		for (Horde horde : HORDES.values()) {
+			if (player.getUUID().equals(horde.player) && now < horde.until) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Every so often: a horde nobody is anywhere near leaves all together, and a horde whose time is
+	 * up breaks up (its members become ordinary zombies and drift off like any other).
+	 */
+	public static void upkeep(ServerLevel level) {
+		long now = level.getGameTime();
+		Map<Integer, List<Zombie>> members = new HashMap<>();
+		for (Zombie zombie : level.getEntities(net.minecraft.world.level.entity.EntityTypeTest.forClass(Zombie.class), z -> z.getAttached(HORDE) != null)) {
+			members.computeIfAbsent(zombie.getAttached(HORDE), k -> new java.util.ArrayList<>()).add(zombie);
+		}
+		for (Map.Entry<Integer, List<Zombie>> entry : members.entrySet()) {
+			List<Zombie> group = entry.getValue();
+			long until = group.getFirst().getAttachedOrElse(HORDE_UNTIL, 0L);
+			if (now >= until) {
+				for (Zombie zombie : group) {
+					zombie.removeAttached(HORDE);
+					zombie.removeAttached(HORDE_UNTIL);
+				}
+				HORDES.remove(entry.getKey());
+				continue;
+			}
+			Vec3 middle = Vec3.ZERO;
+			for (Zombie zombie : group) {
+				middle = middle.add(zombie.position());
+			}
+			middle = middle.scale(1.0 / group.size());
+			if (level.getNearestPlayer(middle.x, middle.y, middle.z, LEAVE_DISTANCE, false) == null) {
+				group.forEach(Zombie::discard);
+				HORDES.remove(entry.getKey());
+			}
+		}
+		HORDES.values().removeIf(horde -> now >= horde.until);
+	}
+
+	/** A loud noise (gunfire) pulls any wandering horde within {@code range} toward it. */
+	public static void attract(ServerLevel level, Vec3 at, double range) {
+		for (Zombie zombie : level.getEntitiesOfClass(Zombie.class, new AABB(BlockPos.containing(at)).inflate(range), WanderingHordes::keepsTogether)) {
+			Horde horde = hordeOf(zombie);
+			if (horde != null) {
+				horde.destination = at;
+				horde.lastMoved = level.getGameTime();
+			}
+		}
 	}
 
 	/**

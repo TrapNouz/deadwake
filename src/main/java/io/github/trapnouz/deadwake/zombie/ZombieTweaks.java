@@ -46,7 +46,7 @@ public final class ZombieTweaks {
 	public static void onEntityLoad(Entity entity, ServerLevel level) {
 		if (isAffected(entity)) {
 			apply((Zombie) entity, DayTracker.getTier(level.getServer()));
-			applyNight((Zombie) entity, DayTracker.isNight(level.getServer()));
+			applyNight((Zombie) entity, DayTracker.nightStrength(level.getServer()));
 		}
 	}
 
@@ -73,14 +73,17 @@ public final class ZombieTweaks {
 		}
 	}
 
-	/** After dark every zombie is a little quicker and hits a little harder. */
-	public static void applyNight(Zombie zombie, boolean night) {
+	/**
+	 * After dark every zombie is a little quicker and hits a little harder; {@code night} runs from 0
+	 * (daylight) to 1 (night), fading in at dusk and out at dawn.
+	 */
+	public static void applyNight(Zombie zombie, double night) {
 		DeadwakeConfig config = DeadwakeConfig.get();
+		double speed = 1.0 + (config.nightSpeedMultiplier - 1.0) * night;
 		if (!(zombie instanceof Drowned)) {
-			set(zombie, Attributes.MOVEMENT_SPEED, NIGHT_SPEED_ID, night ? Math.sqrt(config.nightSpeedMultiplier) - 1.0 : 0.0,
-				AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
+			set(zombie, Attributes.MOVEMENT_SPEED, NIGHT_SPEED_ID, Math.sqrt(speed) - 1.0, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
 		}
-		set(zombie, Attributes.ATTACK_DAMAGE, NIGHT_DAMAGE_ID, night ? config.nightDamageMultiplier - 1.0 : 0.0,
+		set(zombie, Attributes.ATTACK_DAMAGE, NIGHT_DAMAGE_ID, (config.nightDamageMultiplier - 1.0) * night,
 			AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
 	}
 
@@ -104,7 +107,7 @@ public final class ZombieTweaks {
 	/** Re-applies the current tier to every loaded zombie (called when the tier changes). */
 	public static void refreshAll(MinecraftServer server) {
 		DeadwakeConfig.Tier tier = DayTracker.getTier(server);
-		boolean night = DayTracker.isNight(server);
+		double night = DayTracker.nightStrength(server);
 		for (ServerLevel level : server.getAllLevels()) {
 			for (Zombie zombie : level.getEntities(EntityTypeTest.forClass(Zombie.class), ZombieTweaks::isAffected)) {
 				apply(zombie, tier);

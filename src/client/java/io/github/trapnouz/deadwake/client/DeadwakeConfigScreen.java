@@ -123,8 +123,19 @@ public class DeadwakeConfigScreen extends Screen {
 		zombies.add(slider("severMinDamage", 1, 20, 1, () -> c.severMinDamage, v -> c.severMinDamage = v, d.severMinDamage, v -> fmt("%.0f dmg", v)));
 		zombies.add(slider("headDropChance", 0, 1, 0.01, () -> c.headDropChance, v -> c.headDropChance = v, d.headDropChance, DeadwakeConfigScreen::pct));
 		zombies.add(toggle("weaponWounds", () -> c.weaponWounds, v -> c.weaponWounds = v, d.weaponWounds));
-		zombies.add(slider("nightSpeedMultiplier", 1, 2, 0.01, () -> c.nightSpeedMultiplier, v -> c.nightSpeedMultiplier = v, d.nightSpeedMultiplier, DeadwakeConfigScreen::times2));
-		zombies.add(slider("nightDamageMultiplier", 1, 3, 0.05, () -> c.nightDamageMultiplier, v -> c.nightDamageMultiplier = v, d.nightDamageMultiplier, DeadwakeConfigScreen::times2));
+
+		Category days = category("days", 7);
+		days.add(toggle("gradualDays", () -> c.gradualDays, v -> c.gradualDays = v, d.gradualDays));
+		for (int i = 0; i < 8; i++) {
+			int index = i;
+			days.add(slider("rhythm" + i, 0, 1.5, 0.05, () -> c.dailyRhythm.get(index), v -> c.dailyRhythm.set(index, v), d.dailyRhythm.get(index),
+				DeadwakeConfigScreen::pct));
+		}
+		days.add(slider("nightSpeedMultiplier", 1, 2, 0.01, () -> c.nightSpeedMultiplier, v -> c.nightSpeedMultiplier = v, d.nightSpeedMultiplier, DeadwakeConfigScreen::times2));
+		days.add(slider("nightDamageMultiplier", 1, 3, 0.05, () -> c.nightDamageMultiplier, v -> c.nightDamageMultiplier = v, d.nightDamageMultiplier, DeadwakeConfigScreen::times2));
+		days.add(toggle("morningThinning", () -> c.morningThinning, v -> c.morningThinning = v, d.morningThinning));
+		days.add(slider("morningThinningShare", 0, 1, 0.05, () -> c.morningThinningShare, v -> c.morningThinningShare = v, d.morningThinningShare, DeadwakeConfigScreen::pct));
+		days.add(slider("noiseRaisesLimit", 0, 1, 0.05, () -> c.noiseRaisesLimit, v -> c.noiseRaisesLimit = v, d.noiseRaisesLimit, v -> "+" + pct(v)));
 
 		Category kinds = category("kinds", 6);
 		kinds.add(slider("crawlerChance", 0, 0.6, 0.01, () -> c.crawler.maxChance, v -> c.crawler.maxChance = v, d.crawler.maxChance, DeadwakeConfigScreen::pct));
@@ -145,9 +156,6 @@ public class DeadwakeConfigScreen extends Screen {
 		Category spawning = category("spawning", 2);
 		spawning.add(slider("minSpawnDistance", 8, 64, 1, () -> c.minSpawnDistance, v -> c.minSpawnDistance = (int) Math.round(v), d.minSpawnDistance, DeadwakeConfigScreen::blocks));
 		spawning.add(slider("maxSpawnDistance", 16, 128, 1, () -> c.maxSpawnDistance, v -> c.maxSpawnDistance = (int) Math.round(v), d.maxSpawnDistance, DeadwakeConfigScreen::blocks));
-		spawning.add(slider("daytimeCapMultiplier", 0, 1, 0.01, () -> c.daytimeCapMultiplier, v -> c.daytimeCapMultiplier = v, d.daytimeCapMultiplier, DeadwakeConfigScreen::pct));
-		spawning.add(slider("firstDayDaytimeCapMultiplier", 0, 1, 0.01, () -> c.firstDayDaytimeCapMultiplier, v -> c.firstDayDaytimeCapMultiplier = v,
-			d.firstDayDaytimeCapMultiplier, DeadwakeConfigScreen::pct));
 		spawning.add(toggle("replaceVanillaZombieSpawns", () -> c.replaceVanillaZombieSpawns, v -> c.replaceVanillaZombieSpawns = v, d.replaceVanillaZombieSpawns).restart());
 
 		Category hordes = category("hordes", 3);
@@ -157,7 +165,10 @@ public class DeadwakeConfigScreen extends Screen {
 			v -> fmt("%.2f a day", v)));
 		hordes.add(slider("wanderingHordeMaxDistance", 48, 120, 1, () -> c.wanderingHordeMaxDistance, v -> c.wanderingHordeMaxDistance = (int) Math.round(v),
 			d.wanderingHordeMaxDistance, DeadwakeConfigScreen::blocks));
+		hordes.add(slider("wanderingHordeLifetimeTicks", 2000, 24000, 1000, () -> c.wanderingHordeLifetimeTicks,
+			v -> c.wanderingHordeLifetimeTicks = (int) Math.round(v), d.wanderingHordeLifetimeTicks, v -> fmt("%.0f h", v / 1000)));
 		hordes.add(toggle("noiseEnabled", () -> c.noiseEnabled, v -> c.noiseEnabled = v, d.noiseEnabled));
+		hordes.add(slider("gunshotNoiseRadius", 16, 128, 1, () -> c.gunshotNoiseRadius, v -> c.gunshotNoiseRadius = v, d.gunshotNoiseRadius, DeadwakeConfigScreen::blocks));
 		hordes.add(toggle("brokenDoorsFall", () -> c.brokenDoorsFall, v -> c.brokenDoorsFall = v, d.brokenDoorsFall));
 		hordes.add(slider("woodenDoorMinZombies", 1, 40, 1, () -> c.woodenDoorMinZombies, v -> c.woodenDoorMinZombies = (int) Math.round(v), d.woodenDoorMinZombies, v -> fmt("%.0f zombies", v)));
 		hordes.add(slider("ironDoorMinZombies", 1, 60, 1, () -> c.ironDoorMinZombies, v -> c.ironDoorMinZombies = (int) Math.round(v), d.ironDoorMinZombies, v -> fmt("%.0f zombies", v)));
@@ -171,6 +182,8 @@ public class DeadwakeConfigScreen extends Screen {
 		infection.add(toggle("addMedicalLoot", () -> c.addMedicalLoot, v -> c.addMedicalLoot = v, d.addMedicalLoot).restart());
 
 		Category display = category("display", 5);
+		display.add(toggle("dayHud", () -> c.dayHud, v -> c.dayHud = v, d.dayHud).clientOnly());
+		display.add(toggle("newDayAnimation", () -> c.newDayAnimation, v -> c.newDayAnimation = v, d.newDayAnimation).clientOnly());
 		display.add(toggle("healthBars", () -> c.healthBars, v -> c.healthBars = v, d.healthBars).clientOnly());
 		display.add(toggle("healthBarsOnHurtAnimalsOnly", () -> c.healthBarsOnHurtAnimalsOnly, v -> c.healthBarsOnHurtAnimalsOnly = v, d.healthBarsOnHurtAnimalsOnly).clientOnly());
 		display.add(slider("healthBarRange", 8, 64, 1, () -> c.healthBarRange, v -> c.healthBarRange = v, d.healthBarRange, DeadwakeConfigScreen::blocks).clientOnly());
@@ -367,7 +380,7 @@ public class DeadwakeConfigScreen extends Screen {
 			int y = rowY + i * 20;
 			boolean active = category == this.selected && !searching;
 			int color = active ? TEXT : TEXT_DIM;
-			g.blit(RenderPipelines.GUI_TEXTURED, CATEGORY_ICONS, x0 + 12, y + 3, category.icon * 12, 0, 12, 12, 84, 12, fade(active ? 0xFFFFFFFF : 0xFFA0A4AE, alpha));
+			g.blit(RenderPipelines.GUI_TEXTURED, CATEGORY_ICONS, x0 + 12, y + 3, category.icon * 12, 0, 12, 12, 96, 12, fade(active ? 0xFFFFFFFF : 0xFFA0A4AE, alpha));
 			g.text(this.font, category.title(), x0 + 30, y + 5, fade(color, alpha), false);
 		}
 	}

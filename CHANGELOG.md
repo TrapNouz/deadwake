@@ -5,6 +5,16 @@ version; raising `version` in `gradle.properties` (with a new section below) sta
 
 Versions count 3.1, 3.2 … 3.10, then 4.0, 4.1 … 4.10, then 5.0. Versions before 3.1 used 0.x.y.
 
+## 3.8
+
+- **A day panel** in the top-left corner: the day, the time and a threat meter that goes from *Calm* to *Deadly*. Each new day is announced in the middle of the screen with a bell toll, then flies into the panel; a day that starts a harder tier comes up in red.
+- **The days get harder little by little.** Zombie numbers, speed, health and damage grow a bit every in-game hour instead of jumping on days 4, 8, 15 and 30.
+- **The time of day decides how many are around you.** Quietest from 09:00 to 15:00 (your time to loot), building through the afternoon and evening to the full amount at night, easing off before dawn. The night boost and the runners and sburgs fade in at dusk and out at dawn.
+- **Morning thinning:** between 06:00 and 09:00, far-off zombies nobody can see drift away. The ones near you or hunting you stay.
+- **Gunshots from any mod are very loud.** Zombies hear them from 48 blocks, nearby wandering hordes turn toward them, and noise raises how many may gather round you for about an hour.
+- **Fixed: wandering hordes faded away** before you could meet them. They now roam together for 12 in-game hours, then break up.
+- New **Day & Night** settings page: the daily rhythm (8 sliders), night speed and damage, morning thinning, and how much noise draws more.
+
 ## 3.7
 
 - **Three new kinds of infected**, each with its own model, skin, animations and voice:

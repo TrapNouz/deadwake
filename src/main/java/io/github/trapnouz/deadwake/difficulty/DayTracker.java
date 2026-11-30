@@ -14,7 +14,7 @@ import java.util.List;
  * Tracks the current in-game day (from the overworld clock) and the difficulty tier it maps to.
  */
 public final class DayTracker {
-	private static final String[] DAY_MESSAGES = {
+	public static final String[] DAY_MESSAGES = {
 		"The dead are slow. For now.",
 		"They are getting restless.",
 		"The hordes are growing.",
@@ -23,7 +23,9 @@ public final class DayTracker {
 	};
 
 	private static long lastDay = -1;
+	/** The night strength zombies were last updated for (in steps of 1/20). */
 	private static int lastNight = -1;
+	private static long lastHour = -1;
 
 	private DayTracker() {
 	}
@@ -45,8 +47,9 @@ public final class DayTracker {
 		return index;
 	}
 
+	/** Today's difficulty numbers, smoothly between the tier days (see {@link Threat}). */
 	public static DeadwakeConfig.Tier getTier(MinecraftServer server) {
-		return DeadwakeConfig.get().tiers.get(getTierIndex(getDay(server)));
+		return Threat.tierAt(Threat.exactDay(server));
 	}
 
 	/** Radius around world spawn where zombies may not spawn today. */
@@ -57,18 +60,23 @@ public final class DayTracker {
 	}
 
 	/** Dark in the overworld: from dusk to dawn. */
-	public static boolean isNight(MinecraftServer server) {
-		return server.overworld().isDarkOutside();
+	/** How far into night it is: 0 in daylight, 1 at night, fading at dusk and dawn. */
+	public static double nightStrength(MinecraftServer server) {
+		return Threat.nightStrength(Threat.hour(server.overworld().getOverworldClockTime()));
 	}
 
 	public static void onServerTick(MinecraftServer server) {
 		if (server.getTickCount() % 40 != 0) {
 			return;
 		}
-		int night = isNight(server) ? 1 : 0;
-		if (night != lastNight) {
+		// The night boost fades in and out: keep every zombie up to date as it does, and their
+		// day's stats each in-game hour (they grow a little all the time).
+		int night = (int) Math.round(nightStrength(server) * 20);
+		long hour = server.overworld().getOverworldClockTime() / 1000L;
+		if (night != lastNight || (hour != lastHour && DeadwakeConfig.get().gradualDays)) {
 			boolean first = lastNight == -1;
 			lastNight = night;
+			lastHour = hour;
 			if (!first) {
 				ZombieTweaks.refreshAll(server);
 			}
@@ -88,16 +96,12 @@ public final class DayTracker {
 		if (firstCheck) {
 			return;
 		}
-		String flavour = DAY_MESSAGES[Math.min(tier, DAY_MESSAGES.length - 1)];
-		Component message = Component.literal("Day " + day + ". " + flavour)
-			.withStyle(tier > oldTier ? ChatFormatting.DARK_RED : ChatFormatting.GRAY);
-		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-			player.sendOverlayMessage(message);
-		}
+		// The new day is announced by each player's HUD (see DayHud), which shows the flavour line.
 	}
 
 	public static void reset() {
 		lastNight = -1;
+		lastHour = -1;
 		lastDay = -1;
 	}
 }

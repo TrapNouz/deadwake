@@ -69,6 +69,45 @@ public final class NoiseSystem {
 		makeNoise(level, player.position(), player.isShiftKeyDown() ? radius * 0.5 : radius);
 	}
 
+	// ---------------------------------------------------------------- alarm
+
+	/** How stirred up the area round each player is, 0..1, and when it was last set. */
+	private record Alarm(double value, long at) {
+	}
+
+	private static final Map<java.util.UUID, Alarm> ALARMS = new java.util.HashMap<>();
+	/** The alarm fades from full to nothing over an in-game hour. */
+	private static final double ALARM_DECAY_PER_TICK = 1.0 / 1000.0;
+
+	/**
+	 * A loud noise: alerts zombies within {@code radius}, and stirs up the area round every player who
+	 * heard it, raising how many zombies may gather there for a while.
+	 */
+	public static void loudNoise(ServerLevel level, Vec3 pos, double radius, double alarm) {
+		makeNoise(level, pos, radius);
+		for (ServerPlayer player : level.players()) {
+			if (!player.isSpectator() && player.distanceToSqr(pos) <= radius * radius) {
+				raiseAlarm(player, alarm);
+			}
+		}
+	}
+
+	public static void raiseAlarm(ServerPlayer player, double amount) {
+		long now = player.level().getGameTime();
+		double value = Math.min(1.0, alarm(player) + amount);
+		ALARMS.put(player.getUUID(), new Alarm(value, now));
+	}
+
+	/** How stirred up the area round a player is now, 0..1. */
+	public static double alarm(ServerPlayer player) {
+		Alarm alarm = ALARMS.get(player.getUUID());
+		if (alarm == null) {
+			return 0.0;
+		}
+		long elapsed = Math.max(0, player.level().getGameTime() - alarm.at());
+		return Math.max(0.0, alarm.value() - elapsed * ALARM_DECAY_PER_TICK);
+	}
+
 	public static @Nullable Investigation getInvestigation(Mob mob) {
 		Investigation investigation = INVESTIGATIONS.get(mob);
 		if (investigation != null && investigation.expiresAt() < mob.level().getGameTime()) {
@@ -120,5 +159,6 @@ public final class NoiseSystem {
 
 	public static void clear() {
 		INVESTIGATIONS.clear();
+		ALARMS.clear();
 	}
 }

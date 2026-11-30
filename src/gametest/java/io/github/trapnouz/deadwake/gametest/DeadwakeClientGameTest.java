@@ -91,9 +91,15 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 			run("crawlers, runners and sburgs: stats, looks and moves", this::testZombieKinds);
 			run("weapons leave marks shaped like the weapon", this::testWeaponWounds);
 			run("stronger kinds come later and rarer; nights are harder; wandering hordes roam", this::testSpawnCurveAndHordes);
+			run("the daily rhythm, morning thinning and lasting wandering hordes", this::testDailyRhythm);
+			run("gunshots from any mod are loud and draw more", this::testGunfire);
+			run("the day panel and the new day announcement", this::testDayHud);
 			run("infected death rises as a zombie without duplicating gear", this::testDeathAndRise);
 			if (System.getenv("DEADWAKE_VIDEO") != null) {
 				run("video of the 3.7 features", this::recordVideo);
+			}
+			if (System.getenv("DEADWAKE_HUD_VIDEO") != null) {
+				run("video of the day panel", this::recordHudVideo);
 			}
 		}
 
@@ -303,7 +309,8 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 	}
 
 	private void testTiers() {
-		cmd("time set " + (24000L * 5 + 1000)); // day 6 -> tier 2
+		// Day 6 at 10:00 lies between the day 4 and day 8 anchors: its stats are in between, smoothly.
+		cmd("time set " + (24000L * 5 + 4000));
 		waitTicks(60);
 		double[] stats = onServer(s -> {
 			ServerPlayer p = player(s);
@@ -312,20 +319,31 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 			z.setNoAi(true);
 			return new double[] {z.getAttributeValue(Attributes.MOVEMENT_SPEED), z.getMaxHealth(), z.getAttributeValue(Attributes.ATTACK_DAMAGE)};
 		});
-		double tier2Speed = DeadwakeConfig.get().tiers.get(1).speed;
-		check(Math.abs(stats[0] - tier2Speed) < 1e-6, "day 6 zombie speed should be " + tier2Speed + ", was " + stats[0]);
-		check(Math.abs(stats[1] - 22) < 1e-6, "day 6 zombie health should be 22, was " + stats[1]);
-		check(Math.abs(stats[2] - 4) < 1e-6, "day 6 zombie damage should be 4, was " + stats[2]);
+		List<DeadwakeConfig.Tier> tiers = DeadwakeConfig.get().tiers;
+		double t = (6 + 4000 / 24000.0 - tiers.get(1).startDay) / (tiers.get(2).startDay - tiers.get(1).startDay);
+		double speed = tiers.get(1).speed + (tiers.get(2).speed - tiers.get(1).speed) * t;
+		double health = tiers.get(1).health + (tiers.get(2).health - tiers.get(1).health) * t;
+		double damage = tiers.get(1).damage + (tiers.get(2).damage - tiers.get(1).damage) * t;
+		LOG.info("day 6 10:00: speed {} (expected {}), health {} ({}), damage {} ({})", stats[0], speed, stats[1], health, stats[2], damage);
+		check(Math.abs(stats[0] - speed) < 1e-4, "day 6 speed should be between the day 4 and day 8 values");
+		check(Math.abs(stats[1] - health) < 1e-3, "day 6 health should be between the day 4 and day 8 values");
+		check(Math.abs(stats[2] - damage) < 1e-3, "day 6 damage should be between the day 4 and day 8 values");
 
-		cmd("time set 1000"); // back to day 1: loaded zombies are refreshed
+		// The step version: Gradual Days off gives the tier's own numbers.
+		DeadwakeConfig.get().gradualDays = false;
+		double stepSpeed = onServer(s -> io.github.trapnouz.deadwake.difficulty.Threat.tierAt(6.2).speed);
+		DeadwakeConfig.get().gradualDays = true;
+		check(Math.abs(stepSpeed - tiers.get(1).speed) < 1e-9, "with gradual days off, day 6 uses tier 2's speed");
+
+		cmd("time set 4000"); // back to day 1: loaded zombies are refreshed
 		waitTicks(60);
-		double speed = onServer(s -> {
+		double now = onServer(s -> {
 			ServerPlayer p = player(s);
 			Zombie z = p.level().getEntitiesOfClass(Zombie.class, p.getBoundingBox().inflate(16)).getFirst();
 			return z.getAttributeValue(Attributes.MOVEMENT_SPEED);
 		});
-		double tier1Speed = DeadwakeConfig.get().tiers.getFirst().speed;
-		check(Math.abs(speed - tier1Speed) < 1e-6, "existing zombie should drop back to " + tier1Speed + " on day 1, was " + speed);
+		double day1 = io.github.trapnouz.deadwake.difficulty.Threat.tierAt(1 + 4000 / 24000.0).speed;
+		check(Math.abs(now - day1) < 1e-4, "existing zombie should drop back to day 1's speed " + day1 + ", was " + now);
 	}
 
 	private void testNoSunBurn() {
@@ -616,8 +634,9 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 		LOG.info("spawner: {} zombies seen near spawn, max {} within 64 blocks", seen.size(), maxNearby);
 		check(problems.isEmpty(), String.join("; ", problems));
 		check(!seen.isEmpty(), "spawner should spawn zombies at night outside the safe zone");
-		int cap = DeadwakeConfig.get().tiers.getFirst().capPerPlayer;
-		check(maxNearby <= cap, "day 1 night cap is " + cap + " per player, saw " + maxNearby);
+		// The limit at this moment (day 1's night limit has grown a little by midnight).
+		int cap = onServer(s -> io.github.trapnouz.deadwake.spawn.ZombieSpawner.limitFor(player(s)));
+		check(maxNearby <= cap, "day 1 night limit is " + cap + " per player, saw " + maxNearby);
 		cmd("gamerule spawn_mobs false");
 		cmd("time set 1000");
 	}
@@ -919,22 +938,33 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 		cmd("time set 6000");
 		waitTicks(60);
 		BlockPos top = stage(0, 30, 6);
+		cmd("time set 6000");
+		waitTicks(60);
 		int id = spawnFrozen(EntityTypes.ZOMBIE, top.getX() + 0.5, top.getY(), top.getZ() - 3.5, 0.0F);
 		java.util.function.Supplier<double[]> stats = () -> onServer(s -> {
 			Zombie z = (Zombie) s.overworld().getEntity(id);
 			return new double[] {z.getAttributeValue(Attributes.MOVEMENT_SPEED), z.getAttributeValue(Attributes.ATTACK_DAMAGE)};
 		});
 		double[] noon = stats.get();
-		cmd("time set 14000");
+		cmd("time set 16000"); // 22:00, full night
 		waitTicks(60);
 		double[] night = stats.get();
-		cmd("time set 1000");
+		cmd("time set 13500"); // 19:30, halfway through dusk
+		waitTicks(60);
+		double[] dusk = stats.get();
+		cmd("time set 4000"); // 10:00 the next morning
 		waitTicks(60);
 		double[] morning = stats.get();
+		LOG.info("damage at dusk (19:30) {}: between {} and {}", dusk[1], noon[1], night[1]);
+		check(dusk[1] > noon[1] + 0.01 && dusk[1] < night[1] - 0.01, "the night boost should fade in through dusk");
 		LOG.info("speed/damage at noon {}/{}, night {}/{}, next morning {}/{}", noon[0], noon[1], night[0], night[1], morning[0], morning[1]);
-		check(Math.abs(night[0] / noon[0] - Math.sqrt(config.nightSpeedMultiplier)) < 1e-3, "zombies should be quicker at night");
-		check(Math.abs(night[1] / noon[1] - config.nightDamageMultiplier) < 1e-3, "zombies should hit harder at night");
-		check(Math.abs(morning[0] - noon[0]) < 1e-6, "dawn should bring them back to their day speed");
+		// Compared with what that exact time of day 1 should be without the night (they grow all day too).
+		double daySpeedAtNight = io.github.trapnouz.deadwake.difficulty.Threat.tierAt(1 + 16000 / 24000.0).speed;
+		double daySpeedMorning = io.github.trapnouz.deadwake.difficulty.Threat.tierAt(1 + 4000 / 24000.0).speed;
+		double dayDamageAtNight = io.github.trapnouz.deadwake.difficulty.Threat.tierAt(1 + 16000 / 24000.0).damage;
+		check(Math.abs(night[0] / daySpeedAtNight - Math.sqrt(config.nightSpeedMultiplier)) < 1e-3, "zombies should be quicker at night");
+		check(Math.abs(night[1] / dayDamageAtNight - config.nightDamageMultiplier) < 1e-3, "zombies should hit harder at night");
+		check(Math.abs(morning[0] - daySpeedMorning) < 1e-4, "by 10:00 they should be back to their day speed");
 
 		// The chance of a wandering horde: none in the cooldown, then rising the longer it has been.
 		double inCooldown = io.github.trapnouz.deadwake.spawn.WanderingHordes.chance(config.wanderingHordeCooldownTicks - 1, config);
@@ -1133,8 +1163,258 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 		this.context.runOnClient(mc -> { if (mc.gui.hud.isHidden()) mc.gui.hud.toggle(); });
 	}
 
-	private void testZombieKinds() {
+	private void testDailyRhythm() {
+		var threat = new Object() {
+			int limitAt(long clock) {
+				cmd("time set " + clock);
+				waitTicks(3);
+				return onServer(s -> io.github.trapnouz.deadwake.spawn.ZombieSpawner.limitFor(player(s)));
+			}
+		};
+		// Day 1 and day 10, at each 3-hour mark (clock 0 is 06:00).
+		int[] hours = {0, 3000, 6000, 9000, 12000, 15000, 18000, 21000};
+		int[] day1 = new int[8];
+		int[] day10 = new int[8];
+		for (int i = 0; i < 8; i++) {
+			day1[i] = threat.limitAt(hours[i]);
+			day10[i] = threat.limitAt(24000L * 9 + hours[i]);
+		}
+		LOG.info("limit at 06 09 12 15 18 21 00 03 - day 1: {}, day 10: {}", java.util.Arrays.toString(day1), java.util.Arrays.toString(day10));
+		// (The night limit itself grows through the day, so day 1's night is already a little above 10.)
+		check(java.util.Arrays.equals(day1, new int[] {4, 3, 3, 5, 7, 11, 11, 8}), "day 1 rhythm");
+		check(java.util.Arrays.equals(day10, new int[] {7, 4, 5, 8, 12, 18, 18, 13}), "day 10 rhythm");
+		int midway = threat.limitAt(24000L * 9 + 10500); // 16:30 on day 10: between 15:00 (8) and 18:00 (12)
+		check(midway > day10[3] && midway < day10[4], "the limit should slide between the marks, got " + midway);
+
+		// Morning thinning: far, unseen, idle zombies drift off; near or hunting ones stay.
 		cmd("time set 1000");
+		BlockPos top = stage(0, -40, 4);
+		int[] ids = onServer(s -> {
+			ServerLevel level = s.overworld();
+			ServerPlayer p = player(s);
+			int[] out = new int[4];
+			// Far and behind a wall of stone.
+			for (int i = 0; i < 2; i++) {
+				BlockPos at = top.offset(60 + i * 3, 0, 0);
+				level.setBlockAndUpdate(at.west(2), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+				level.setBlockAndUpdate(at.west(2).above(), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+				Zombie z = EntityTypes.ZOMBIE.spawn(level, at, EntitySpawnReason.NATURAL);
+				out[i] = z.getId();
+			}
+			Zombie near = EntityTypes.ZOMBIE.spawn(level, top.offset(6, 0, 0), EntitySpawnReason.NATURAL);
+			out[2] = near.getId();
+			Zombie hunter = EntityTypes.ZOMBIE.spawn(level, top.offset(-60, 0, 0), EntitySpawnReason.NATURAL);
+			hunter.setTarget(p);
+			out[3] = hunter.getId();
+			return out;
+		});
+		waitTicks(5);
+		boolean[] eligible = onServer(s -> {
+			var players = s.overworld().players().stream().filter(pl -> !pl.isSpectator()).toList();
+			boolean[] out = new boolean[4];
+			for (int i = 0; i < 4; i++) {
+				var e = s.overworld().getEntity(ids[i]);
+				out[i] = e instanceof Zombie z && io.github.trapnouz.deadwake.spawn.MorningThinning.eligible(z, players);
+			}
+			return out;
+		});
+		LOG.info("morning thinning eligible: far {} {}, near {}, hunting {}", eligible[0], eligible[1], eligible[2], eligible[3]);
+		check(!eligible[2] && !eligible[3], "zombies near you or hunting you never drift off");
+		check(eligible[0] || eligible[1], "far, unseen, idle zombies may drift off");
+		int left = onServer(s -> io.github.trapnouz.deadwake.spawn.MorningThinning.thin(s.overworld(), 1.0));
+		boolean nearStays = onServer(s -> s.overworld().getEntity(ids[2]) != null && s.overworld().getEntity(ids[3]) != null);
+		check(left >= 1 && nearStays, "thinning removes only the eligible ones");
+		cmd("kill @e[type=zombie]");
+
+		// A wandering horde doesn't fade away while it roams, and breaks up when its time is up.
+		cmd("time set " + (24000L * 2 + 4000));
+		waitTicks(5);
+		int size = onServer(s -> io.github.trapnouz.deadwake.spawn.WanderingHordes.spawn(s.overworld(), player(s), s.overworld().getRandom()));
+		check(size > 0, "a wandering horde should spawn");
+		int[] survived = onServer(s -> {
+			ServerLevel level = s.overworld();
+			ServerPlayer p = player(s);
+			List<Zombie> horde = level.getEntitiesOfClass(Zombie.class, p.getBoundingBox().inflate(160),
+				z -> z.getAttached(io.github.trapnouz.deadwake.spawn.WanderingHordes.HORDE) != null);
+			// An ordinary zombie the same distance away, for comparison.
+			Zombie loner = EntityTypes.ZOMBIE.spawn(level, horde.getFirst().blockPosition(), EntitySpawnReason.NATURAL);
+			List<Zombie> all = new ArrayList<>(horde);
+			all.add(loner);
+			try {
+				var idle = net.minecraft.world.entity.LivingEntity.class.getDeclaredField("noActionTime");
+				idle.setAccessible(true);
+				for (int i = 0; i < 6000; i++) {
+					for (Zombie z : all) {
+						if (!z.isRemoved()) {
+							idle.setInt(z, 1000);
+							z.checkDespawn();
+						}
+					}
+				}
+			} catch (ReflectiveOperationException e) {
+				throw new RuntimeException(e);
+			}
+			int kept = (int) horde.stream().filter(z -> !z.isRemoved()).count();
+			return new int[] {horde.size(), kept, loner.isRemoved() ? 0 : 1};
+		});
+		LOG.info("after 6000 despawn checks far from the player: horde {}/{} still there, ordinary zombie there: {}", survived[1], survived[0], survived[2]);
+		check(survived[1] == survived[0], "a roaming horde shouldn't fade away");
+		check(survived[2] == 0, "an ordinary zombie that far away would have faded away");
+		int brokenUp = onServer(s -> {
+			ServerLevel level = s.overworld();
+			List<Zombie> horde = level.getEntitiesOfClass(Zombie.class, player(s).getBoundingBox().inflate(160),
+				z -> z.getAttached(io.github.trapnouz.deadwake.spawn.WanderingHordes.HORDE) != null);
+			for (Zombie z : horde) {
+				z.setAttached(io.github.trapnouz.deadwake.spawn.WanderingHordes.HORDE_UNTIL, level.getGameTime());
+			}
+			io.github.trapnouz.deadwake.spawn.WanderingHordes.upkeep(level);
+			return (int) horde.stream().filter(z -> !z.isRemoved() && z.getAttached(io.github.trapnouz.deadwake.spawn.WanderingHordes.HORDE) == null).count();
+		});
+		check(brokenUp == survived[1], "when its time is up the horde breaks up into ordinary zombies");
+		cmd("kill @e[type=zombie]");
+		cmd("time set 1000");
+	}
+
+	private void testGunfire() {
+		// Gun sounds are recognised by name, whatever the mod.
+		String[] loud = {"examplegun:item.rifle.shoot", "tacz:gun.ak47.fire", "guns:pistol_shot", "mygun:shotgun.blast", "cgm:item.gunshot"};
+		String[] quiet = {"examplegun:item.rifle.reload", "minecraft:entity.blaze.shoot", "mymod:block.fire.ambient", "mygun:pistol.dry_fire",
+			"tacz:gun.ak47.inspect", "mymod:entity.villager.ambient"};
+		for (String id : loud) {
+			check(io.github.trapnouz.deadwake.noise.Gunfire.isGunSound(Identifier.parse(id)), id + " should count as a gunshot");
+		}
+		for (String id : quiet) {
+			check(!io.github.trapnouz.deadwake.noise.Gunfire.isGunSound(Identifier.parse(id)), id + " shouldn't count as a gunshot");
+		}
+		check(io.github.trapnouz.deadwake.noise.Gunfire.isBulletType(Identifier.parse("tacz:bullet")), "a mod's bullet entity is a shot");
+		check(!io.github.trapnouz.deadwake.noise.Gunfire.isBulletType(Identifier.parse("minecraft:arrow"))
+			&& !io.github.trapnouz.deadwake.noise.Gunfire.isBulletType(Identifier.parse("mymod:throwing_knife")), "arrows and thrown things aren't");
+
+		// A shot heard 40 blocks away brings zombies, and raises how many may gather round you.
+		cmd("time set 4000");
+		BlockPos top = stage(40, 40, 4);
+		int far = onServer(s -> {
+			Zombie z = EntityTypes.ZOMBIE.spawn(s.overworld(), top.offset(40, 0, 0), EntitySpawnReason.COMMAND);
+			return z.getId();
+		});
+		waitTicks(5);
+		int before = onServer(s -> io.github.trapnouz.deadwake.spawn.ZombieSpawner.limitFor(player(s)));
+		this.server.runOnServer(s -> {
+			ServerPlayer p = player(s);
+			var sound = net.minecraft.core.Holder.direct(net.minecraft.sounds.SoundEvent.createVariableRangeEvent(Identifier.parse("examplegun:item.rifle.shoot")));
+			for (int i = 0; i < 8; i++) {
+				p.level().playSeededSound(null, p.getX(), p.getEyeY(), p.getZ(), sound, net.minecraft.sounds.SoundSource.PLAYERS, 1.0F, 1.0F, 0L);
+				io.github.trapnouz.deadwake.noise.Gunfire.clear(); // eight separate shots, not one
+			}
+		});
+		waitTicks(5);
+		boolean heard = onServer(s -> io.github.trapnouz.deadwake.noise.NoiseSystem.getInvestigation((Zombie) s.overworld().getEntity(far)) != null);
+		int after = onServer(s -> io.github.trapnouz.deadwake.spawn.ZombieSpawner.limitFor(player(s)));
+		float meter = onServer(s -> (float) io.github.trapnouz.deadwake.noise.NoiseSystem.alarm(player(s)));
+		LOG.info("gunshots: zombie 40 blocks away heard it: {}; limit {} -> {}; alarm {}", heard, before, after, meter);
+		check(heard, "a zombie 40 blocks away should hear a gunshot");
+		check(after > before, "gunfire should raise how many zombies may gather");
+		waitTicks(40);
+		this.context.runOnClient(mc -> { if (mc.gui.hud.isHidden()) mc.gui.hud.toggle(); });
+		this.context.takeScreenshot("hud_alarm");
+		cmd("kill @e[type=zombie]");
+		this.server.runOnServer(s -> io.github.trapnouz.deadwake.noise.NoiseSystem.clear());
+		cmd("time set 1000");
+	}
+
+	private void testDayHud() {
+		cmd("gamemode survival @a");
+		BlockPos top = stage(-40, -40, 6);
+		this.context.runOnClient(mc -> {
+			if (mc.gui.hud.isHidden()) mc.gui.hud.toggle();
+			mc.gui.hud.getChat().clearMessages(false);
+		});
+		// The panel by day and by night.
+		cmd("time set " + (24000L * 5 + 4000));
+		waitTicks(100); // past the day's announcement
+		this.context.runOnClient(mc -> mc.gui.hud.getChat().clearMessages(false));
+		this.context.takeScreenshot("hud_day_morning");
+		cmd("time set " + (24000L * 5 + 16000));
+		waitTicks(60);
+		this.context.takeScreenshot("hud_day_night");
+		int hudTier = this.context.computeOnClient(mc -> mc.player.getAttachedOrElse(io.github.trapnouz.deadwake.difficulty.HudState.ATTACHMENT,
+			io.github.trapnouz.deadwake.difficulty.HudState.NONE).limit());
+		check(hudTier > 0, "the server should send the HUD its numbers");
+		// Midnight passes into the next day: the announcement plays and flies into the panel. Day 8
+		// starts a new tier, so it comes up in red.
+		cmd("time set " + (24000L * 6 + 23000));
+		waitTicks(100);
+		cmd("time set " + (24000L * 7 + 100));
+		waitTicks(10);
+		float progress = this.context.computeOnClient(mc -> io.github.trapnouz.deadwake.client.DayHud.announcementProgress());
+		check(progress >= 0, "a new day should be announced");
+		waitTicks(10);
+		this.context.takeScreenshot("hud_new_day");
+		waitTicks(52);
+		this.context.takeScreenshot("hud_new_day_flying");
+		waitTicks(30);
+		float done = this.context.computeOnClient(mc -> io.github.trapnouz.deadwake.client.DayHud.announcementProgress());
+		check(done < 0, "the announcement should finish");
+		cmd("time set 1000");
+	}
+
+	/** Frames of the day panel, its clock stepped 50 ms a frame so it plays back smoothly at 20 fps. */
+	private void recordHudVideo() {
+		cmd("gamemode survival @a");
+		cmd("gamerule send_command_feedback false");
+		BlockPos top = stage(-40, 40, 8);
+		this.context.runOnClient(mc -> {
+			if (mc.gui.hud.isHidden()) mc.gui.hud.toggle();
+			mc.gui.hud.getChat().clearMessages(false);
+		});
+		long[] clock = {1_000_000};
+		java.util.function.BiConsumer<String, Integer> frames = (scene, count) -> {
+			for (int i = 0; i < count; i++) {
+				clock[0] += 50;
+				long c = clock[0];
+				this.context.runOnClient(mc -> io.github.trapnouz.deadwake.client.DayHud.clockOverride = c);
+				this.context.waitTicks(1);
+				this.context.takeScreenshot(String.format(java.util.Locale.ROOT, "video_%04d_%s", this.videoFrame++, scene));
+			}
+		};
+		// A day going by: morning calm, the afternoon stirring, dusk, night. (Jumping to day 7 starts an
+		// announcement first: let it finish off camera.)
+		cmd("time set " + (24000L * 6));
+		waitTicks(5);
+		clock[0] += 6000;
+		this.context.runOnClient(mc -> io.github.trapnouz.deadwake.client.DayHud.clockOverride = clock[0]);
+		waitTicks(5);
+		for (int hour = 6; hour <= 24; hour++) {
+			cmd("time set " + (24000L * 6 + (hour - 6) * 1000L));
+			waitTicks(25);
+			frames.accept("day", 4);
+		}
+		// Midnight into day 8: the announcement, start to finish.
+		cmd("time set " + (24000L * 7 + 100));
+		waitTicks(2);
+		frames.accept("newday", 90);
+		// Noon, then gunfire: the meter climbs and pulses red.
+		cmd("time set " + (24000L * 7 + 6000));
+		waitTicks(40);
+		frames.accept("gunfire", 10);
+		this.server.runOnServer(s -> {
+			ServerPlayer p = player(s);
+			var sound = net.minecraft.core.Holder.direct(net.minecraft.sounds.SoundEvent.createVariableRangeEvent(Identifier.parse("examplegun:item.rifle.shoot")));
+			for (int i = 0; i < 8; i++) {
+				p.level().playSeededSound(null, p.getX(), p.getEyeY(), p.getZ(), sound, net.minecraft.sounds.SoundSource.PLAYERS, 1.0F, 1.0F, 0L);
+				io.github.trapnouz.deadwake.noise.Gunfire.clear();
+			}
+		});
+		waitTicks(25);
+		frames.accept("gunfire", 50);
+		this.context.runOnClient(mc -> io.github.trapnouz.deadwake.client.DayHud.clockOverride = -1);
+		this.server.runOnServer(s -> io.github.trapnouz.deadwake.noise.NoiseSystem.clear());
+		cmd("gamerule send_command_feedback true");
+		cmd("time set 1000");
+	}
+
+	private void testZombieKinds() {
+		cmd("time set 4000"); // 10:00: full daylight, no night boost
 		BlockPos top = stage(24, 0, 9);
 		int y = top.getY();
 		double cx = top.getX() + 0.5;
