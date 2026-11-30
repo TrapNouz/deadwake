@@ -4,6 +4,7 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import io.github.trapnouz.deadwake.Deadwake;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.resources.Identifier;
 
 import java.io.IOException;
 import java.io.Reader;
@@ -204,6 +205,17 @@ public class DeadwakeConfig {
 	public double airdropNoiseRadius = 64.0;
 	/** About this many of the dead are round it when it lands (more as the days pass; 0 for none). */
 	public int airdropGuards = 4;
+
+	// --- Starting sidearm: with Timeless and Classics Zero (TaCZ) installed, a loaded pistol and spare rounds on first joining a world ---
+	public boolean starterPistol = true;
+	/** TaCZ gun id (any pistol from an installed gun pack). */
+	public String starterGun = "tacz:glock_17";
+	/** TaCZ ammo id that gun takes. */
+	public String starterAmmo = "tacz:9mm";
+	/** Rounds already in the magazine (plus one in the chamber when above 0). */
+	public int starterMagazine = 17;
+	/** Spare rounds in the inventory (two more magazines). */
+	public int starterSpareRounds = 34;
 
 	// --- Voice: your microphone's loudness (measured on your own computer; no sound is sent) draws zombies ---
 	/** Each player turns it on for themselves in the settings (client side). Off by default. */
@@ -567,6 +579,14 @@ public class DeadwakeConfig {
 		airdropMaxDistance = Math.max(airdropMinDistance + 1, airdropMaxDistance);
 		airdropNoiseRadius = Math.max(0.0, airdropNoiseRadius);
 		airdropGuards = Math.max(0, airdropGuards);
+		if (starterGun == null || Identifier.tryParse(starterGun) == null) {
+			starterGun = "tacz:glock_17";
+		}
+		if (starterAmmo == null || Identifier.tryParse(starterAmmo) == null) {
+			starterAmmo = "tacz:9mm";
+		}
+		starterMagazine = Math.clamp(starterMagazine, 0, 200);
+		starterSpareRounds = Math.clamp(starterSpareRounds, 0, 640);
 		voiceMinRadius = Math.max(0.0, voiceMinRadius);
 		voiceMaxRadius = Math.max(voiceMinRadius, voiceMaxRadius);
 		noiseRaisesLimit = Math.max(0.0, noiseRaisesLimit);

@@ -219,6 +219,12 @@ Every 3 days (from day 2), some time between 09:00 and 17:00, you hear the deep 
 ![The crate coming down on its parachute](docs/screenshots/airdrop_parachute.png)
 ![Landed, smoking, and the dead already there](docs/screenshots/airdrop_crate.png)
 
+### A sidearm to start with (with TaCZ)
+
+If **[Timeless and Classics Zero (TaCZ)](https://github.com/FiVE0016/TACZ-updated-fixed)** is installed, the first time you join a world you start with a **loaded Glock 17** (17 in the magazine, one in the chamber) and **34 spare 9mm rounds**, two more magazines. It's once per player per world: dying doesn't hand you another. Every shot is loud (see Noise), so it's for getting out of trouble, not for clearing the street. Without TaCZ nothing is given; add TaCZ to a world later and anyone who hasn't had their pistol gets it when they next join.
+
+Turn it off or change the spare rounds in the settings (*Starting Pistol*, *Starting Spare Rounds*). To start with another gun pack's pistol, set `starterGun` and `starterAmmo` in `config/deadwake.json` to its TaCZ ids (for example `tacz:m1911` with `tacz:45acp`, and `starterMagazine` 7).
+
 ### Your voice draws zombies (optional)
 Turn on **Voice Draws Zombies** in the settings and talking out loud makes noise like anything else: a quiet voice carries a few blocks, a shout 24. Sneaking halves it. A small meter under the day panel shows how loud you are.
 
@@ -312,6 +318,7 @@ Medical supplies also turn up in village houses, temples, dungeons, mineshafts, 
 
 - **Mod Menu** (optional): adds the settings screen.
 - **Resource packs:** Deadwake's walker skins are a built-in pack you can turn off or replace (see "Walkers that were people").
+- **Timeless and Classics Zero (TaCZ)** (guns, optional): you start with a loaded pistol and spare rounds, and its gunshots are as loud as any other gun's.
 - **Punchy!** (first-person animations): works together. The 3D medical items show in Punchy!'s hands, and Deadwake's use animations play while you use them.
 
 ## Settings
@@ -375,6 +382,7 @@ The automated tests create a world and check:
 - broken doors falling away from the horde and staying down
 - the smooth growth between tier days, the daily rhythm for day 1 and day 10, and the night boost fading in at dusk
 - morning thinning (only far, unseen, idle zombies) and wandering hordes that don't fade away and then break up
+- the starting pistol: nothing without TaCZ, and the gun and ammo built the way TaCZ reads them
 - gun sounds and bullets from any mod being recognised, heard 40 blocks away, and raising the limit
 - the day panel and the new day announcement, with screenshots
 - the walker skins: every variant worn by the zombie its ID picks, with weapon marks, blood, a lost arm and a severed head in its own skin

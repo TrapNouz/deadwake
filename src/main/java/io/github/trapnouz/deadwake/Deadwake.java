@@ -77,6 +77,7 @@ public class Deadwake implements ModInitializer {
 		ServerLivingEntityEvents.AFTER_DEATH.register(io.github.trapnouz.deadwake.zombie.ZombieInjuries::afterDeath);
 		ServerLivingEntityEvents.AFTER_DEATH.register(io.github.trapnouz.deadwake.zombie.WalkerLoot::afterDeath);
 		ServerLivingEntityEvents.AFTER_DEATH.register(io.github.trapnouz.deadwake.spawn.Population::afterDeath);
+		io.github.trapnouz.deadwake.start.StarterKit.init();
 		ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
 			if (!alive) {
 				InfectionManager.onRespawn(newPlayer);
