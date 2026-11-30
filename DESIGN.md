@@ -151,11 +151,12 @@ State lives in a Fabric **data attachment** on the player (persistent and synced
 | 16 | 3D medical items with use animations (first and third person) | Done |
 | 17 | Medical item sounds timed to the animations | Done |
 | 18 | Two-handed, step-by-step first-person medical animations | Done |
+| 19 | Settings clicks that never arrive as events (OneConfig on macOS) are read from the window | Done |
 
 Trapdoors and fence gates are not breakable yet; zombies treat them as walls.
 
 ### How it's tested
-`./gradlew runClientGameTest` starts a real client, creates a world and runs 22 end-to-end checks, taking screenshots along the way:
+`./gradlew runClientGameTest` starts a real client, creates a world and runs 24 end-to-end checks, taking screenshots along the way:
 - tiers, daylight and the spawner rules
 - noise
 - door breaking
@@ -167,6 +168,7 @@ Trapdoors and fence gates are not breakable yet; zombies treat them as walls.
 - decapitation and severed arms
 - the death fall and flying body parts
 - wound timers, tooltips, health bars and no baby zombies
+- the settings screen by real clicks from Mod Menu and the title screen, at several GUI scales, and with click events that never arrive
 
 The door threshold was also tested on a dedicated server:
 - 10 zombies break a wooden door; 6 can't.

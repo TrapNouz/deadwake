@@ -93,6 +93,16 @@ public class DeadwakeConfigScreen extends Screen {
 	private final List<Placed> placed = new ArrayList<>();
 	private @Nullable SliderSetting dragging;
 
+	// Clicks that never arrive as events (see pollMouse).
+	private double renderMouseX = -1;
+	private double renderMouseY = -1;
+	private final boolean rawMouse = RawMouse.start();
+	private int rawPressesSeen = RawMouse.presses();
+	private int eventPresses;
+	private int unmatched;
+	private int unmatchedFrames;
+	private boolean rawDrag;
+
 	public DeadwakeConfigScreen(Screen parent) {
 		super(Component.translatable(KEY + "title"));
 		this.parent = parent;
@@ -180,6 +190,8 @@ public class DeadwakeConfigScreen extends Screen {
 
 	@Override
 	protected void init() {
+		// Presses made while another screen was shown aren't ours.
+		this.rawPressesSeen = RawMouse.presses();
 		this.layoutPanel();
 		String query = this.search != null ? this.search.getValue() : "";
 		this.search = new EditBox(this.font, this.panelX0 + 10, this.panelY0 + 40, SIDEBAR_WIDTH - 24, 12, Component.translatable(KEY + "search"));
@@ -237,6 +249,9 @@ public class DeadwakeConfigScreen extends Screen {
 		float dt = this.lastFrame == 0 ? 0.016F : Math.min(0.1F, (now - this.lastFrame) / 1000.0F);
 		this.lastFrame = now;
 		this.layoutPanel();
+		this.renderMouseX = mouseX;
+		this.renderMouseY = mouseY;
+		this.pollMouse();
 
 		// Opening: fade in and grow from 96%.
 		float open = ease(Mth.clamp((now - this.openedAt) / 260.0F, 0, 1));
@@ -569,76 +584,139 @@ public class DeadwakeConfigScreen extends Screen {
 
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-		double mx = event.x();
-		double my = event.y();
 		if (event.button() == 0) {
-			// Sidebar categories.
-			int rowY = this.panelY0 + 66;
-			for (int i = 0; i < this.categories.size(); i++) {
-				int y = rowY + i * 20;
-				if (over(mx, my, this.panelX0 + 8, y, this.panelX0 + SIDEBAR_WIDTH - 4, y + 18)) {
-					this.select(this.categories.get(i));
-					if (this.search != null) {
-						this.search.setValue("");
-						this.search.setFocused(false);
-					}
-					return true;
-				}
-			}
-			// Footer buttons.
-			int y0 = this.panelY1 - 26;
-			int y1 = this.panelY1 - 10;
-			if (over(mx, my, this.contentX1 - 70, y0, this.contentX1, y1)) {
-				this.onClose();
+			this.eventPresses++;
+			// Use where the event says, and if that hits nothing, where the pointer is drawn: some
+			// launchers and mods hand screens click positions in another scale than the drawing.
+			if (this.click(event.x(), event.y()) || this.click(this.renderMouseX, this.renderMouseY)) {
 				return true;
-			}
-			Component resetText = Component.translatable(KEY + (this.isSearching() ? "resetAll" : "resetPage"));
-			int resetX1 = this.contentX1 - 76;
-			if (over(mx, my, resetX1 - this.font.width(resetText) - 16, y0, resetX1, y1)) {
-				for (Object row : this.isSearching() ? this.allSettings() : new ArrayList<Object>(this.selected.settings)) {
-					if (row instanceof Setting setting) {
-						setting.reset();
-					}
-				}
-				return true;
-			}
-			Component folder = Component.translatable(KEY + "openFolder");
-			if (over(mx, my, this.contentX0, y0, this.contentX0 + this.font.width(folder) + 16, y1)) {
-				Blaze3D.openPath(DeadwakeConfig.path().getParent());
-				return true;
-			}
-			// Cards.
-			for (Placed p : this.placed) {
-				if (!over(mx, my, p.x0, p.y0, p.x1, p.y1)) {
-					continue;
-				}
-				if (p.setting.resetAlpha > 0.5F && p.resetX != 0 && over(mx, my, p.resetX - 2, p.resetY - 2, p.resetX + 11, p.resetY + 11)) {
-					p.setting.reset();
-					return true;
-				}
-				if (p.setting instanceof ToggleSetting toggle) {
-					toggle.set.accept(!toggle.get.get());
-					return true;
-				}
-				if (p.setting instanceof SliderSetting slider && mx >= p.controlX0 - 4 && mx <= p.controlX1 + 4) {
-					this.dragging = slider;
-					slider.setFromFraction((mx - p.controlX0) / (p.controlX1 - p.controlX0));
-					return true;
-				}
 			}
 		}
 		return super.mouseClicked(event, doubleClick);
 	}
 
+	/** Runs a left click at a position; true if it hit something of ours. */
+	private boolean click(double mx, double my) {
+		// Sidebar categories.
+		int rowY = this.panelY0 + 66;
+		for (int i = 0; i < this.categories.size(); i++) {
+			int y = rowY + i * 20;
+			if (over(mx, my, this.panelX0 + 8, y, this.panelX0 + SIDEBAR_WIDTH - 4, y + 18)) {
+				this.select(this.categories.get(i));
+				if (this.search != null) {
+					this.search.setValue("");
+					this.search.setFocused(false);
+				}
+				return true;
+			}
+		}
+		// Footer buttons.
+		int y0 = this.panelY1 - 26;
+		int y1 = this.panelY1 - 10;
+		if (over(mx, my, this.contentX1 - 70, y0, this.contentX1, y1)) {
+			this.onClose();
+			return true;
+		}
+		Component resetText = Component.translatable(KEY + (this.isSearching() ? "resetAll" : "resetPage"));
+		int resetX1 = this.contentX1 - 76;
+		if (over(mx, my, resetX1 - this.font.width(resetText) - 16, y0, resetX1, y1)) {
+			for (Object row : this.isSearching() ? this.allSettings() : new ArrayList<Object>(this.selected.settings)) {
+				if (row instanceof Setting setting) {
+					setting.reset();
+				}
+			}
+			return true;
+		}
+		Component folder = Component.translatable(KEY + "openFolder");
+		if (over(mx, my, this.contentX0, y0, this.contentX0 + this.font.width(folder) + 16, y1)) {
+			Blaze3D.openPath(DeadwakeConfig.path().getParent());
+			return true;
+		}
+		// Cards.
+		for (Placed p : this.placed) {
+			if (!over(mx, my, p.x0, p.y0, p.x1, p.y1)) {
+				continue;
+			}
+			if (p.setting.resetAlpha > 0.5F && p.resetX != 0 && over(mx, my, p.resetX - 2, p.resetY - 2, p.resetX + 11, p.resetY + 11)) {
+				p.setting.reset();
+				return true;
+			}
+			if (p.setting instanceof ToggleSetting toggle) {
+				toggle.set.accept(!toggle.get.get());
+				return true;
+			}
+			if (p.setting instanceof SliderSetting slider && mx >= p.controlX0 - 4 && mx <= p.controlX1 + 4) {
+				this.dragging = slider;
+				this.drag(mx);
+				return true;
+			}
+		}
+		// The search box.
+		if (this.search != null) {
+			boolean inSearch = this.search.isMouseOver(mx, my);
+			this.search.setFocused(inSearch);
+			if (inSearch) {
+				this.setFocused(this.search);
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private void drag(double mx) {
+		for (Placed p : this.placed) {
+			if (p.setting == this.dragging) {
+				this.dragging.setFromFraction((mx - p.controlX0) / (p.controlX1 - p.controlX0));
+				return;
+			}
+		}
+	}
+
+	/**
+	 * Some launchers and mods (OneConfig's mod list on macOS, for one) let the pointer reach the
+	 * screen but swallow its click events. Each frame, this compares the presses the window saw
+	 * ({@link RawMouse}) with the clicks this screen was sent: any press that never arrived clicks
+	 * where the pointer is drawn, and drags a slider while the button stays down.
+	 */
+	private void pollMouse() {
+		if (!this.rawMouse) {
+			return;
+		}
+		int raw = RawMouse.presses();
+		this.missedPresses(raw - this.rawPressesSeen, RawMouse.leftDown(), this.renderMouseX, this.renderMouseY);
+		this.rawPressesSeen = raw;
+	}
+
+	/**
+	 * Matches the presses the window saw with the clicks this screen was sent. A press still
+	 * unmatched a frame later never arrived as an event, so it clicks here instead.
+	 */
+	private void missedPresses(int rawPresses, boolean down, double mx, double my) {
+		this.unmatched = Math.max(0, this.unmatched + rawPresses - this.eventPresses);
+		this.eventPresses = 0;
+		if (this.unmatched > 0 && ++this.unmatchedFrames >= 2) {
+			this.unmatched = 0;
+			this.click(mx, my);
+			this.rawDrag = this.dragging != null;
+		}
+		if (this.unmatched == 0) {
+			this.unmatchedFrames = 0;
+		}
+		if (this.rawDrag) {
+			if (down && this.dragging != null) {
+				this.drag(mx);
+			} else {
+				this.rawDrag = false;
+				this.dragging = null;
+			}
+		}
+	}
+
 	@Override
 	public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
 		if (this.dragging != null) {
-			for (Placed p : this.placed) {
-				if (p.setting == this.dragging) {
-					this.dragging.setFromFraction((event.x() - p.controlX0) / (p.controlX1 - p.controlX0));
-					return true;
-				}
-			}
+			this.drag(event.x());
+			return true;
 		}
 		return super.mouseDragged(event, dx, dy);
 	}
@@ -646,6 +724,7 @@ public class DeadwakeConfigScreen extends Screen {
 	@Override
 	public boolean mouseReleased(MouseButtonEvent event) {
 		this.dragging = null;
+		this.rawDrag = false;
 		return super.mouseReleased(event);
 	}
 
@@ -711,6 +790,18 @@ public class DeadwakeConfigScreen extends Screen {
 			}
 			y += (row instanceof Setting setting ? this.cardHeight(setting, width) : 14) + CARD_GAP;
 		}
+	}
+
+	/**
+	 * Test hook: plays a left press and release at a position the way they arrive when click events
+	 * are swallowed: seen by the window, never sent to this screen.
+	 */
+	public void clickWithoutEvents(double x, double y) {
+		this.renderMouseX = x;
+		this.renderMouseY = y;
+		this.missedPresses(1, true, x, y);
+		this.missedPresses(0, true, x, y);
+		this.missedPresses(0, false, x, y);
 	}
 
 	/** Test hook: the id of the category being shown. */

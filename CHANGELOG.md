@@ -5,6 +5,13 @@ version; raising `version` in `gradle.properties` (with a new section below) sta
 
 Versions count 3.1, 3.2 … 3.10, then 4.0, 4.1 … 4.10, then 5.0. Versions before 3.1 used 0.x.y.
 
+## 3.6
+
+- **Fixed: the settings screen ignoring clicks** when opened from some mod lists, such as OneConfig's on macOS. The pointer and hover effects worked, but clicking a category, switch, slider or button did nothing.
+  - The screen now also watches the mouse button directly. A press that never reaches it as a click is still handled where the pointer is, and sliders follow the pointer while you hold the button.
+  - A click that does arrive normally is never counted twice.
+  - If a mod reports click positions in another scale than the screen is drawn in, the click falls back to where the pointer is drawn.
+
 ## 3.5
 
 - **Using a medical item is now done with both of your hands**, in your own skin and sleeves, step by step:

@@ -151,7 +151,7 @@ Medical supplies also turn up in village houses, temples, dungeons, mineshafts, 
 
 Every number lives in `config/deadwake.json`. With [Mod Menu](https://modrinth.com/mod/modmenu) installed (optional), open **Mods → Deadwake →** the settings button to change the main ones in game. Hover over a setting to see what it does. Changes are saved when you close the screen and apply right away in a world you host. On a server, the server's own config file is what counts. After editing the file by hand, use `/deadwake reload`. Changes to vanilla spawn replacement and medical loot need a restart.
 
-The settings screen is frosted glass in the style of OneConfig: categories and search on the left, a card for every setting with a short description, sliding switches, draggable sliders and a reset arrow on anything you've changed.
+The settings screen is frosted glass in the style of OneConfig: categories and search on the left, a card for every setting with a short description, sliding switches, draggable sliders and a reset arrow on anything you've changed. It works from any mod list that uses Mod Menu's API, including OneConfig's, even where that list keeps click events to itself.
 
 ![Deadwake settings](docs/screenshots/modmenu_settings.png)
 ![Sliders and reset](docs/screenshots/modmenu_slider.png)

@@ -1359,6 +1359,33 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 			this.context.takeScreenshot("settings_scale_" + guiScale);
 			check("caves".equals(now), "at gui scale " + guiScale + " clicking Caves should open it, showing " + now);
 		}
+
+		// Clicks that never arrive as events (OneConfig's mod list on macOS swallowed them): the screen
+		// reads the button itself and must still switch pages and flip switches.
+		this.context.runOnClient(mc -> {
+			mc.options.guiScale().set(0);
+			mc.resizeGui();
+		});
+		this.context.waitTicks(10);
+		String page = this.context.computeOnClient(mc -> {
+			var screen = (io.github.trapnouz.deadwake.client.DeadwakeConfigScreen) mc.gui.screen();
+			screen.selectCategory("caves");
+			int[] row = screen.categoryCenter("zombies");
+			screen.clickWithoutEvents(row[0], row[1]);
+			return screen.selectedCategoryId();
+		});
+		check("zombies".equals(page), "a click without events should open Zombies, showing " + page);
+		this.context.waitTicks(15);
+		boolean was = DeadwakeConfig.get().zombieInjuries;
+		this.context.runOnClient(mc -> {
+			var screen = (io.github.trapnouz.deadwake.client.DeadwakeConfigScreen) mc.gui.screen();
+			int[] sw = screen.controlBounds("zombieInjuries");
+			screen.clickWithoutEvents(sw[0] + 12, sw[1]);
+		});
+		boolean now = DeadwakeConfig.get().zombieInjuries;
+		DeadwakeConfig.get().zombieInjuries = was;
+		LOG.info("without click events: page {}, dismemberment switch {} -> {}", page, was, now);
+		check(now != was, "a click without events should flip the switch");
 		this.context.runOnClient(mc -> {
 			mc.options.guiScale().set(0);
 			mc.resizeGui();
