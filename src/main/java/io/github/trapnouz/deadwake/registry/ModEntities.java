@@ -29,6 +29,8 @@ public final class ModEntities {
 	public static final EntityType<CrawlerZombie> CRAWLER = zombie("crawler", CrawlerZombie::new, 0.8F, 0.7F, 0.5F);
 	public static final EntityType<RunnerZombie> RUNNER = zombie("runner", RunnerZombie::new, 0.6F, 1.95F, 1.74F);
 	public static final EntityType<SburgZombie> SBURG = zombie("sburg", SburgZombie::new, 1.25F, 2.7F, 2.35F);
+	public static final EntityType<io.github.trapnouz.deadwake.zombie.variant.BreacherZombie> BREACHER = zombie("breacher",
+		io.github.trapnouz.deadwake.zombie.variant.BreacherZombie::new, 1.6F, 3.3F, 3.0F);
 
 	public static final ResourceKey<EntityType<?>> LAVA_SPIT_KEY = ResourceKey.create(Registries.ENTITY_TYPE, Deadwake.id("lava_spit"));
 	public static final EntityType<LavaSpit> LAVA_SPIT = Registry.register(BuiltInRegistries.ENTITY_TYPE, LAVA_SPIT_KEY,
@@ -47,6 +49,16 @@ public final class ModEntities {
 			.updateInterval(20)
 			.noLootTable()
 			.build(FALLEN_DOOR_KEY));
+
+	public static final ResourceKey<EntityType<?>> HELICOPTER_KEY = ResourceKey.create(Registries.ENTITY_TYPE, Deadwake.id("helicopter"));
+	public static final EntityType<io.github.trapnouz.deadwake.spawn.Helicopter> HELICOPTER = Registry.register(BuiltInRegistries.ENTITY_TYPE, HELICOPTER_KEY,
+		EntityType.Builder.<io.github.trapnouz.deadwake.spawn.Helicopter>of(io.github.trapnouz.deadwake.spawn.Helicopter::new, MobCategory.MISC)
+			.sized(4.0F, 3.0F)
+			.clientTrackingRange(20)
+			.updateInterval(1)
+			.noLootTable()
+			.noSave()
+			.build(HELICOPTER_KEY));
 
 	private ModEntities() {
 	}
@@ -69,5 +81,10 @@ public final class ModEntities {
 			.add(Attributes.KNOCKBACK_RESISTANCE, 0.8)
 			.add(Attributes.ATTACK_KNOCKBACK, 1.5)
 			.add(Attributes.STEP_HEIGHT, 1.0));
+		FabricDefaultAttributeRegistry.register(BREACHER, Zombie.createAttributes()
+			.add(Attributes.KNOCKBACK_RESISTANCE, 1.0)
+			.add(Attributes.ATTACK_KNOCKBACK, 2.0)
+			.add(Attributes.STEP_HEIGHT, 1.5)
+			.add(Attributes.FOLLOW_RANGE, 48.0));
 	}
 }

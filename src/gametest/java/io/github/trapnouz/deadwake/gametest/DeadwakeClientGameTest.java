@@ -65,6 +65,13 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 			cmd("time set 1000");
 			cmd("gamemode survival @a");
 			context.waitTicks(20);
+			// Most checks were written for the spawner that keeps zombies around the player, and for
+			// horde nights every 7 days; the zomboid and helicopter checks switch to their own settings.
+			check(DeadwakeConfig.get().zomboidSpawning() && DeadwakeConfig.get().hordeNightEvery == 0 && DeadwakeConfig.get().helicopterEvent,
+				"the defaults are zomboid spawning, horde nights off and the helicopter on");
+			DeadwakeConfig.get().spawnMode = "around_player";
+			DeadwakeConfig.get().hordeNightEvery = 7;
+			DeadwakeConfig.get().helicopterEvent = false;
 
 			run("recipes are loaded", this::testRecipes);
 			run("medical loot appears in chests", this::testChestLoot);
@@ -95,9 +102,19 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 			run("gunshots from any mod are loud and draw more", this::testGunfire);
 			run("the day panel and the new day announcement", this::testDayHud);
 			run("walker skins: every variant, with blood, marks and severed parts", this::testWalkerSkins);
+			run("horde night every 7 days: waves, no sleeping, the countdown", this::testHordeNight);
+			run("blood scent: zombies follow a bleeding player's trail", this::testBloodScent);
+			run("zombies drop what they carried, fitting who they were", this::testZombieLoot);
+			run("the breacher smashes through walls", this::testBreacher);
+			run("zomboid spawning: the world is populated, towns most, and they stay", this::testZomboidPopulation);
+			run("zomboid respawn: unseen regions get a little back, growing with the days", this::testZomboidRespawn);
+			run("the helicopter circles over you and draws them in", this::testHelicopter);
 			run("infected death rises as a zombie without duplicating gear", this::testDeathAndRise);
 			if (System.getenv("DEADWAKE_VIDEO") != null) {
 				run("video of the 3.7 features", this::recordVideo);
+			}
+			if (System.getenv("DEADWAKE_ZOMBOID_VIDEO") != null) {
+				run("video of the 3.10 features", this::recordZomboidVideo);
 			}
 			if (System.getenv("DEADWAKE_HUD_VIDEO") != null) {
 				run("video of the day panel", this::recordHudVideo);
@@ -297,13 +314,21 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 			"{" + String.format(java.util.Locale.ROOT, keys, 30, "0.23", "34.0", "7.0", 26, 3, 6, "0.2", "1.0", "0.5", 16, 25) + "}") + "]";
 
 		DeadwakeConfig upgraded = DeadwakeConfig.fromJson("{\"tiers\":" + oldTiers + ",\"minSpawnDistance\":30}");
-		check(upgraded.tiers.getFirst().speed == DeadwakeConfig.defaultTiers().getFirst().speed && upgraded.tiers.getFirst().capPerPlayer == 10,
+		check(upgraded.tiers.getFirst().speed == DeadwakeConfig.defaultTiers().getFirst().speed
+				&& upgraded.tiers.getFirst().capPerPlayer == DeadwakeConfig.defaultTiers().getFirst().capPerPlayer,
 			"an untouched old tier table should move to the new defaults, day 1 speed " + upgraded.tiers.getFirst().speed);
 		check(upgraded.minSpawnDistance == 30, "other settings in the file should be kept");
 		check(upgraded.configVersion == DeadwakeConfig.CURRENT_VERSION, "the file should be marked as upgraded");
 
 		DeadwakeConfig custom = DeadwakeConfig.fromJson("{\"tiers\":" + oldTiers.replaceFirst("\"speed\":0.15", "\"speed\":0.12") + "}");
 		check(custom.tiers.getFirst().speed == 0.12, "a customised tier table should be kept, got " + custom.tiers.getFirst().speed);
+
+		// A 3.9 file (version 4 had no spawn mode or horde night setting) gets zomboid spawning, horde nights off.
+		DeadwakeConfig v4 = DeadwakeConfig.fromJson("{\"configVersion\":4,\"minSpawnDistance\":22}");
+		check(v4.zomboidSpawning() && v4.hordeNightEvery == 0 && v4.minSpawnDistance == 22 && v4.configVersion == DeadwakeConfig.CURRENT_VERSION,
+			"a 3.9 config moves to zomboid spawning and keeps its other settings");
+		DeadwakeConfig older = DeadwakeConfig.fromJson("{\"spawnMode\":\"around_player\"}");
+		check(!older.zomboidSpawning(), "choosing the older spawner is kept");
 
 		DeadwakeConfig current = DeadwakeConfig.fromJson("{\"configVersion\":2,\"tiers\":" + oldTiers + "}");
 		check(current.tiers.getFirst().speed == 0.15, "an up-to-date file is never rewritten, even with old-looking numbers");
@@ -1186,8 +1211,8 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 		}
 		LOG.info("limit at 06 09 12 15 18 21 00 03 - day 1: {}, day 10: {}", java.util.Arrays.toString(day1), java.util.Arrays.toString(day10));
 		// (The night limit itself grows through the day, so day 1's night is already a little above 10.)
-		check(java.util.Arrays.equals(day1, new int[] {4, 3, 3, 5, 7, 11, 11, 8}), "day 1 rhythm");
-		check(java.util.Arrays.equals(day10, new int[] {7, 4, 5, 8, 12, 18, 18, 13}), "day 10 rhythm");
+		check(java.util.Arrays.equals(day1, new int[] {6, 5, 5, 7, 11, 14, 14, 11}), "day 1 rhythm");
+		check(java.util.Arrays.equals(day10, new int[] {9, 7, 8, 11, 16, 21, 21, 17}), "day 10 rhythm");
 		int midway = threat.limitAt(24000L * 9 + 10500); // 16:30 on day 10: between 15:00 (8) and 18:00 (12)
 		check(midway > day10[3] && midway < day10[4], "the limit should slide between the marks, got " + midway);
 
@@ -1364,6 +1389,113 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 	}
 
 	/** Frames of the day panel, its clock stepped 50 ms a frame so it plays back smoothly at 20 fps. */
+	/** A short video: a populated village, the helicopter drawing them in, a breacher through a wall. */
+	private void recordZomboidVideo() {
+		DeadwakeConfig config = DeadwakeConfig.get();
+		cmd("gamerule send_command_feedback false");
+		this.context.runOnClient(mc -> {
+			if (!mc.gui.hud.isHidden()) mc.gui.hud.toggle();
+			mc.gui.hud.getChat().clearMessages(false);
+		});
+		java.util.function.Consumer<String> shot = scene -> {
+			this.context.waitTicks(1);
+			this.context.takeScreenshot(String.format(java.util.Locale.ROOT, "video_%04d_%s", this.videoFrame++, scene));
+		};
+		config.spawnMode = "zomboid";
+		try {
+			// 1. A village, populated like a Project Zomboid town.
+			BlockPos spawn = onServer(s -> s.overworld().getRespawnData().pos());
+			cmd("gamemode creative @a");
+			cmd("time set 3000");
+			setPlayerPos(spawn.getX() - 900.5, 140, spawn.getZ() - 700.5);
+			this.server.runOnServer(s -> player(s).getAbilities().flying = true);
+			waitTicks(60);
+			BlockPos village = onServer(s -> s.overworld().getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+				spawn.offset(-900, 0, -700)));
+			cmd("place structure minecraft:village_plains " + village.getX() + " " + village.getY() + " " + village.getZ());
+			waitTicks(20);
+			this.server.runOnServer(s -> {
+				ServerLevel level = s.overworld();
+				var structure = level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.STRUCTURE)
+					.getValueOrThrow(net.minecraft.world.level.levelgen.structure.BuiltinStructures.VILLAGE_PLAINS);
+				net.minecraft.world.level.ChunkPos start = net.minecraft.world.level.ChunkPos.containing(village);
+				for (int dx = -3; dx <= 3; dx++) {
+					for (int dz = -3; dz <= 3; dz++) {
+						var chunk = level.getChunk(start.x() + dx, start.z() + dz);
+						chunk.addReferenceForStructure(structure, start.pack());
+						chunk.removeAttached(io.github.trapnouz.deadwake.spawn.Population.POPULATED);
+					}
+				}
+				// No iron golems in this town.
+				for (var golem : level.getEntitiesOfClass(net.minecraft.world.entity.animal.golem.IronGolem.class, new AABB(village).inflate(80))) {
+					golem.discard();
+				}
+			});
+			setPlayerPos(village.getX() + 80.5, 150, village.getZ() + 0.5);
+			waitTicks(40);
+			cmd("gamerule spawn_mobs true");
+			for (int i = 0; i < 40; i++) {
+				waitTicks(20);
+			}
+			cmd("gamerule spawn_mobs false");
+			cmd("gamemode spectator @a");
+			for (int i = 0; i < 100; i++) {
+				double a = Math.toRadians(200 + i * 0.9);
+				double x = village.getX() + 0.5 + Math.cos(a) * 34;
+				double z = village.getZ() + 0.5 + Math.sin(a) * 34;
+				cmd("tp @a " + x + " " + (village.getY() + 16) + " " + z + " facing " + (village.getX() + 0.5) + " " + (village.getY() - 2) + " " + (village.getZ() + 0.5));
+				shot.accept("village");
+			}
+
+			// 2. The helicopter: it circles, and they come from everywhere.
+			cmd("gamemode creative @a");
+			BlockPos top = stage(-260, -260, 4);
+			cmd("gamemode creative @a");
+			cmd("time set 6000");
+			this.server.runOnServer(s -> {
+				ServerLevel level = s.overworld();
+				var random = level.getRandom();
+				for (int i = 0; i < 14; i++) {
+					double a = random.nextDouble() * Math.PI * 2;
+					double d = 30 + random.nextDouble() * 30;
+					BlockPos at = level.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+						top.offset((int) (Math.cos(a) * d), 0, (int) (Math.sin(a) * d)));
+					Zombie z = EntityTypes.ZOMBIE.spawn(level, at, EntitySpawnReason.COMMAND);
+					z.setPersistenceRequired();
+				}
+			});
+			int heli = onServer(s -> io.github.trapnouz.deadwake.spawn.Helicopter.start(s.overworld(), player(s)).getId());
+			cmd("gamemode spectator @a");
+			// Wait for it to arrive, then watch it circle from a little way off.
+			waitTicks(140);
+			for (int i = 0; i < 90; i++) {
+				var p = onServer(s -> {
+					var h = s.overworld().getEntity(heli);
+					return h == null ? null : h.position();
+				});
+				if (p != null) {
+					cmd("tp @a " + (top.getX() + 0.5) + " " + (top.getY() + 6) + " " + (top.getZ() - 34.5) + " facing " + p.x + " " + (p.y - 1.62 + 1) + " " + p.z);
+				}
+				shot.accept("heli");
+			}
+			// They've heard it: give them time to walk in, then look down on them.
+			// (It circles over the camera, so they gather under it.)
+			cmd("tp @a " + (top.getX() + 0.5) + " " + (top.getY() + 26) + " " + (top.getZ() - 10.5) + " facing " + (top.getX() + 0.5) + " " + (top.getY() - 1.62) + " " + (top.getZ() + 4.5));
+			waitTicks(500);
+			for (int i = 0; i < 70; i++) {
+				shot.accept("converge");
+			}
+			cmd("kill @e[type=!player,distance=..200]");
+		} finally {
+			config.spawnMode = "around_player";
+			cmd("gamerule spawn_mobs false");
+			cmd("gamemode survival @a");
+			cmd("gamerule send_command_feedback true");
+			cmd("time set 4000");
+			this.context.runOnClient(mc -> { if (mc.gui.hud.isHidden()) mc.gui.hud.toggle(); });
+		}
+	}
+
 	private void recordHudVideo() {
 		cmd("gamemode survival @a");
 		cmd("gamerule send_command_feedback false");
@@ -1545,6 +1677,547 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 		cmd("kill @e[type=!player,distance=..40]");
 		cmd("gamemode survival @a");
 		this.context.runOnClient(mc -> { if (mc.gui.hud.isHidden()) mc.gui.hud.toggle(); });
+	}
+
+	private void testHordeNight() {
+		check(io.github.trapnouz.deadwake.spawn.HordeNight.daysUntil(5) == 2 && io.github.trapnouz.deadwake.spawn.HordeNight.daysUntil(7) == 0
+			&& io.github.trapnouz.deadwake.spawn.HordeNight.isHordeDay(14), "horde nights fall on days 7, 14, 21...");
+		BlockPos top = stage(80, 0, 10);
+		// Day 6 evening: you can sleep. Day 7 evening: you can't.
+		cmd("time set " + (24000L * 5 + 13000));
+		waitTicks(5);
+		boolean sleepDay6 = onServer(s -> io.github.trapnouz.deadwake.spawn.HordeNight.sleepProblem(player(s)) == null);
+		cmd("time set " + (24000L * 6 + 13000));
+		waitTicks(5);
+		boolean sleepDay7 = onServer(s -> io.github.trapnouz.deadwake.spawn.HordeNight.sleepProblem(player(s)) == null);
+		check(sleepDay6 && !sleepDay7, "no sleeping on the evening of a horde night");
+		// Keep the player alive through it: this checks the waves, not the fight.
+		this.server.runOnServer(s -> player(s).addEffect(new net.minecraft.world.effect.MobEffectInstance(MobEffects.RESISTANCE, 20 * 120, 9)));
+		// 22:00 on day 7: they come, a set number at a time.
+		cmd("gamerule spawn_mobs true");
+		cmd("time set " + (24000L * 6 + 16000));
+		int cap = io.github.trapnouz.deadwake.spawn.HordeNight.aliveCap(1);
+		int[] seen = new int[2];
+		for (int i = 0; i < 30; i++) {
+			waitTicks(20);
+			int alive = onServer(s -> io.github.trapnouz.deadwake.spawn.HordeNight.aliveNear(player(s)));
+			seen[0] = Math.max(seen[0], alive);
+		}
+		int leftBefore = onServer(s -> io.github.trapnouz.deadwake.spawn.HordeNight.left(s));
+		this.context.runOnClient(mc -> { if (mc.gui.hud.isHidden()) mc.gui.hud.toggle(); });
+		this.context.takeScreenshot("horde_night");
+		LOG.info("horde night: up to {} at once (cap {}), {} still to come", seen[0], cap, leftBefore);
+		check(seen[0] > 0 && seen[0] <= cap, "the horde should come, no more than " + cap + " at once");
+		// Kill them: the next wave comes in.
+		cmd("kill @e[type=!player,tag=" + io.github.trapnouz.deadwake.spawn.HordeNight.TAG + "]");
+		for (int i = 0; i < 15; i++) {
+			waitTicks(20);
+		}
+		int leftAfter = onServer(s -> io.github.trapnouz.deadwake.spawn.HordeNight.left(s));
+		int hudLeft = this.context.computeOnClient(mc -> mc.player.getAttachedOrElse(io.github.trapnouz.deadwake.difficulty.HudState.ATTACHMENT,
+			io.github.trapnouz.deadwake.difficulty.HudState.NONE).hordeLeft());
+		LOG.info("after killing them: {} still to come (HUD shows {})", leftAfter, hudLeft);
+		check(leftAfter < leftBefore, "more should come as they fall");
+		check(hudLeft >= 0, "the HUD should show the horde");
+		// 04:30: it's over.
+		cmd("time set " + (24000L * 6 + 22500));
+		waitTicks(40);
+		int over = onServer(s -> io.github.trapnouz.deadwake.spawn.HordeNight.left(s));
+		check(over < 0, "the horde night should end at 04:00");
+		cmd("gamerule spawn_mobs false");
+		cmd("kill @e[type=!player,distance=..200]");
+		cmd("time set 4000");
+	}
+
+	private void testBloodScent() {
+		cmd("time set 4000");
+		BlockPos top = stage(80, 40, 14);
+		int y = top.getY();
+		// A zombie 12 blocks off the path the bleeding player will walk, facing away and idle.
+		int id = onServer(s -> {
+			Zombie z = EntityTypes.ZOMBIE.spawn(s.overworld(), top.offset(-6, 0, 12), EntitySpawnReason.COMMAND);
+			z.setPersistenceRequired();
+			return z.getId();
+		});
+		this.server.runOnServer(s -> {
+			player(s).addEffect(new net.minecraft.world.effect.MobEffectInstance(ModEffects.BLEEDING, 2000, 0));
+			// Bleeding (and the zombie, if it catches up) mustn't kill the player before the check.
+			player(s).addEffect(new net.minecraft.world.effect.MobEffectInstance(MobEffects.REGENERATION, 2000, 3));
+			player(s).addEffect(new net.minecraft.world.effect.MobEffectInstance(MobEffects.ABSORPTION, 2000, 4));
+		});
+		// Walk away along a line, leaving drops.
+		for (int i = 0; i <= 12; i++) {
+			cmd("tp @a " + (top.getX() - 6 + i * 2 + 0.5) + " " + y + " " + (top.getZ() + 0.5));
+			waitTicks(40);
+		}
+		int drops = onServer(s -> io.github.trapnouz.deadwake.noise.BloodScent.trailLength(player(s)));
+		boolean following = onServer(s -> io.github.trapnouz.deadwake.noise.NoiseSystem.getInvestigation((Zombie) s.overworld().getEntity(id)) != null);
+		double zombieX = onServer(s -> s.overworld().getEntity(id).getX());
+		LOG.info("blood trail: {} drops; zombie following: {}, now at x {} (started at {})", drops, following, zombieX, top.getX() - 6);
+		check(drops >= 5, "a bleeding player should leave a trail");
+		boolean caughtUp = onServer(s -> ((Zombie) s.overworld().getEntity(id)).getTarget() == player(s));
+		check((following || caughtUp) && zombieX > top.getX() + 4, "the zombie should follow the trail (it may have caught up by now)");
+		// Bandaged (and the zombie dealt with): no more drops.
+		this.server.runOnServer(s -> {
+			s.overworld().getEntity(id).discard();
+			// Its scratches and bites would bleed too: all treated.
+			InfectionManager.cure(player(s));
+			InfectionManager.stopBleeding(player(s));
+			player(s).removeAllEffects();
+			player(s).setHealth(player(s).getMaxHealth());
+			io.github.trapnouz.deadwake.noise.BloodScent.clear();
+		});
+		waitTicks(100);
+		int after = onServer(s -> io.github.trapnouz.deadwake.noise.BloodScent.trailLength(player(s)));
+		check(after == 0, "no trail once the bleeding has stopped");
+		cmd("kill @e[type=!player,distance=..60]");
+	}
+
+	private void testZombieLoot() {
+		cmd("time set 4000");
+		BlockPos top = stage(80, 80, 8);
+		java.util.Random random = new java.util.Random(11);
+		// Nurses: the third walker skin. Their pockets hold medical supplies.
+		java.util.UUID nurse = uuidFor(2, 12, random);
+		List<String> possible = onServer(s -> {
+			Zombie z = EntityTypes.ZOMBIE.create(s.overworld(), EntitySpawnReason.COMMAND);
+			z.setUUID(nurse);
+			return io.github.trapnouz.deadwake.zombie.WalkerLoot.possible(z);
+		});
+		LOG.info("a nurse may carry: {}", possible);
+		check(possible.contains("bandage") && possible.contains("disinfectant"), "nurses carry medical supplies");
+		// Kill 20 of them: some bandages should drop.
+		int bandages = 0;
+		for (int i = 0; i < 20; i++) {
+			java.util.UUID id = uuidFor(2, 12, random);
+			bandages += onServer(s -> {
+				ServerLevel level = s.overworld();
+				ServerPlayer p = player(s);
+				Zombie z = EntityTypes.ZOMBIE.create(level, EntitySpawnReason.COMMAND);
+				z.setUUID(id);
+				z.setNoAi(true);
+				z.snapTo(p.getX(), p.getY(), p.getZ() - 2, 0, 0);
+				level.addFreshEntity(z);
+				z.hurtServer(level, level.damageSources().playerAttack(p), 1000.0F);
+				return 0;
+			});
+			waitTicks(2);
+		}
+		waitTicks(10);
+		bandages = onServer(s -> player(s).level().getEntitiesOfClass(ItemEntity.class, player(s).getBoundingBox().inflate(8),
+			e -> e.getItem().is(ModItems.BANDAGE)).stream().mapToInt(e -> e.getItem().getCount()).sum());
+		LOG.info("20 dead nurses dropped {} bandages", bandages);
+		check(bandages > 0, "some nurses should drop bandages");
+		cmd("kill @e[type=!player,distance=..60]");
+	}
+
+	private void testBreacher() {
+		cmd("time set 4000");
+		cmd("gamemode creative @a");
+		BlockPos top = stage(120, 0, 12);
+		int y = top.getY();
+		// A villager shut in a stone box with walls two thick: no way round, only through.
+		cmd("fill " + (top.getX() - 3) + " " + y + " " + (top.getZ() - 1) + " " + (top.getX() + 3) + " " + (y + 4) + " " + (top.getZ() + 9) + " stone hollow");
+		cmd("fill " + (top.getX() - 2) + " " + y + " " + top.getZ() + " " + (top.getX() + 2) + " " + (y + 3) + " " + (top.getZ() + 8) + " stone hollow");
+		int villager = onServer(s -> {
+			var v = EntityTypes.VILLAGER.spawn(s.overworld(), top.offset(0, 1, 5), EntitySpawnReason.COMMAND);
+			v.setNoAi(true);
+			v.addEffect(new net.minecraft.world.effect.MobEffectInstance(MobEffects.RESISTANCE, 6000, 9));
+			return v.getId();
+		});
+		int id = onServer(s -> {
+			var b = io.github.trapnouz.deadwake.registry.ModEntities.BREACHER.spawn(s.overworld(), top.offset(0, 0, -4), EntitySpawnReason.COMMAND);
+			b.setPersistenceRequired();
+			b.snapTo(top.getX() + 0.5, y, top.getZ() - 3.5, 0.0F, 0.0F);
+			b.setTarget((net.minecraft.world.entity.LivingEntity) s.overworld().getEntity(villager));
+			return b.getId();
+		});
+		double health = onServer(s -> (double) ((Zombie) s.overworld().getEntity(id)).getMaxHealth());
+		double walker = onServer(s -> io.github.trapnouz.deadwake.difficulty.DayTracker.getTier(s).health);
+		LOG.info("breacher health {} (walker {})", health, walker);
+		check(Math.abs(health / walker - DeadwakeConfig.get().breacher.health) < 0.05, "a breacher has 15 times a walker's health");
+		cmd("gamemode spectator @a");
+		cmd("tp @a " + (top.getX() + 7.5) + " " + (y + 1.5) + " " + (top.getZ() - 5) + " facing " + (top.getX() + 0.5) + " " + (y + 2.5 - 1.62) + " " + (top.getZ() - 1));
+		this.context.runOnClient(mc -> { if (!mc.gui.hud.isHidden()) mc.gui.hud.toggle(); });
+		waitTicks(10);
+		this.context.takeScreenshot("breacher");
+		// How much of the box's stone is left (it's 7 x 5 x 11, two walls thick).
+		java.util.function.Supplier<Integer> boxStone = () -> onServer(s -> {
+			int n = 0;
+			for (BlockPos pos : BlockPos.betweenClosed(top.offset(-3, 0, -1), top.offset(3, 4, 9))) {
+				if (s.overworld().getBlockState(pos).is(net.minecraft.world.level.block.Blocks.STONE)) {
+					n++;
+				}
+			}
+			return n;
+		});
+		int full = boxStone.get();
+		boolean smashing = false;
+		int stone = full;
+		for (int i = 0; i < 80 && full - stone < 9; i++) {
+			waitTicks(5);
+			int ticks = onServer(s -> ((io.github.trapnouz.deadwake.zombie.variant.BreacherZombie) s.overworld().getEntity(id)).smashTicks());
+			if (!smashing && ticks > 0 && ticks < io.github.trapnouz.deadwake.zombie.variant.BreacherZombie.SMASH_TICKS / 2 + 3) {
+				smashing = true;
+				this.context.takeScreenshot("breacher_smash");
+			}
+			stone = boxStone.get();
+		}
+		waitTicks(10);
+		this.context.takeScreenshot("breacher_through");
+		LOG.info("breacher: smashed {}, broke {} of the box's {} stone", smashing, full - stone, full);
+		check(smashing && full - stone >= 9, "the breacher should smash a hole through the walls");
+		cmd("kill @e[type=!player,distance=..60]");
+		cmd("gamemode survival @a");
+		this.context.runOnClient(mc -> { if (mc.gui.hud.isHidden()) mc.gui.hud.toggle(); });
+	}
+
+	// ------------------------------------------------------------------ zomboid spawning
+
+	private int residentsNear(BlockPos center, double radius) {
+		return onServer(s -> s.overworld().getEntitiesOfClass(Zombie.class, new net.minecraft.world.phys.AABB(center).inflate(radius),
+			io.github.trapnouz.deadwake.spawn.Population::isResident).size());
+	}
+
+	private void testZomboidPopulation() {
+		DeadwakeConfig config = DeadwakeConfig.get();
+		config.spawnMode = "zomboid";
+		check(io.github.trapnouz.deadwake.spawn.Population.density(io.github.trapnouz.deadwake.spawn.Population.Terrain.TOWN)
+			> io.github.trapnouz.deadwake.spawn.Population.density(io.github.trapnouz.deadwake.spawn.Population.Terrain.BUILDINGS)
+			&& io.github.trapnouz.deadwake.spawn.Population.density(io.github.trapnouz.deadwake.spawn.Population.Terrain.BUILDINGS)
+			> io.github.trapnouz.deadwake.spawn.Population.density(io.github.trapnouz.deadwake.spawn.Population.Terrain.OPEN)
+			&& io.github.trapnouz.deadwake.spawn.Population.density(io.github.trapnouz.deadwake.spawn.Population.Terrain.OPEN)
+			> io.github.trapnouz.deadwake.spawn.Population.density(io.github.trapnouz.deadwake.spawn.Population.Terrain.FOREST)
+			&& io.github.trapnouz.deadwake.spawn.Population.density(io.github.trapnouz.deadwake.spawn.Population.Terrain.WATER) == 0.0,
+			"towns hold the most, then other buildings, open ground, forests; water none");
+		try {
+			// The test world is superflat without structures: build a village far out, and record it in its
+			// chunks the way world generation does, so the spawner knows it's a town.
+			BlockPos spawn = onServer(s -> s.overworld().getRespawnData().pos());
+			cmd("gamemode creative @a");
+			cmd("time set 4000");
+			setPlayerPos(spawn.getX() + 900.5, 140, spawn.getZ() + 600.5);
+			this.server.runOnServer(s -> player(s).getAbilities().flying = true);
+			waitTicks(60);
+			BlockPos village = onServer(s -> s.overworld().getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+				spawn.offset(900, 0, 600)));
+			cmd("place structure minecraft:village_plains " + village.getX() + " " + village.getY() + " " + village.getZ());
+			waitTicks(20);
+			this.server.runOnServer(s -> {
+				ServerLevel level = s.overworld();
+				var structure = level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.STRUCTURE)
+					.getValueOrThrow(net.minecraft.world.level.levelgen.structure.BuiltinStructures.VILLAGE_PLAINS);
+				net.minecraft.world.level.ChunkPos start = net.minecraft.world.level.ChunkPos.containing(village);
+				for (int dx = -3; dx <= 3; dx++) {
+					for (int dz = -3; dz <= 3; dz++) {
+						var chunk = level.getChunk(start.x() + dx, start.z() + dz);
+						chunk.addReferenceForStructure(structure, start.pack());
+						chunk.removeAttached(io.github.trapnouz.deadwake.spawn.Population.POPULATED);
+					}
+				}
+			});
+			LOG.info("village at {}", village);
+			setPlayerPos(village.getX() + 70.5, 140, village.getZ() + 0.5);
+			this.server.runOnServer(s -> player(s).getAbilities().flying = true);
+			waitTicks(100);
+			cmd("gamerule spawn_mobs true");
+			// The chunks fill a dozen a second.
+			for (int i = 0; i < 40; i++) {
+				waitTicks(20);
+			}
+			cmd("gamerule spawn_mobs false");
+			BlockPos at = onServer(s -> player(s).blockPosition());
+			// Count the residents by the kind of chunk they're in.
+			int[][] counts = onServer(s -> {
+				ServerLevel level = s.overworld();
+				int[][] c = new int[io.github.trapnouz.deadwake.spawn.Population.Terrain.values().length][2];
+				net.minecraft.world.level.ChunkPos center = net.minecraft.world.level.ChunkPos.containing(at);
+				for (int dx = -8; dx <= 8; dx++) {
+					for (int dz = -8; dz <= 8; dz++) {
+						var chunk = level.getChunkSource().getChunkNow(center.x() + dx, center.z() + dz);
+						if (chunk == null || !Boolean.TRUE.equals(chunk.getAttached(io.github.trapnouz.deadwake.spawn.Population.POPULATED))) {
+							continue;
+						}
+						var terrain = io.github.trapnouz.deadwake.spawn.Population.kindOf(level, chunk);
+						var pos = chunk.getPos();
+						int n = level.getEntitiesOfClass(Zombie.class, new net.minecraft.world.phys.AABB(pos.getMinBlockX(), level.getMinY(), pos.getMinBlockZ(),
+							pos.getMaxBlockX() + 1, level.getMaxY(), pos.getMaxBlockZ() + 1), io.github.trapnouz.deadwake.spawn.Population::isResident).size();
+						c[terrain.ordinal()][0]++;
+						c[terrain.ordinal()][1] += n;
+					}
+				}
+				return c;
+			});
+			StringBuilder mix = new StringBuilder();
+			for (var t : io.github.trapnouz.deadwake.spawn.Population.Terrain.values()) {
+				int[] c = counts[t.ordinal()];
+				mix.append(t).append(": ").append(c[0]).append(" chunks, ").append(c[1]).append(" zombies; ");
+			}
+			LOG.info("populated around the village: {}", mix);
+			int[] town = counts[io.github.trapnouz.deadwake.spawn.Population.Terrain.TOWN.ordinal()];
+			int otherChunks = 0;
+			int otherZombies = 0;
+			for (var t : List.of(io.github.trapnouz.deadwake.spawn.Population.Terrain.OPEN, io.github.trapnouz.deadwake.spawn.Population.Terrain.FOREST,
+				io.github.trapnouz.deadwake.spawn.Population.Terrain.MOUNTAIN)) {
+				otherChunks += counts[t.ordinal()][0];
+				otherZombies += counts[t.ordinal()][1];
+			}
+			check(town[0] >= 3 && town[1] > 0, "the village's chunks should be populated");
+			double townRate = town[1] / (double) town[0];
+			double otherRate = otherChunks == 0 ? 0 : otherZombies / (double) otherChunks;
+			LOG.info("{} per town chunk, {} per chunk elsewhere", String.format(java.util.Locale.ROOT, "%.2f", townRate),
+				String.format(java.util.Locale.ROOT, "%.2f", otherRate));
+			check(townRate > otherRate * 2, "a village is far busier than the land around it");
+			double closest = onServer(s -> s.overworld().getEntitiesOfClass(Zombie.class, player(s).getBoundingBox().inflate(200),
+				io.github.trapnouz.deadwake.spawn.Population::isResident).stream().mapToDouble(z -> Math.sqrt(z.distanceToSqr(player(s).getX(), z.getY(), player(s).getZ())))
+				.min().orElse(999));
+			LOG.info("closest resident: {} blocks", closest);
+			check(closest >= config.populationMinDistance - 8, "none placed right next to the player");
+
+			// A look at the village.
+			cmd("tp @a " + (village.getX() + 34.5) + " " + (village.getY() + 14) + " " + (village.getZ() + 0.5) + " facing " + village.getX() + " " + (village.getY() - 4) + " " + village.getZ());
+			this.context.runOnClient(mc -> { if (mc.gui.hud.isHidden()) mc.gui.hud.toggle(); });
+			waitTicks(60);
+			this.context.takeScreenshot("zomboid_village");
+
+			// They stay: a resident never despawns, even far from everyone; a stray does.
+			int[] ids = onServer(s -> {
+				ServerLevel level = s.overworld();
+				BlockPos far = level.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, player(s).blockPosition().offset(0, 0, 136));
+				Zombie resident = EntityTypes.ZOMBIE.spawn(level, far, EntitySpawnReason.NATURAL);
+				var region = io.github.trapnouz.deadwake.spawn.Population.regions(level).get(
+					io.github.trapnouz.deadwake.spawn.Population.regionKey(far.getX(), far.getZ()), s.overworld().getOverworldClockTime());
+				io.github.trapnouz.deadwake.spawn.Population.makeResident(resident, region, true);
+				Zombie stray = EntityTypes.ZOMBIE.spawn(level, far.east(2), EntitySpawnReason.NATURAL);
+				resident.checkDespawn();
+				stray.checkDespawn();
+				return new int[] {resident.isRemoved() ? 0 : 1, stray.isRemoved() ? 0 : 1};
+			});
+			LOG.info("130+ blocks from anyone: resident still there {}, stray still there {}", ids[0] == 1, ids[1] == 1);
+			check(ids[0] == 1 && ids[1] == 0, "residents stay where they are; others despawn far away");
+
+			// Leave (the chunks unload and are saved) and come back: still populated, the dead still there.
+			long key = io.github.trapnouz.deadwake.spawn.Population.regionKey(village.getX(), village.getZ());
+			int before = residentsNear(village, 48);
+			setPlayerPos(village.getX() + 2000.5, 160, village.getZ() + 0.5);
+			for (int i = 0; i < 10; i++) {
+				waitTicks(20);
+			}
+			int away = residentsNear(village, 48);
+			setPlayerPos(village.getX() + 70.5, 140, village.getZ() + 0.5);
+			for (int i = 0; i < 10; i++) {
+				waitTicks(20);
+			}
+			int after = residentsNear(village, 48);
+			boolean stillPopulated = onServer(s -> {
+				var chunk = s.overworld().getChunkSource().getChunkNow(village.getX() >> 4, village.getZ() >> 4);
+				return chunk != null && Boolean.TRUE.equals(chunk.getAttached(io.github.trapnouz.deadwake.spawn.Population.POPULATED));
+			});
+			LOG.info("village residents: {} before leaving, {} loaded while away, {} after coming back; chunk still marked {}", before, away, after, stillPopulated);
+			check(away == 0, "the village should have unloaded while we were away");
+			check(stillPopulated && after >= before - 2 && after <= before + 2, "the same dead are there when you come back, and no more");
+			LOG.info("region {} holds {}", key, onServer(s -> {
+				var r = io.github.trapnouz.deadwake.spawn.Population.regions(s.overworld()).regions.get(key);
+				return r == null ? "nothing" : r.alive + "/" + r.original;
+			}));
+		} finally {
+			config.spawnMode = "around_player";
+			cmd("gamerule spawn_mobs false");
+			cmd("gamemode survival @a");
+		}
+	}
+
+	private void testZomboidRespawn() {
+		DeadwakeConfig config = DeadwakeConfig.get();
+		check(Math.abs(io.github.trapnouz.deadwake.spawn.Population.growth(1.0) - 1.0) < 1e-9
+			&& Math.abs(io.github.trapnouz.deadwake.spawn.Population.growth(14.5) - 1.25) < 1e-9
+			&& Math.abs(io.github.trapnouz.deadwake.spawn.Population.growth(28.0) - 1.5) < 1e-9
+			&& Math.abs(io.github.trapnouz.deadwake.spawn.Population.growth(80.0) - 1.5) < 1e-9, "the population grows from 1x on day 1 to 1.5x on day 28");
+		config.spawnMode = "zomboid";
+		try {
+			cmd("gamemode creative @a");
+			cmd("time set 4000");
+			BlockPos spawn = onServer(s -> s.overworld().getRespawnData().pos());
+			// A fresh patch of land: fill it, then clear one region of its dead.
+			int ox = spawn.getX() - 1500;
+			int oz = spawn.getZ() + 900;
+			setPlayerPos(ox + 0.5, 160, oz + 0.5);
+			this.server.runOnServer(s -> player(s).getAbilities().flying = true);
+			waitTicks(100);
+			cmd("gamerule spawn_mobs true");
+			for (int i = 0; i < 40; i++) {
+				waitTicks(20);
+			}
+			cmd("gamerule spawn_mobs false");
+			// The fullest region more than 48 blocks off.
+			long key = onServer(s -> {
+				var regions = io.github.trapnouz.deadwake.spawn.Population.regions(s.overworld());
+				return regions.regions.values().stream()
+					.filter(r -> {
+						double d = io.github.trapnouz.deadwake.spawn.Population.regionCenter(r.key).distanceTo(
+							new net.minecraft.world.phys.Vec3(player(s).getX(), 0, player(s).getZ()));
+						return r.original > 0 && d > 48 && d < 150;
+					})
+					.max(java.util.Comparator.comparingInt(r -> r.original)).map(r -> r.key).orElse(Long.MIN_VALUE);
+			});
+			check(key != Long.MIN_VALUE, "some region nearby should have been populated");
+			int original = onServer(s -> io.github.trapnouz.deadwake.spawn.Population.regions(s.overworld()).regions.get(key).original);
+			int killed = onServer(s -> {
+				int n = 0;
+				for (Zombie z : s.overworld().getEntitiesOfClass(Zombie.class, player(s).getBoundingBox().inflate(250),
+					z -> Long.valueOf(key).equals(z.getAttached(io.github.trapnouz.deadwake.spawn.Population.HOME)))) {
+					z.kill(s.overworld());
+					n++;
+				}
+				return n;
+			});
+			waitTicks(40);
+			int alive = onServer(s -> io.github.trapnouz.deadwake.spawn.Population.regions(s.overworld()).regions.get(key).alive);
+			LOG.info("region {}: started with {}, killed {} of its dead, {} counted alive", key, original, killed, alive);
+			check(killed > 0 && alive <= original - killed, "killing a region's dead lowers its count");
+			// Cleared stays cleared: nothing comes back on its own.
+			cmd("gamerule spawn_mobs true");
+			for (int i = 0; i < 5; i++) {
+				waitTicks(20);
+			}
+			int back = residentsOf(key);
+			// Only chunks of the region that hadn't been filled yet (out of range before) may add any.
+			int grown = onServer(s -> io.github.trapnouz.deadwake.spawn.Population.regions(s.overworld()).regions.get(key).original) - original;
+			int pendingNow = onServer(s -> io.github.trapnouz.deadwake.spawn.Population.regions(s.overworld()).regions.get(key).pending);
+			LOG.info("after clearing: {} in the region, {} of them from chunks filled since", back, grown);
+			check(back <= grown && pendingNow == 0, "a cleared region stays cleared until a respawn, found " + back);
+			int originalNow = original + grown;
+			int aliveNow = onServer(s -> io.github.trapnouz.deadwake.spawn.Population.regions(s.overworld()).regions.get(key).alive);
+			// 72 hours later, unseen for 16: it gets 10% of what it had (times the day's growth) back.
+			long clock = onServer(s -> s.overworld().getOverworldClockTime());
+			int queued = onServer(s -> {
+				var regions = io.github.trapnouz.deadwake.spawn.Population.regions(s.overworld());
+				var region = regions.regions.get(key);
+				region.lastSeen = clock - 20000;
+				int n = io.github.trapnouz.deadwake.spawn.Population.respawnNow(regions, clock);
+				region.lastSeen = clock - 20000;
+				return region.pending;
+			});
+			int expected = (int) Math.ceil(originalNow * config.respawnShare * io.github.trapnouz.deadwake.spawn.Population.growth(
+				io.github.trapnouz.deadwake.difficulty.Threat.exactDay(clock)));
+			LOG.info("respawn queued {} (expected {})", queued, expected);
+			check(queued == Math.min(expected, originalNow - aliveNow), "a respawn brings back 10% of the first population");
+			// A seen region gets nothing.
+			int seenQueued = onServer(s -> {
+				var regions = new io.github.trapnouz.deadwake.spawn.Population.Regions();
+				var r = regions.get(1234L, clock);
+				r.original = 40;
+				r.alive = 0;
+				r.lastSeen = clock - 1000;
+				return io.github.trapnouz.deadwake.spawn.Population.respawnNow(regions, clock);
+			});
+			check(seenQueued == 0, "a region a player has been near lately doesn't respawn");
+			// The queued dead appear while the player keeps away.
+			for (int i = 0; i < 10; i++) {
+				waitTicks(20);
+				this.server.runOnServer(s -> io.github.trapnouz.deadwake.spawn.Population.regions(s.overworld()).regions.get(key).lastSeen = clock - 20000);
+			}
+			int respawned = residentsOf(key) - back;
+			int pending = onServer(s -> io.github.trapnouz.deadwake.spawn.Population.regions(s.overworld()).regions.get(key).pending);
+			LOG.info("after the respawn: {} of its dead back, {} still to come", respawned, pending);
+			check(respawned > 0 && respawned <= queued, "the respawned dead appear in the region");
+		} finally {
+			config.spawnMode = "around_player";
+			cmd("gamerule spawn_mobs false");
+			cmd("gamemode survival @a");
+		}
+	}
+
+	private int residentsOf(long key) {
+		return onServer(s -> s.overworld().getEntitiesOfClass(Zombie.class, player(s).getBoundingBox().inflate(250),
+			z -> z.isAlive() && Long.valueOf(key).equals(z.getAttached(io.github.trapnouz.deadwake.spawn.Population.HOME))).size());
+	}
+
+	private void testHelicopter() {
+		DeadwakeConfig config = DeadwakeConfig.get();
+		int oldDuration = config.helicopterDurationTicks;
+		double oldRadius = config.helicopterNoiseRadius;
+		config.helicopterEvent = true;
+		config.helicopterDurationTicks = 500;
+		config.helicopterNoiseRadius = 60.0;
+		try {
+			BlockPos top = stage(-300, 200, 6);
+			cmd("gamemode creative @a");
+			// Day 5: the plan is made, for a day between 6 and 9.
+			this.server.runOnServer(s -> s.overworld().removeAttached(io.github.trapnouz.deadwake.spawn.Helicopter.PLAN));
+			cmd("time set " + (24000L * 4 + 4000));
+			waitTicks(120);
+			var plan = onServer(s -> s.overworld().getAttached(io.github.trapnouz.deadwake.spawn.Helicopter.PLAN));
+			LOG.info("the helicopter is planned for day {} at {}", plan == null ? -1 : plan.day(), plan == null ? -1 : plan.hour());
+			check(plan != null && plan.day() >= 6 && plan.day() <= 9 && !plan.done(), "the helicopter comes once, between day 6 and 9");
+			// Two idle zombies: one in earshot, one too far.
+			int near = onServer(s -> {
+				Zombie z = EntityTypes.ZOMBIE.spawn(s.overworld(), s.overworld().getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+					top.offset(45, 0, 0)), EntitySpawnReason.COMMAND);
+				z.setPersistenceRequired();
+				return z.getId();
+			});
+			int far = onServer(s -> {
+				Zombie z = EntityTypes.ZOMBIE.spawn(s.overworld(), s.overworld().getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+					top.offset(-85, 0, 0)), EntitySpawnReason.COMMAND);
+				z.setPersistenceRequired();
+				return z.getId();
+			});
+			// Its time comes.
+			long due = (plan.day() - 1L) * 24000L + Math.round((plan.hour() - 6.0) * 1000.0);
+			cmd("time set " + (due + 50));
+			int heli = -1;
+			for (int i = 0; i < 20 && heli < 0; i++) {
+				waitTicks(10);
+				heli = onServer(s -> s.overworld().getEntitiesOfClass(io.github.trapnouz.deadwake.spawn.Helicopter.class, player(s).getBoundingBox().inflate(300))
+					.stream().findFirst().map(h -> h.getId()).orElse(-1));
+			}
+			check(heli >= 0, "the helicopter should come when its time comes");
+			int id = heli;
+			// It flies in and circles low over the player.
+			for (int i = 0; i < 30; i++) {
+				waitTicks(10);
+			}
+			double dist = onServer(s -> {
+				var h = s.overworld().getEntity(id);
+				return Math.sqrt(Math.pow(h.getX() - player(s).getX(), 2) + Math.pow(h.getZ() - player(s).getZ(), 2));
+			});
+			double height = onServer(s -> s.overworld().getEntity(id).getY() - player(s).getY());
+			LOG.info("helicopter {} blocks out, {} up", String.format(java.util.Locale.ROOT, "%.1f", dist), String.format(java.util.Locale.ROOT, "%.1f", height));
+			check(dist < io.github.trapnouz.deadwake.spawn.Helicopter.RADIUS + 8 && height > 15, "it circles low over the player");
+			boolean nearHeard = onServer(s -> io.github.trapnouz.deadwake.noise.NoiseSystem.getInvestigation((Zombie) s.overworld().getEntity(near)) != null);
+			boolean farHeard = onServer(s -> io.github.trapnouz.deadwake.noise.NoiseSystem.getInvestigation((Zombie) s.overworld().getEntity(far)) != null);
+			LOG.info("zombie 45 blocks off heads for it: {}; 85 blocks off (out of earshot here): {}", nearHeard, farHeard);
+			check(nearHeard && !farHeard, "zombies in earshot head for it, ones beyond don't");
+			// A look at it, from the ground.
+			this.context.runOnClient(mc -> { if (!mc.gui.hud.isHidden()) mc.gui.hud.toggle(); });
+			for (int i = 0; i < 3; i++) {
+				var p = onServer(s -> s.overworld().getEntity(id).position());
+				cmd("tp @a " + (top.getX() + 0.5) + " " + top.getY() + " " + (top.getZ() + 0.5) + " facing " + p.x + " " + (p.y + 1.0 - 1.62) + " " + p.z);
+				waitTicks(3);
+				this.context.takeScreenshot("helicopter_" + i);
+				waitTicks(30);
+			}
+			this.context.runOnClient(mc -> { if (mc.gui.hud.isHidden()) mc.gui.hud.toggle(); });
+			// After its time it flies off and is gone; it never comes back.
+			boolean gone = false;
+			for (int i = 0; i < 60 && !gone; i++) {
+				waitTicks(20);
+				gone = onServer(s -> s.overworld().getEntity(id) == null);
+			}
+			check(gone, "the helicopter should leave");
+			boolean done = onServer(s -> s.overworld().getAttached(io.github.trapnouz.deadwake.spawn.Helicopter.PLAN).done());
+			waitTicks(120);
+			int again = onServer(s -> s.overworld().getEntitiesOfClass(io.github.trapnouz.deadwake.spawn.Helicopter.class, player(s).getBoundingBox().inflate(300)).size());
+			check(done && again == 0, "it only ever comes once");
+		} finally {
+			config.helicopterEvent = false;
+			config.helicopterDurationTicks = oldDuration;
+			config.helicopterNoiseRadius = oldRadius;
+			cmd("kill @e[type=!player,distance=..200]");
+			cmd("time set 4000");
+			cmd("gamemode survival @a");
+		}
 	}
 
 	private void testZombieKinds() {

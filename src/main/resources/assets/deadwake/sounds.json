@@ -170,5 +170,46 @@
       "deadwake:event/new_day_2",
       "deadwake:event/new_day_3"
     ]
+  },
+  "entity.breacher.ambient": {
+    "subtitle": "subtitles.deadwake.entity.breacher.ambient",
+    "sounds": [
+      "deadwake:entity/breacher/ambient_1",
+      "deadwake:entity/breacher/ambient_2",
+      "deadwake:entity/breacher/ambient_3"
+    ]
+  },
+  "entity.breacher.roar": {
+    "subtitle": "subtitles.deadwake.entity.breacher.roar",
+    "sounds": [
+      "deadwake:entity/breacher/roar_1",
+      "deadwake:entity/breacher/roar_2",
+      "deadwake:entity/breacher/roar_3"
+    ]
+  },
+  "entity.breacher.smash": {
+    "subtitle": "subtitles.deadwake.entity.breacher.smash",
+    "sounds": [
+      "deadwake:entity/breacher/smash_1",
+      "deadwake:entity/breacher/smash_2",
+      "deadwake:entity/breacher/smash_3"
+    ]
+  },
+  "entity.breacher.step": {
+    "subtitle": "subtitles.deadwake.entity.breacher.step",
+    "sounds": [
+      "deadwake:entity/breacher/step_1",
+      "deadwake:entity/breacher/step_2",
+      "deadwake:entity/breacher/step_3"
+    ]
+  },
+  "event.helicopter": {
+    "subtitle": "subtitles.deadwake.event.helicopter",
+    "sounds": [
+      {
+        "name": "deadwake:event/helicopter",
+        "attenuation_distance": 16
+      }
+    ]
   }
 }

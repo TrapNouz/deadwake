@@ -28,6 +28,7 @@ public class KindModel extends ZombieModel<KindRenderState> {
 			case CRAWLER -> this.crawl(state);
 			case RUNNER -> this.run(state);
 			case SBURG -> this.lumber(state);
+			case BREACHER -> this.stomp(state);
 			default -> {
 			}
 		}
@@ -114,6 +115,47 @@ public class KindModel extends ZombieModel<KindRenderState> {
 		this.rightArm.zRot += 0.18F * run;
 		this.leftArm.zRot -= 0.18F * run;
 		this.head.zRot = 0.12F * Mth.sin(state.ageInTicks * 1.7F) * Mth.sin(state.ageInTicks * 0.31F);
+	}
+
+	/**
+	 * Hunched and heavy: long arms swinging low, a rolling stomp. To smash, both fists go up over
+	 * its head, then come down together.
+	 */
+	private void stomp(KindRenderState state) {
+		if (state.deathTime > 0.0F) {
+			return;
+		}
+		float t = state.walkAnimationPos * 0.5F;
+		float stride = Math.min(1.0F, state.walkAnimationSpeed);
+		this.body.xRot = 0.3F;
+		this.head.xRot -= 0.25F;
+		this.head.z -= 1.0F;
+		this.body.zRot = 0.06F * Mth.sin(t) * stride;
+		this.rightLeg.xRot = Mth.cos(t) * 0.7F * stride;
+		this.leftLeg.xRot = Mth.cos(t + Mth.PI) * 0.7F * stride;
+		this.rightArm.xRot = -0.35F + Mth.cos(t + Mth.PI) * 0.5F * stride;
+		this.leftArm.xRot = -0.35F + Mth.cos(t) * 0.5F * stride;
+		this.rightArm.zRot = 0.15F;
+		this.leftArm.zRot = -0.15F;
+		this.rightArm.yRot = 0.0F;
+		this.leftArm.yRot = 0.0F;
+		if (state.swingAnimation > 0.0F) {
+			// A clubbing blow.
+			float swing = Mth.sin(state.swingAnimation * Mth.PI);
+			this.rightArm.xRot -= 1.6F * swing;
+			this.leftArm.xRot -= 1.2F * swing;
+		}
+		float s = state.smash;
+		if (s > 0.0F) {
+			float up = s < 0.5F ? s / 0.5F : 1.0F - (s - 0.5F) / 0.2F;
+			float raise = Mth.clamp(up, 0.0F, 1.0F);
+			this.rightArm.xRot = Mth.lerp(raise, -0.6F, -3.0F);
+			this.leftArm.xRot = Mth.lerp(raise, -0.6F, -3.0F);
+			this.rightArm.zRot = 0.15F - 0.3F * raise;
+			this.leftArm.zRot = -0.15F + 0.3F * raise;
+			this.body.xRot = Mth.lerp(raise, 0.55F, 0.0F);
+			this.head.xRot -= 0.3F * raise;
+		}
 	}
 
 	/**

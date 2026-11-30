@@ -28,7 +28,8 @@ public final class MorningThinning {
 
 	public static void onLevelTick(ServerLevel level) {
 		DeadwakeConfig config = DeadwakeConfig.get();
-		if (level.dimension() != Level.OVERWORLD || level.getGameTime() % CHECK_INTERVAL != 50 || !config.morningThinning) {
+		if (level.dimension() != Level.OVERWORLD || level.getGameTime() % CHECK_INTERVAL != 50 || !config.morningThinning
+			|| config.zomboidSpawning()) {
 			return;
 		}
 		double hour = Threat.hour(level.getServer().overworld().getOverworldClockTime());

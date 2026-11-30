@@ -21,11 +21,12 @@ public abstract class MobMixin {
 		}
 	}
 
-	/** A wandering horde that is still roaming doesn't fade away zombie by zombie. */
+	/** A wandering horde that is still roaming doesn't fade away zombie by zombie, and residents (zomboid spawning) stay put. */
 	@Inject(method = "checkDespawn", at = @At("HEAD"), cancellable = true)
 	private void deadwake$hordeStaysTogether(CallbackInfo ci) {
 		if ((Object) this instanceof net.minecraft.world.entity.monster.zombie.Zombie zombie
-			&& io.github.trapnouz.deadwake.spawn.WanderingHordes.keepsTogether(zombie)
+			&& (io.github.trapnouz.deadwake.spawn.WanderingHordes.keepsTogether(zombie)
+				|| io.github.trapnouz.deadwake.spawn.Population.isResident(zombie))
 			&& zombie.level().getDifficulty() != net.minecraft.world.Difficulty.PEACEFUL) {
 			ci.cancel();
 		}

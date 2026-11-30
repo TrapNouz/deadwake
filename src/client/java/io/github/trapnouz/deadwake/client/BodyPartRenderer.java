@@ -26,7 +26,7 @@ public class BodyPartRenderer extends EntityRenderer<BodyPartEntity, BodyPartRen
 	private final BodyPartModel[] kindModels;
 	private static final io.github.trapnouz.deadwake.zombie.variant.ZombieKind[] KINDS = {
 		io.github.trapnouz.deadwake.zombie.variant.ZombieKind.CRAWLER, io.github.trapnouz.deadwake.zombie.variant.ZombieKind.RUNNER,
-		io.github.trapnouz.deadwake.zombie.variant.ZombieKind.SBURG};
+		io.github.trapnouz.deadwake.zombie.variant.ZombieKind.SBURG, io.github.trapnouz.deadwake.zombie.variant.ZombieKind.BREACHER};
 
 	public BodyPartRenderer(EntityRendererProvider.Context context) {
 		super(context);
@@ -66,7 +66,8 @@ public class BodyPartRenderer extends EntityRenderer<BodyPartEntity, BodyPartRen
 		state.rotX = Mth.lerp(partialTicks, entity.rotXO, entity.rotX);
 		state.rotZ = Mth.lerp(partialTicks, entity.rotZO, entity.rotZ);
 		state.yaw = entity.getYRot();
-		state.scale = entity.isBabyPart() ? 0.6F : entity.variant() == BodyPartEntity.SBURG ? 1.35F : 1.0F;
+		state.scale = entity.isBabyPart() ? 0.6F : entity.variant() == BodyPartEntity.SBURG ? 1.35F
+			: entity.variant() == BodyPartEntity.BREACHER ? 1.6F : 1.0F;
 		state.sink = entity.sink(partialTicks);
 	}
 

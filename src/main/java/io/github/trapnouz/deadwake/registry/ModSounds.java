@@ -33,6 +33,11 @@ public final class ModSounds {
 	public static final Holder<SoundEvent> HORDE_DISTANT = register("event.horde.distant");
 	public static final Holder<SoundEvent> DOOR_FALL = register("block.door.fall");
 	public static final Holder<SoundEvent> NEW_DAY = register("event.new_day");
+	public static final Holder<SoundEvent> BREACHER_AMBIENT = register("entity.breacher.ambient");
+	public static final Holder<SoundEvent> BREACHER_ROAR = register("entity.breacher.roar");
+	public static final Holder<SoundEvent> BREACHER_SMASH = register("entity.breacher.smash");
+	public static final Holder<SoundEvent> BREACHER_STEP = register("entity.breacher.step");
+	public static final Holder<SoundEvent> HELICOPTER = register("event.helicopter");
 	/** Given to the medical items as their eating/drinking sound, which the timed sounds replace. */
 	public static final Holder<SoundEvent> SILENT = register("item.medical.silent");
 

@@ -61,6 +61,11 @@ public final class NoiseSystem {
 		}
 	}
 
+	/** Sends one zombie to look at a spot (used by the blood scent trails). */
+	public static void investigate(Mob mob, BlockPos pos, long expiresAt) {
+		INVESTIGATIONS.put(mob, new Investigation(pos, expiresAt));
+	}
+
 	/** Noise made by a player: halved while sneaking, none in spectator mode. */
 	public static void playerNoise(Player player, double radius) {
 		if (!(player.level() instanceof ServerLevel level) || player.isSpectator()) {

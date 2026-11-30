@@ -175,6 +175,20 @@ A built-in resource pack, `resourcepacks/walkers` in the jar, is registered thro
 
 The client counts the skins present (`WalkerSkins`, recounted when the selected packs change) and picks one per zombie from its UUID. Mixins on `AbstractZombieRenderer#getTextureLocation` and `HuskRenderer#getTextureLocation` swap vanilla's texture when a skin exists. Babies, drowned, zombie villagers and Deadwake's own kinds keep theirs. Severed parts record their zombie's UUID, so they use the same skin. The blood and stump overlays share vanilla's layout, and the weapon-mark mesh samples whatever skin is drawn, so all damage visuals line up.
 
+## 11. Zomboid spawning, the helicopter, horde nights, blood scent, loot and the breacher (3.10)
+
+The player asked for spawning "similar to Project Zomboid". In PZ the map is populated when it loads, by how much is built there; the dead stay put and a cleared area stays clear, apart from a slow respawn into cells nobody has seen for a while. So `spawn/Population` replaces the around-the-player spawner by default:
+
+- **Populated chunks.** Each loaded chunk near a player (within 10 chunks, at most 12 a second per player, never closer than 28 blocks) is filled once and marked with a persistent chunk attachment. Its kind decides the average: a village structure reference makes it a town (2.4 a chunk; half the spots are searched downward from the roof, so some are indoors), any other structure 1.2, open land 0.35, forests 0.15, mountains or anything 50 blocks over sea level 0.1, water 0. One chunk in five also gets a group of 2 to 4 on a dark cave floor. Within 40 blocks of the world spawn it's a quarter as dense.
+- **Residents.** Each one carries its home region (a 64x64 area) in a persistent attachment. The despawn mixin skips residents, so they're saved and reloaded with their chunk. Deaths lower their region's count.
+- **Regions** (persistent on the overworld): the first population, how many of them are alive, how many are owed back, and when a player was last within 128 blocks of the centre. Every 72 in-game hours, each region unseen for 16 hours is owed `ceil(first population x 10% x growth)`, capped so it never holds more than it started with. They're placed in the region's loaded chunks while players keep their distance.
+- **Growth:** 1.0 on day 1 to 1.5 on day 28 (PZ's population start and peak multipliers), for new chunks and respawns.
+- Stats, the night boost, kinds, noise, blood scent and wandering hordes work as before. Morning thinning and the old night hordes are part of the old spawner, which stays as `spawnMode: around_player`.
+
+**The helicopter** (`spawn/Helicopter`): PZ's event comes once between day 6 and 9, 9 AM to 7 PM, and drags the dead toward the player. The world picks a day and hour once (persistent). The helicopter starts as far out as the server is running entities (up to 150 blocks), flies in, then circles 26 blocks out and 30 up over the player at 0.7 blocks a tick for 3 minutes, its centre drifting after them. Every 2 seconds it's a loud noise with a 150-block radius, and it turns wandering hordes in range. Then it climbs away and is removed before it reaches unticked chunks. Its model (`tools/generate_helicopter.py`) is an olive-drab utility helicopter built from boxes at half size and drawn at twice, with a spinning four-blade rotor and tail rotor, nose-down pitch and a bank into the turn. Its sound (`tools/generate_helicopter_sound.py`) is a seamless 2-second loop: 17.5 blade slaps a second over a tail-rotor buzz and turbine whine, heard from about 220 blocks.
+
+**Horde nights** are off by default (`hordeNightEvery` 0), as the player chose. **Blood scent** leaves a drop every 2 seconds while bleeding, lacerated or bitten, or below half health; idle zombies within 20 blocks follow the freshest drop. **Loot** is a per-skin list (so a nurse carries medical supplies), rolled only on a player kill. **The breacher** remembers who it was after for 15 seconds after losing sight of them; if it barely moves for two checks while hunting, it smashes a 3 x 4 x 3 hole toward them.
+
 ## 7. Build order
 
 | Phase | Deliverable | Status |

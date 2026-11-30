@@ -49,6 +49,7 @@ Not every corpse is a slow walker. Stronger kinds come later and are rarer; runn
 | **Walker** | day 1 | most of them | 1x | 1x | 1x | The ordinary dead (vanilla zombies and husks, slowed down) |
 | **Crawler** | day 1 | 12%, up to 22% by day 11 | 1.35x | 0.6x | 0.8x | Lost its legs and drags itself along on its arms. It keeps low, fits under one-block gaps, and grabs your ankles: a hit slows you right down for 2 seconds. |
 | **Runner** | day 3 | 6%, up to 20% by day 15 | 2.4x | 0.75x | 0.9x | Recently turned. It shrieks when it spots you, sprints flat out and lunges the last few blocks. A walking player can't outrun it; sprinting can. |
+| **Breacher** | day 20 | rare, at night | 0.7x | 15x | 3x | A hulking giant. When a wall stands between it and you, it raises both fists and smashes a hole 3 wide, 4 high and 3 deep through anything up to iron (needs the mobGriefing rule). Its blows throw everything near them. It roars when it spots you. |
 | **Sburg** | day 6 | 2.5%, up to 7% by day 26; one per group at most | 0.75x | 4x | 1.7x | A huge, bloated corpse. It's hard to knock back and very hard to kill. From 4 to 16 blocks away it heaves and spits a glob of molten bile that burns you and sets the ground alight. |
 
 Speeds are real movement speed compared with the day's walker (a runner on day 1 does about 4.6 blocks a second). In daylight, runners and sburgs are a third as common. Each kind has its own model, skin, animations and voice, and they all bleed, lose limbs, carry weapon marks and break doors like any zombie.
@@ -92,8 +93,56 @@ Speeds are real movement speed compared with the day's walker (a runner on day 1
 ![A zombie losing its head](docs/screenshots/zombie_decapitated.png)
 ![Both arms cut off, badly hurt](docs/screenshots/zombie_armless.png)
 
+### A world already full of the dead (like Project Zomboid)
+[Watch and listen (13 s video)](docs/media/zomboid_helicopter.mp4): a populated village, then the helicopter drawing them in.
+
+By default (*Zomboid Spawning*), zombies don't appear around you as you go. **Every place already has its dead** when you first get near it, and they stay there.
+
+- **Where they are depends on what's there.** Per chunk (16x16 blocks), on day 1, on average:
+
+  | Place | Zombies per chunk |
+  |---|---|
+  | Villages | 2.4 (indoors too) |
+  | Other buildings (outposts, ruins, temples...) | 1.2 |
+  | Plains, deserts and other open land | 0.35 |
+  | Forests, taigas, jungles | 0.15 |
+  | Mountains and hills | 0.1 |
+  | Oceans and rivers | none |
+  | Caves | a group of 2 to 4 under one chunk in 5 |
+
+  In the tests, a village held 2.7 a chunk against 0.4 on the plains around it. Towns are where the loot is, and where the dead are.
+- **They're placed out of your way:** never within 28 blocks of a player, and the area round the world spawn has a quarter as many, so a new world isn't a death trap.
+- **They stay.** They never despawn, they're saved with the world, and a village you clear stays cleared. Come back days later and the ones you left are still there (or have wandered).
+- **A few come back.** Every 72 in-game hours, each 64x64 region nobody has been near for 16 hours gets back up to 10% of the dead it started with, never more than it had.
+- **The dead grow in number:** places you reach later, and the ones that come back, hold 1x the day-1 numbers on day 1, rising to 1.5x on day 28.
+- **They drift and listen.** Idle zombies wander, follow noise and blood, and wandering hordes still roam.
+- **Night is still worse:** zombies move 12% faster and hit 20% harder after dark (fading in from 18:00, out from 06:00).
+
+These are Project Zomboid's own population defaults: towns dense and the wilds sparse, a 1.0x start growing to 1.5x, and respawn every 72 hours into areas unseen for 16 hours at 10%.
+
+`/deadwake population` shows your region's numbers. To go back to the older spawner, which keeps a set number of zombies around you that grows at night (see *The time of day* below), turn off **Zomboid Spawning** in the settings or set `"spawnMode": "around_player"`.
+
+![A village on day 1](docs/screenshots/zomboid_village.png)
+
+### The helicopter
+Once per world, on a day between **6 and 9**, some time between 09:00 and 19:00, you hear it before you see it: **a helicopter comes in low and circles over you** for about 3 minutes. It doesn't land and it doesn't help. Every zombie within **150 blocks** hears it and heads for where it's circling, and wandering hordes in range turn toward it. Then it flies off and leaves you with them.
+
+It follows you slowly if you run. Its rotor carries about 200 blocks. Turn it off with **The Helicopter** in the settings; `/deadwake helicopter` sends it now.
+
+![The helicopter](docs/screenshots/helicopter.png)
+![Every zombie around came to it](docs/screenshots/helicopter_converge.png)
+
+### Horde nights (optional)
+Off by default. Set **Horde Night Every** to a number of days (7 is a good start) and on those nights, from 22:00 to 04:00, they come for you in waves: 10 at a time the first time, 30 in all, more each horde night after. You can't sleep through it, the day panel counts down to it, and from the third one a breacher may come too.
+
+### Blood scent
+A bleeding player (or one badly hurt, below half health) leaves a trail of blood drops. Idle zombies up to 20 blocks away pick up a fresh trail and follow it to you. Bandage up and it stops.
+
+### What they carried
+Zombies killed by a player sometimes drop what they had on them when they turned, fitting who they were: a nurse or surgeon bandages and disinfectant, a police officer or soldier arrows, a builder or mechanic iron nuggets, a farmer seeds and vegetables, a tourist gold nuggets. At most three things, and often nothing. A breacher always carries iron, and sometimes gold or a diamond.
+
 ### The day panel
-A small panel in the top-left corner shows the **day**, the **time** and a **threat meter**: how many zombies may be around you right now compared with a full night (*Calm*, *Uneasy*, *Danger*, *Deadly*). It pulses red while gunfire or other noise has stirred them up.
+A small panel in the top-left corner shows the **day**, the **time** and a **threat meter** (*Calm*, *Uneasy*, *Danger*, *Deadly*). With Zomboid spawning it shows how many zombies are within 32 blocks of you (full at 16); with the older spawner, how many may be around you now compared with a full night. It pulses red while gunfire or other noise has stirred them up.
 
 When a new day starts, a bell tolls and **DAY 7** draws together in the middle of the screen with the day's line underneath, then shrinks and flies into the panel. A day that starts a harder tier comes up in red. Both can be turned off in the settings.
 
@@ -108,40 +157,41 @@ The tier table gives the numbers on each tier's first day. **In between, everyth
 
 | Tier | Days | Speed | Health | Damage | Max near you | Group size | Bite chance | Night horde |
 |---|---|---|---|---|---|---|---|---|
-| 1 | 1–3 | 0.21 | 20 | 4 | 10 | 1–3 | 6% | none |
-| 2 | 4–7 | 0.22 | 22 | 4 | 13 | 1–3 | 8% | 15%, 10–14 zombies |
-| 3 | 8–14 | 0.23 | 26 | 5 | 16 | 2–4 | 12% | 25%, 12–18 zombies |
-| 4 | 15–29 | 0.25 | 30 | 6 | 20 | 2–5 | 15% | 35%, 14–22 zombies |
-| 5 | 30+ | 0.27 | 34 | 7 | 26 | 3–6 | 20% | 50%, 16–25 zombies |
+| 1 | 1–3 | 0.21 | 20 | 4 | 13 | 1–3 | 6% | none |
+| 2 | 4–7 | 0.22 | 22 | 4 | 16 | 2–3 | 8% | 15%, 10–14 zombies |
+| 3 | 8–14 | 0.23 | 26 | 5 | 19 | 2–4 | 12% | 25%, 12–18 zombies |
+| 4 | 15–29 | 0.25 | 30 | 6 | 23 | 2–5 | 15% | 35%, 14–22 zombies |
+| 5 | 30+ | 0.27 | 34 | 7 | 30 | 3–6 | 20% | 50%, 16–25 zombies |
+
+"Max near you", group size and night hordes are for the older spawner; speed, health, damage and bites count in every mode.
 
 Speed is the zombie's speed stat: 0.21 is about 1.9 blocks a second and 0.27 about 3.2. You walk at 4.3 and sprint at 5.6.
 
 Zombies already out in the world keep up as the numbers change.
 
 ### The time of day
-The day is for gearing up; dusk is when it turns. The time of day sets **how many zombies may be around you**, as a share of that day's night limit, sliding smoothly between these marks:
+(With the older *around the player* spawner.) The day is for gearing up; dusk is when it turns. The time of day sets **how many zombies may be around you**, as a share of that day's night limit, sliding smoothly between these marks:
 
 | Time | 06:00 | 09:00 | 12:00 | 15:00 | 18:00 | 21:00 | 00:00 | 03:00 |
 |---|---|---|---|---|---|---|---|---|
-| Share | 40% | **25%** | **30%** | 45% | 70% | 100% | 100% | 75% |
+| Share | 45% | **35%** | **40%** | 55% | 80% | 100% | 100% | 80% |
 
 Which comes to, at most, around you at once:
 
 | Day | 06:00 | 09:00 | 12:00 | 15:00 | 18:00 | 21:00 | 00:00 | 03:00 |
 |---|---|---|---|---|---|---|---|---|
-| 1 | 4 | 3 | 3 | 5 | 7 | 11 | 11 | 8 |
-| 4 | 5 | 3 | 4 | 6 | 9 | 13 | 14 | 10 |
-| 10 | 7 | 4 | 5 | 8 | 12 | 18 | 18 | 13 |
-| 20 | 9 | 6 | 7 | 10 | 16 | 22 | 22 | 17 |
-| 30+ | 10 | 7 | 8 | 12 | 18 | 26 | 26 | 20 |
+| 1 | 6 | 5 | 5 | 7 | 11 | 14 | 14 | 11 |
+| 10 | 9 | 7 | 8 | 11 | 16 | 21 | 21 | 17 |
+
+By day 30 it's 30 at night.
 
 - It's a ceiling: below it, a new group can arrive every 10 seconds by day and every 5 at night, so evenings build up instead of filling at once. Zombies already there don't vanish when it drops.
 - **Night is harder:** every zombie really moves 12% faster and hits 20% harder. It fades in from 18:00 to 21:00 and out from 06:00 to 09:00. Runners and sburgs follow the same fade: only 30% as common in full daylight.
 - **Morning thinning:** between 06:00 and 09:00, the night's stragglers drift off. Zombies 40+ blocks from everyone, that nobody can see and that aren't hunting anyone may leave; about 70% of them are gone by 09:00. Ones near you or after you stay.
 
-### Fair spawning
-- No zombies spawn within 48 blocks of world spawn on day 1, 32 on day 2 and 16 on day 3.
-- Zombies spawn 24–56 blocks away, preferably behind you, in small spread-out groups.
+### Fair spawning (older spawner)
+- No zombies spawn within 32 blocks of world spawn on day 1 and 16 on day 2.
+- Zombies spawn 20–56 blocks away, preferably behind you, in small spread-out groups.
 - They only spawn on natural ground (grass, dirt, sand, stone, snow and so on), never on your roof or floors. Out of the sky's view they need darkness, so lit tunnels and rooms stay clear.
 - Each player has a limit on nearby zombies (within 64 blocks), set by the day and the time of day (see above), and raised by noise.
 - Husks spawn in deserts. Vanilla zombie spawning is replaced by this spawner.
@@ -154,7 +204,7 @@ From day 2, now and then a big group of the dead (7 or more, growing with the da
 - **It lasts:** a horde roams together for 12 in-game hours (10 real minutes) without fading away, then breaks up into ordinary zombies. Only one at a time near each player.
 - **Gunfire pulls it in:** a shot within 96 blocks of a wandering horde turns it toward the sound.
 
-Night hordes are separate: from day 4 one may come straight for you at nightfall.
+With the older spawner, night hordes are separate: from day 4 one may come straight for you at nightfall.
 
 ### Doors only fall to a horde
 - **Fewer than 10 zombies can't break a wooden door.** It shakes and splinters, but holds, and heals over time.
@@ -259,7 +309,9 @@ The settings screen is frosted glass in the style of OneConfig: categories and s
 | `/deadwake status` | everyone | Shows your bleeding and infection state |
 | `/deadwake horde [size]` | op | Spawns a horde near you that hunts you |
 | `/deadwake wanderinghorde` | op | Starts a wandering horde somewhere around you |
-| `/deadwake summon <crawler\|runner\|sburg>` | op | Summons one in front of you |
+| `/deadwake summon <crawler\|runner\|sburg\|breacher>` | op | Summons one in front of you |
+| `/deadwake population` | everyone | Your region's dead: how many it started with, how many are left, how many are near you |
+| `/deadwake helicopter` | op | Sends the helicopter over you now |
 | `/deadwake testdoor [zombies] [iron]` | op | Builds a hut with a villager behind a door and spawns zombies outside |
 | `/deadwake infect <incubating\|fever\|sickness\|terminal\|dying>` | op | Infects you at that stage (for testing) |
 | `/deadwake bleed` | op | Makes you bleed (for testing) |
@@ -315,6 +367,13 @@ Releases are automatic. Every push to `main` is built and tested in a real game 
 ## Contributing
 
 Issues and pull requests are welcome. Please run `./gradlew build runClientGameTest` before opening a pull request; the same checks run on every pull request.
+
+## Research
+
+The Zomboid spawning follows Project Zomboid's population settings and its helicopter event:
+- [PZwiki: Helicopter](https://pzwiki.net/wiki/Helicopter): one visit on day 6 to 9, between 9 AM and 7 PM, drawing the dead from all around.
+- [All sandbox settings](https://wiki.indifferentbroccoli.com/ProjectZomboid/AllSandboxSettings): population start and peak multipliers, peak day, and respawn hours, unseen hours and multiplier.
+- [Zombie respawn guide](https://www.bisecthosting.com/blog/project-zomboid-zombies-respawn-time) and [zombie spawning guide](https://www.gameskinny.com/tips/project-zomboid-zombie-spawning-how-to-adjust-spawns/): respawn every 72 hours into cells unseen for 16 hours, at 10%.
 
 ## Credits
 

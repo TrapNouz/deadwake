@@ -47,6 +47,7 @@ public final class ZombieSpawner {
 	public static void onLevelTick(ServerLevel level) {
 		DeadwakeConfig config = DeadwakeConfig.get();
 		if (level.dimension() != Level.OVERWORLD
+			|| config.zomboidSpawning()
 			|| level.getGameTime() % 20 != 0
 			|| level.getDifficulty() == Difficulty.PEACEFUL
 			|| !level.getGameRules().get(GameRules.SPAWN_MOBS)) {
@@ -135,6 +136,7 @@ public final class ZombieSpawner {
 				case CRAWLER -> ModEntities.CRAWLER;
 				case RUNNER -> ModEntities.RUNNER;
 				case SBURG -> ModEntities.SBURG;
+				case BREACHER -> ModEntities.BREACHER;
 				case WALKER -> level.getBiome(pos).is(Biomes.DESERT) ? EntityTypes.HUSK : EntityTypes.ZOMBIE;
 			};
 			Zombie zombie = type.spawn(level, pos, horde ? EntitySpawnReason.EVENT : EntitySpawnReason.NATURAL);

@@ -5,6 +5,23 @@ version; raising `version` in `gradle.properties` (with a new section below) sta
 
 Versions count 3.1, 3.2 … 3.10, then 4.0, 4.1 … 4.10, then 5.0. Versions before 3.1 used 0.x.y.
 
+## 3.10
+
+- **Zombies now populate the world like in Project Zomboid** (new default, *Zomboid Spawning*):
+  - Every place already has its dead the first time you get near it: villages are packed (2.4 a chunk, inside the houses too), other buildings busy, open land moderate, forests and mountains sparse, water empty, and groups lurk in caves.
+  - They stay: they never despawn and are saved with the world. A village you clear stays cleared.
+  - Every 72 in-game hours, regions nobody has been near for 16 hours get back up to 10% of their dead.
+  - Places you reach later and the ones that come back hold more as the days pass: 1x on day 1, 1.5x by day 28.
+  - The older spawner (zombies kept around you, more at night) is still there: turn off *Zomboid Spawning*.
+- **The helicopter:** once, between day 6 and day 9, a helicopter circles low over you for about 3 minutes. It doesn't land. Every zombie within 150 blocks heads for it, then it flies off.
+- **Horde nights** (optional, off by default): every few days, from 22:00 to 04:00, they come in waves; no sleeping, and the day panel counts down.
+- **Blood scent:** bleeding or badly hurt, you leave a trail zombies follow.
+- **Zombies drop what they carried**, fitting who they were (a nurse bandages, a farmer seeds...).
+- **The breacher** (from day 20, rare, at night): a giant that smashes through walls up to iron to get at you.
+- **The day panel's threat meter** shows how many zombies are within 32 blocks of you.
+- The older spawner's day 1 is a little busier (13 at night instead of 10).
+- New settings for all of it, and new commands `/deadwake population`, `/deadwake helicopter` and `/deadwake summon breacher`.
+
 ## 3.9
 
 - **Deadwake Walkers:** regular zombies and husks now look like the people they used to be. 12 zombie skins (an office worker, a builder in a hard hat, a nurse, a police officer, a farmer, a jogger, a teenager, a woman in a summer dress, a soldier, a pensioner, a surgeon, a mechanic) and 4 sun-dried husks (a hiker, a rancher, a mechanic, a tourist), each with its own face, hair, clothes and decay.

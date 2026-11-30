@@ -123,6 +123,8 @@ public class DeadwakeConfigScreen extends Screen {
 		zombies.add(slider("severMinDamage", 1, 20, 1, () -> c.severMinDamage, v -> c.severMinDamage = v, d.severMinDamage, v -> fmt("%.0f dmg", v)));
 		zombies.add(slider("headDropChance", 0, 1, 0.01, () -> c.headDropChance, v -> c.headDropChance = v, d.headDropChance, DeadwakeConfigScreen::pct));
 		zombies.add(toggle("weaponWounds", () -> c.weaponWounds, v -> c.weaponWounds = v, d.weaponWounds));
+		zombies.add(toggle("bloodScent", () -> c.bloodScent, v -> c.bloodScent = v, d.bloodScent));
+		zombies.add(toggle("zombieLoot", () -> c.zombieLoot, v -> c.zombieLoot = v, d.zombieLoot));
 
 		Category days = category("days", 7);
 		days.add(toggle("gradualDays", () -> c.gradualDays, v -> c.gradualDays = v, d.gradualDays));
@@ -146,6 +148,9 @@ public class DeadwakeConfigScreen extends Screen {
 		kinds.add(slider("daylightSpecialChanceMultiplier", 0, 1, 0.01, () -> c.daylightSpecialChanceMultiplier, v -> c.daylightSpecialChanceMultiplier = v,
 			d.daylightSpecialChanceMultiplier, DeadwakeConfigScreen::pct));
 		kinds.add(toggle("sburgSpitStartsFires", () -> c.sburgSpitStartsFires, v -> c.sburgSpitStartsFires = v, d.sburgSpitStartsFires));
+		kinds.add(slider("breacherStartDay", 1, 100, 1, () -> c.breacher.startDay, v -> c.breacher.startDay = (int) Math.round(v), d.breacher.startDay,
+			DeadwakeConfigScreen::day));
+		kinds.add(toggle("breacherBreaksBlocks", () -> c.breacherBreaksBlocks, v -> c.breacherBreaksBlocks = v, d.breacherBreaksBlocks));
 
 		Category caves = category("caves", 1);
 		caves.add(slider("caveSpeedMultiplier", 1, 4, 0.1, () -> c.caveSpeedMultiplier, v -> c.caveSpeedMultiplier = v, d.caveSpeedMultiplier, DeadwakeConfigScreen::times));
@@ -154,11 +159,26 @@ public class DeadwakeConfigScreen extends Screen {
 		caves.add(slider("caveDepth", 0, 32, 1, () -> c.caveDepth, v -> c.caveDepth = (int) Math.round(v), d.caveDepth, DeadwakeConfigScreen::blocks));
 
 		Category spawning = category("spawning", 2);
+		spawning.add(toggle("zomboidSpawning", c::zomboidSpawning, v -> c.spawnMode = v ? "zomboid" : "around_player", d.zomboidSpawning()));
+		spawning.add(slider("townDensity", 0, 6, 0.1, () -> c.townDensity, v -> c.townDensity = v, d.townDensity, DeadwakeConfigScreen::perChunk));
+		spawning.add(slider("openDensity", 0, 2, 0.05, () -> c.openDensity, v -> c.openDensity = v, d.openDensity, DeadwakeConfigScreen::perChunk));
+		spawning.add(slider("forestDensity", 0, 2, 0.05, () -> c.forestDensity, v -> c.forestDensity = v, d.forestDensity, DeadwakeConfigScreen::perChunk));
+		spawning.add(slider("populationPeak", 1, 3, 0.05, () -> c.populationPeak, v -> c.populationPeak = v, d.populationPeak, DeadwakeConfigScreen::times2));
+		spawning.add(slider("populationPeakDay", 2, 100, 1, () -> c.populationPeakDay, v -> c.populationPeakDay = (int) Math.round(v), d.populationPeakDay,
+			DeadwakeConfigScreen::day));
+		spawning.add(slider("respawnHours", 0, 240, 6, () -> c.respawnHours, v -> c.respawnHours = (int) Math.round(v), d.respawnHours,
+			v -> v < 0.5 ? "off" : fmt("%.0f h", v)));
+		spawning.add(slider("respawnShare", 0, 1, 0.01, () -> c.respawnShare, v -> c.respawnShare = v, d.respawnShare, DeadwakeConfigScreen::pct));
+		spawning.add(toggle("helicopterEvent", () -> c.helicopterEvent, v -> c.helicopterEvent = v, d.helicopterEvent));
 		spawning.add(slider("minSpawnDistance", 8, 64, 1, () -> c.minSpawnDistance, v -> c.minSpawnDistance = (int) Math.round(v), d.minSpawnDistance, DeadwakeConfigScreen::blocks));
 		spawning.add(slider("maxSpawnDistance", 16, 128, 1, () -> c.maxSpawnDistance, v -> c.maxSpawnDistance = (int) Math.round(v), d.maxSpawnDistance, DeadwakeConfigScreen::blocks));
 		spawning.add(toggle("replaceVanillaZombieSpawns", () -> c.replaceVanillaZombieSpawns, v -> c.replaceVanillaZombieSpawns = v, d.replaceVanillaZombieSpawns).restart());
 
 		Category hordes = category("hordes", 3);
+		hordes.add(slider("hordeNightEvery", 0, 30, 1, () -> c.hordeNightEvery, v -> c.hordeNightEvery = (int) Math.round(v), d.hordeNightEvery,
+			v -> v < 0.5 ? "off" : fmt("%.0f days", v)));
+		hordes.add(slider("hordeNightTotal", 5, 150, 5, () -> c.hordeNightTotal, v -> c.hordeNightTotal = (int) Math.round(v), d.hordeNightTotal,
+			v -> fmt("%.0f zombies", v)));
 		hordes.add(toggle("nightHordes", () -> c.nightHordes, v -> c.nightHordes = v, d.nightHordes));
 		hordes.add(toggle("wanderingHordes", () -> c.wanderingHordes, v -> c.wanderingHordes = v, d.wanderingHordes));
 		hordes.add(slider("wanderingHordesPerDay", 0, 3, 0.05, () -> c.wanderingHordesPerDay, v -> c.wanderingHordesPerDay = v, d.wanderingHordesPerDay,
@@ -193,6 +213,10 @@ public class DeadwakeConfigScreen extends Screen {
 		Category category = new Category(id, icon);
 		this.categories.add(category);
 		return category;
+	}
+
+	private static String perChunk(double v) {
+		return fmt("%.2f / chunk", v);
 	}
 
 	private static ToggleSetting toggle(String key, Supplier<Boolean> get, Consumer<Boolean> set, boolean def) {

@@ -45,8 +45,8 @@ public final class WalkerSkins {
 
 	/** A seed from a UUID, the same on every client. */
 	public static int seed(java.util.UUID uuid) {
-		long bits = uuid.getLeastSignificantBits() ^ uuid.getMostSignificantBits();
-		return (int) (bits ^ (bits >>> 32)) & 0x7FFFFFFF;
+		// Shared with the server, which uses it to know who the walker was (see WalkerLoot).
+		return io.github.trapnouz.deadwake.zombie.WalkerLoot.seed(uuid);
 	}
 
 	private static int count(String kind) {

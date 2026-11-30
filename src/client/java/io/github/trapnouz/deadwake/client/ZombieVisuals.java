@@ -72,10 +72,23 @@ public final class ZombieVisuals {
 			c -> new io.github.trapnouz.deadwake.client.zombie.KindZombieRenderer(c, io.github.trapnouz.deadwake.zombie.variant.ZombieKind.RUNNER));
 		net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry.register(io.github.trapnouz.deadwake.registry.ModEntities.SBURG,
 			c -> new io.github.trapnouz.deadwake.client.zombie.KindZombieRenderer(c, io.github.trapnouz.deadwake.zombie.variant.ZombieKind.SBURG));
+		net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry.register(io.github.trapnouz.deadwake.registry.ModEntities.BREACHER,
+			c -> new io.github.trapnouz.deadwake.client.zombie.KindZombieRenderer(c, io.github.trapnouz.deadwake.zombie.variant.ZombieKind.BREACHER));
 		net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry.register(io.github.trapnouz.deadwake.registry.ModEntities.LAVA_SPIT,
 			io.github.trapnouz.deadwake.client.zombie.LavaSpitRenderer::new);
 		net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry.register(io.github.trapnouz.deadwake.registry.ModEntities.FALLEN_DOOR,
 			io.github.trapnouz.deadwake.client.door.FallenDoorRenderer::new);
+		// The helicopter event.
+		net.fabricmc.fabric.api.client.rendering.v1.ModelLayerRegistry.registerModelLayer(
+			io.github.trapnouz.deadwake.client.heli.HelicopterModel.LAYER,
+			() -> io.github.trapnouz.deadwake.client.zombie.JsonModels.load("helicopter"));
+		net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry.register(io.github.trapnouz.deadwake.registry.ModEntities.HELICOPTER,
+			io.github.trapnouz.deadwake.client.heli.HelicopterRenderer::new);
+		net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientEntityEvents.ENTITY_LOAD.register((entity, level) -> {
+			if (entity instanceof io.github.trapnouz.deadwake.spawn.Helicopter heli) {
+				net.minecraft.client.Minecraft.getInstance().getSoundManager().play(new io.github.trapnouz.deadwake.client.heli.HelicopterSound(heli));
+			}
+		});
 		LivingEntityRenderLayerRegistrationCallback.EVENT.register((type, renderer, helper, context) -> {
 			if (type == EntityTypes.ZOMBIE || type == EntityTypes.HUSK || type == EntityTypes.DROWNED) {
 				var parent = (RenderLayerParent<ZombieRenderState, ZombieModel<ZombieRenderState>>) (LivingEntityRenderer<?, ?, ?>) renderer;
