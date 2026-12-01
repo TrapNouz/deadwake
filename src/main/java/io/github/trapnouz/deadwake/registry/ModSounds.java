@@ -27,6 +27,10 @@ public final class ModSounds {
 	public static final Holder<SoundEvent> CRAWLER_DRAG = register("entity.crawler.drag");
 	public static final Holder<SoundEvent> RUNNER_AMBIENT = register("entity.runner.ambient");
 	public static final Holder<SoundEvent> RUNNER_SCREAM = register("entity.runner.scream");
+	public static final Holder<SoundEvent> ROTCAP_AMBIENT = register("entity.rotcap.ambient");
+	public static final Holder<SoundEvent> ROTCAP_ALERT = register("entity.rotcap.alert");
+	public static final Holder<SoundEvent> ROTCAP_DEATH = register("entity.rotcap.death");
+	public static final Holder<SoundEvent> ROTCAP_SPORES = register("entity.rotcap.spores");
 	public static final Holder<SoundEvent> SBURG_AMBIENT = register("entity.sburg.ambient");
 	public static final Holder<SoundEvent> SBURG_SPIT = register("entity.sburg.spit");
 	public static final Holder<SoundEvent> SBURG_SPLAT = register("entity.sburg.splat");

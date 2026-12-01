@@ -16,7 +16,9 @@ public enum ZombieKind {
 	/** A huge bloated corpse: slow, very hard to kill, and spits burning molten bile. */
 	SBURG,
 	/** A rare giant of the late days: smashes through walls to get at you. */
-	BREACHER;
+	BREACHER,
+	/** Taken over by a fungus, its head split into shelf-fungus plates: blind, hunts by sound, bursts into spores. */
+	ROTCAP;
 
 	public static ZombieKind of(Entity entity) {
 		return entity instanceof DeadwakeZombie special ? special.kind() : WALKER;
@@ -29,6 +31,7 @@ public enum ZombieKind {
 			case RUNNER -> config.runner;
 			case SBURG -> config.sburg;
 			case BREACHER -> config.breacher;
+			case ROTCAP -> config.rotcap;
 			case WALKER -> null;
 		};
 	}

@@ -61,6 +61,7 @@ public final class DeadwakeCommand {
 				.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
 				.then(Commands.literal("crawler").executes(ctx -> summon(ctx, io.github.trapnouz.deadwake.registry.ModEntities.CRAWLER)))
 				.then(Commands.literal("runner").executes(ctx -> summon(ctx, io.github.trapnouz.deadwake.registry.ModEntities.RUNNER)))
+				.then(Commands.literal("rotcap").executes(ctx -> summon(ctx, io.github.trapnouz.deadwake.registry.ModEntities.ROTCAP)))
 				.then(Commands.literal("sburg").executes(ctx -> summon(ctx, io.github.trapnouz.deadwake.registry.ModEntities.SBURG)))
 				.then(Commands.literal("breacher").executes(ctx -> summon(ctx, io.github.trapnouz.deadwake.registry.ModEntities.BREACHER))))
 			.then(Commands.literal("testdoor")
@@ -85,6 +86,21 @@ public final class DeadwakeCommand {
 					ctx.getSource().sendSuccess(() -> Component.literal(at != null ? "A supply drop is coming down at " + at.toShortString() + "."
 						: "Couldn't find anywhere for it to land."), true);
 					return at != null ? 1 : 0;
+				}))
+			.then(Commands.literal("bunker")
+				.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+				// For a world made before 4.5 (or without the bunker): build one here and make it the spawn.
+				.executes(ctx -> {
+					var level = ctx.getSource().getServer().overworld();
+					var site = io.github.trapnouz.deadwake.bunker.Bunker.build(level, net.minecraft.core.BlockPos.containing(ctx.getSource().getPosition()));
+					if (site == null) {
+						ctx.getSource().sendFailure(Component.literal("No dry ground here for a bunker."));
+						return 0;
+					}
+					level.setRespawnData(net.minecraft.world.level.storage.LevelData.RespawnData.of(net.minecraft.world.level.Level.OVERWORLD, site.spawn(), 180.0F, 0.0F));
+					ctx.getSource().sendSuccess(() -> Component.literal("Built a bunker at " + site.center().toShortString() + ", now the world spawn. Its hatch is at "
+						+ site.hatch().toShortString() + "."), true);
+					return 1;
 				}))
 			.then(Commands.literal("population")
 				.executes(DeadwakeCommand::population))

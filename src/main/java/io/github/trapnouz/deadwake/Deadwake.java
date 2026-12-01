@@ -78,6 +78,7 @@ public class Deadwake implements ModInitializer {
 		ServerLivingEntityEvents.AFTER_DEATH.register(io.github.trapnouz.deadwake.zombie.WalkerLoot::afterDeath);
 		ServerLivingEntityEvents.AFTER_DEATH.register(io.github.trapnouz.deadwake.spawn.Population::afterDeath);
 		io.github.trapnouz.deadwake.start.StarterKit.init();
+		io.github.trapnouz.deadwake.bunker.Bunker.init();
 		ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
 			if (!alive) {
 				InfectionManager.onRespawn(newPlayer);
@@ -88,6 +89,7 @@ public class Deadwake implements ModInitializer {
 			io.github.trapnouz.deadwake.spawn.Population.onLevelTick(level);
 			io.github.trapnouz.deadwake.spawn.Helicopter.onLevelTick(level);
 			io.github.trapnouz.deadwake.airdrop.Airdrops.onLevelTick(level);
+			io.github.trapnouz.deadwake.bunker.Bunker.onLevelTick(level);
 			io.github.trapnouz.deadwake.zombie.CaveZombies.onLevelTick(level);
 			HordeEvents.onLevelTick(level);
 			io.github.trapnouz.deadwake.spawn.WanderingHordes.onLevelTick(level);

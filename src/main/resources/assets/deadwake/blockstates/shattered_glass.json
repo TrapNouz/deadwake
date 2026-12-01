@@ -1,0 +1,22 @@
+{
+  "variants": {
+    "": [
+      {
+        "model": "deadwake:block/shattered_glass",
+        "y": 0
+      },
+      {
+        "model": "deadwake:block/shattered_glass",
+        "y": 90
+      },
+      {
+        "model": "deadwake:block/shattered_glass",
+        "y": 180
+      },
+      {
+        "model": "deadwake:block/shattered_glass",
+        "y": 270
+      }
+    ]
+  }
+}

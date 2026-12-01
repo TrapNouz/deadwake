@@ -227,5 +227,34 @@
       "deadwake:event/crate_land_2",
       "deadwake:event/crate_land_3"
     ]
+  },
+  "entity.rotcap.ambient": {
+    "subtitle": "subtitles.deadwake.entity.rotcap.ambient",
+    "sounds": [
+      "deadwake:entity/rotcap/ambient_1",
+      "deadwake:entity/rotcap/ambient_2",
+      "deadwake:entity/rotcap/ambient_3"
+    ]
+  },
+  "entity.rotcap.alert": {
+    "subtitle": "subtitles.deadwake.entity.rotcap.alert",
+    "sounds": [
+      "deadwake:entity/rotcap/alert_1",
+      "deadwake:entity/rotcap/alert_2"
+    ]
+  },
+  "entity.rotcap.death": {
+    "subtitle": "subtitles.deadwake.entity.rotcap.death",
+    "sounds": [
+      "deadwake:entity/rotcap/death_1",
+      "deadwake:entity/rotcap/death_2"
+    ]
+  },
+  "entity.rotcap.spores": {
+    "subtitle": "subtitles.deadwake.entity.rotcap.spores",
+    "sounds": [
+      "deadwake:entity/rotcap/spores_1",
+      "deadwake:entity/rotcap/spores_2"
+    ]
   }
 }

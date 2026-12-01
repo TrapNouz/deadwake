@@ -405,6 +405,112 @@ def sburg_parts():
     return [head, body, rarm, larm, rleg, lleg]
 
 
+def rotcap_parts():
+    """Taken over by a fungus: the skull has split open and layered shelf-fungus plates fan out of
+    the crown and the face; lumpy growths on a shoulder, the back and a forearm. Thin, wasted limbs."""
+    plates = [
+        Part("cap_crown_l", (-1.5, -8, 0), [Cube((-5.5, -0.5, -3.5), (5.5, 1, 7), "plate")], rot=(0, 0, -0.45)),
+        Part("cap_crown_r", (1.5, -8, 0.5), [Cube((0, -0.5, -3), (5, 1, 6), "plate")], rot=(0.1, 0, 0.5)),
+        Part("cap_crown_top", (0, -8.2, 1), [Cube((-2.5, -0.5, -2.5), (5, 1, 5), "plate")], rot=(-0.35, 0.3, 0)),
+        Part("cap_face_l", (-1, -5.5, -4), [Cube((-4.5, -0.5, -3), (4.5, 1, 3.5), "plate")], rot=(0.3, 0.45, -0.25)),
+        Part("cap_face_r", (1, -6, -4), [Cube((0, -0.5, -3), (4, 1, 3), "plate")], rot=(0.25, -0.5, 0.25)),
+        Part("cap_face_low", (0, -3, -4), [Cube((-2.5, -0.5, -3), (5, 1, 3), "plate")], rot=(0.55, 0, 0.05)),
+        Part("cap_back", (0, -5, 4), [Cube((-3, -2, -0.5), (6, 4, 2), "lump")]),
+    ]
+    head = Part("head", (0, 0, 0), [Cube((-4, -8, -4), (8, 8, 8), "head", name="head")],
+                [Part("hat", (0, 0, 0), [Cube((-4, -8, -4), (8, 8, 8), "growth", 0.45, name="hat")])] + plates)
+    body = Part("body", (0, 0, 0), [Cube((-4, 0, -2), (8, 12, 4), "shirt")],
+                [Part("growth_shoulder", (-3, 0, 0), [Cube((-2, -1.5, -2), (4, 2.5, 3.5), "lump")]),
+                 Part("growth_back", (1, 4, 2), [Cube((-2, -2, 0), (3.5, 4.5, 1.5), "lump")]),
+                 Part("plate_back", (2, 3, 2), [Cube((0, -0.5, 0), (4, 1, 3), "plate")], rot=(0, 0, 0.6))])
+    rarm = Part("right_arm", (-5, 2, 0), [Cube((-2, -2, -1.5), (3, 12, 3), "arm")])
+    larm = Part("left_arm", (5, 2, 0), [Cube((-1, -2, -1.5), (3, 12, 3), "arm")],
+                [Part("growth_arm", (1, 7, 0), [Cube((-0.5, -1.5, -2), (2, 3, 2.5), "lump")])])
+    rleg = Part("right_leg", (-1.9, 12, 0), [Cube((-2, 0, -2), (4, 12, 4), "trousers")])
+    lleg = Part("left_leg", (1.9, 12, 0), [Cube((-2, 0, -2), (4, 12, 4), "trousers")])
+    return [head, body, rarm, larm, rleg, lleg]
+
+
+ROTCAP_SKIN = (col(150, 150, 128), col(100, 102, 88), col(122, 130, 94), col(66, 58, 70))
+FUNGUS = col(196, 168, 112)
+FUNGUS_DARK = col(120, 84, 44)
+GILLS = col(226, 204, 160)
+
+
+def fungus(pos, seed):
+    """Bumpy fungal flesh: beige and ochre, with darker pits."""
+    c = mix(FUNGUS, FUNGUS_DARK, fbm(pos, 1.6, seed) * 0.9)
+    pits = cells(pos, 1.2, seed + 3)
+    c = mix(c, col(84, 58, 34), np.clip(0.35 - pits, 0, 1) * 2.2)
+    return c * (0.88 + 0.22 * vnoise(pos, 0.3, seed + 7)[..., None])
+
+
+def rotcap_painter(ctx):
+    pos, face, mat = ctx["pos"], ctx["face"], ctx["mat"]
+    s = skin(pos, ROTCAP_SKIN, 81, rot=0.8)
+    if mat == "head":
+        c = mix(s, fungus(pos, 83), np.clip((fbm(pos, 1.4, 85) - 0.55) * 4, 0, 1))
+        if face == "front":
+            u, v = ctx["u"], ctx["v"]
+            # The face is split down the middle: the fissure is packed with pale gills.
+            split = np.abs(u - 0.5 + 0.04 * np.sin(v * 9)) < 0.07 + 0.08 * (1 - v)
+            gill = (np.floor(v * 22) % 2 == 0)
+            c = np.where(split[..., None], np.where(gill[..., None], GILLS, FUNGUS_DARK), c)
+            # Eyes long gone under growth; a slack, dark mouth with a few teeth.
+            for ex in (0.28, 0.72):
+                d = np.sqrt(((u - ex) / 0.12) ** 2 + ((v - 0.46) / 0.09) ** 2)
+                c = mix(c, fungus(pos, 87), np.clip(1.3 - d, 0, 1))
+            m = (np.abs(u - 0.5) < 0.26) & (v > 0.74) & (v < 0.93) & ~split
+            c = np.where(m[..., None], col(34, 18, 14), c)
+            teeth = m & (np.abs(v - 0.77) < 0.03) & (np.floor(u * 14) % 3 != 0)
+            c = np.where(teeth[..., None], col(190, 176, 140), c)
+        return rgba(dried_blood(c, pos, 89, 0.12))
+    if mat == "growth":
+        # Fungus creeping over the scalp, sides and back of the head (the face has its own).
+        n = fbm(pos, 1.3, 91)
+        cover = n > (0.62 if face != "front" else 0.9)
+        if face == "top":
+            cover = n > 0.35
+        return rgba(fungus(pos, 93), np.where(cover, 255, 0))
+    if mat == "plate":
+        # Shelf fungus: banded brown and ochre on top with a pale rim, pale gills underneath.
+        r = np.sqrt(pos[..., 0] ** 2 + pos[..., 2] ** 2)
+        band = 0.5 + 0.5 * np.sin(r * 2.6 + fbm(pos, 1.0, 95) * 3)
+        top = mix(col(148, 98, 52), col(206, 170, 108), band)
+        top = mix(top, col(70, 46, 26), np.clip((fbm(pos, 2.0, 97) - 0.6) * 3, 0, 1))
+        if face == "bottom":
+            gills = (np.floor((np.arctan2(pos[..., 2], pos[..., 0]) + math.pi) * 9) % 2 == 0)
+            return rgba(np.where(gills[..., None], GILLS, col(184, 160, 116)))
+        if face in ("front", "back", "left", "right"):
+            return rgba(mix(col(232, 214, 170), col(160, 124, 74), fbm(pos, 0.8, 99)))
+        return rgba(top * (0.9 + 0.2 * vnoise(pos, 0.4, 101)[..., None]))
+    if mat == "lump":
+        return rgba(fungus(pos, 103))
+    if mat == "shirt":
+        # A torn grey work shirt, stained, with fungus bursting through.
+        c = knit(pos, 105, tint=(92, 98, 104))
+        c = dried_blood(c, pos, 107, 0.3)
+        c = np.where(tears(pos, 109, 0.25)[..., None], mix(s, fungus(pos, 111), np.full(pos.shape[:-1], 0.6)), c)
+        return rgba(grime(c, pos, 113, 0.5))
+    if mat == "arm":
+        y = pos[..., 1]
+        sleeve = y < 4.0 + fbm(pos, 0.8, 115) * 2
+        c = np.where(sleeve[..., None], knit(pos, 105, tint=(92, 98, 104)), s)
+        streak = (fbm(pos * np.array([1.0, 0.25, 1.0]), 1.4, 117) > 0.62) & ~sleeve
+        c = np.where(streak[..., None], fungus(pos, 119), c)
+        hand = y > 11.5
+        c = np.where(hand[..., None], dried_blood(s, pos, 121, 0.6), c)
+        return rgba(grime(c, pos, 123))
+    if mat == "trousers":
+        y = pos[..., 1]
+        c = knit(pos, 125, tint=(64, 66, 50)) * 1.05
+        c = np.where(tears(pos, 127, 0.15)[..., None], s, c)
+        boot = y > 21.0
+        c = np.where(boot[..., None], col(42, 34, 28) * (0.85 + 0.3 * vnoise(pos, 0.4, 129)[..., None]), c)
+        return rgba(grime(dried_blood(c, pos, 131, 0.15), pos, 133, 0.6))
+    return None
+
+
 def breacher_parts():
     """A hulking giant: a small head sunk between huge shoulders, a broad hunched body, long arms
     ending in heavy fists, bone plates along the back."""
@@ -678,7 +784,7 @@ def blood_painter(level, seed):
 
     def painter(ctx):
         pos, mat = ctx["pos"], ctx["mat"]
-        if mat in ("hair", "boils", "rags", "spine", "guts"):
+        if mat in ("hair", "boils", "rags", "spine", "guts", "growth", "plate", "lump"):
             return rgba(np.zeros(pos.shape[:-1] + (3,)), 0)
         p = pos.copy()
         p[..., 1] *= 0.3
@@ -753,6 +859,7 @@ def main():
     build("crawler", crawler_parts(), 64, crawler_painter)
     build("sburg", sburg_parts(), 128, sburg_painter, glow=lambda ctx: sburg_painter(ctx, glow=True))
     build("breacher", breacher_parts(), 128, breacher_painter)
+    build("rotcap", rotcap_parts(), 64, rotcap_painter)
     lava_spit_texture()
 
 

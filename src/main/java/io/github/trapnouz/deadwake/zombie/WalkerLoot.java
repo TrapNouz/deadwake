@@ -58,6 +58,7 @@ public final class WalkerLoot {
 
 	private static final List<Find> RUNNER = List.of(f(Items.COOKIE, 1, 2, 0.2), f(Items.STRING, 1, 2, 0.2), f(ModItems.BANDAGE, 1, 1, 0.05));
 	private static final List<Find> SBURG = List.of(f(Items.GUNPOWDER, 2, 4, 0.5), f(Items.BLAZE_POWDER, 1, 1, 0.15));
+	private static final List<Find> ROTCAP = List.of(f(Items.BROWN_MUSHROOM, 1, 2, 0.35), f(Items.RED_MUSHROOM, 1, 1, 0.15), f(Items.BONE, 1, 2, 0.3));
 	private static final List<Find> BREACHER = List.of(f(Items.IRON_INGOT, 3, 6, 1.0), f(Items.GOLD_INGOT, 1, 3, 0.4), f(Items.DIAMOND, 1, 1, 0.15));
 
 	private WalkerLoot() {
@@ -76,6 +77,7 @@ public final class WalkerLoot {
 			case RUNNER -> RUNNER;
 			case SBURG -> SBURG;
 			case BREACHER -> BREACHER;
+			case ROTCAP -> ROTCAP;
 			case CRAWLER -> List.of();
 			default -> {
 				if (zombie.isBaby()) {

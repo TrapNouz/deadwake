@@ -26,7 +26,8 @@ public class BodyPartRenderer extends EntityRenderer<BodyPartEntity, BodyPartRen
 	private final BodyPartModel[] kindModels;
 	private static final io.github.trapnouz.deadwake.zombie.variant.ZombieKind[] KINDS = {
 		io.github.trapnouz.deadwake.zombie.variant.ZombieKind.CRAWLER, io.github.trapnouz.deadwake.zombie.variant.ZombieKind.RUNNER,
-		io.github.trapnouz.deadwake.zombie.variant.ZombieKind.SBURG, io.github.trapnouz.deadwake.zombie.variant.ZombieKind.BREACHER};
+		io.github.trapnouz.deadwake.zombie.variant.ZombieKind.SBURG, io.github.trapnouz.deadwake.zombie.variant.ZombieKind.BREACHER,
+		io.github.trapnouz.deadwake.zombie.variant.ZombieKind.ROTCAP};
 
 	public BodyPartRenderer(EntityRendererProvider.Context context) {
 		super(context);

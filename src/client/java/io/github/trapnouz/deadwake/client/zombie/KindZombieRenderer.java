@@ -52,7 +52,7 @@ public class KindZombieRenderer extends AbstractZombieRenderer<Zombie, KindRende
 	}
 
 	public static void registerLayers() {
-		for (ZombieKind kind : new ZombieKind[] {ZombieKind.CRAWLER, ZombieKind.RUNNER, ZombieKind.SBURG, ZombieKind.BREACHER}) {
+		for (ZombieKind kind : new ZombieKind[] {ZombieKind.CRAWLER, ZombieKind.RUNNER, ZombieKind.SBURG, ZombieKind.BREACHER, ZombieKind.ROTCAP}) {
 			ModelLayerRegistry.registerModelLayer(layer(kind), () -> JsonModels.load(name(kind)));
 			ModelLayerRegistry.registerModelLayer(partsLayer(kind), () -> JsonModels.bodyParts(name(kind)));
 		}

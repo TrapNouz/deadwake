@@ -5,6 +5,15 @@ version; raising `version` in `gradle.properties` (with a new section below) sta
 
 Versions count 3.1, 3.2 … 3.10, then 4.0, 4.1 … 4.10, then 5.0. Versions before 3.1 used 0.x.y.
 
+## 4.5
+
+- **The dead come back hour by hour (new default spawning).** No zombie arrives on the first morning; then they come a few at a time, out of sight, more each hour over the first three days and roughly twice as many at night, up to a limit around you that also rises with the days. Nothing builds up while you're at the limit. Wandering hordes wait until day 2's evening, night hordes until day 4. Settings: Spawning (Gradual, Zomboid or Around you), Full Strength After, Arrivals per Hour. Configs from 4.4 or earlier that were on Zomboid spawning (the old default) move to Gradual; pick Zomboid again in the settings if you want it.
+- **You start in an abandoned bunker.** New worlds start you in a concrete room under the ground near spawn, with shattered glass from a fallen light across the floor, cobwebs, bunks, supplies, a ladder up to a hatch with an iron door. No zombie appears within 40 blocks, anything hostile that gets in is put back out, breachers can't break it, and you come back to it when you die without a bed. `/deadwake bunker` builds one in an older world. Setting: Start in a Bunker.
+- **New infected: the rotcap.** Taken over by a fungus, its skull split open into shelf-fungus plates: blind beyond a few blocks, but it hears everything; it rushes, grabs and bites hard, and bursts into spores when it dies (nausea, and a chance of infection). From day 4, mostly at night.
+- **Fixed: no ragdoll with Entity Model Features / Fresh Animations.** EMF drew dying zombies with its own animation, so they just stood there (most noticeable on gun kills). A dying zombie is now drawn with the plain model so its ragdoll shows; living ones keep their EMF look.
+- **Simple Voice Chat:** with it installed, zombies hear what you say over voice chat, and Deadwake no longer opens your microphone itself.
+- README: the HUD, spawning and compatibility sections rewritten to match.
+
 ## 4.4
 
 - **Fixed: the day panel could disappear with HUD mods.** Deadwake's day panel, condition panel and voice meter were drawn as part of the vanilla status-effects element, so HUD mods that hide or redraw vanilla parts (OneConfig / VanillaHUD and the like) took them away too. They now draw on their own layer, whatever happens to the vanilla HUD (they still hide with F1).

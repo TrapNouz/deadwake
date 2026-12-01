@@ -28,6 +28,14 @@ fabricApi {
 }
 
 repositories {
+	// Simple Voice Chat's API, for its plugin (optional at runtime).
+	maven {
+		name = "Henkel"
+		url = "https://maven.maxhenkel.de/repository/public"
+		content {
+			includeGroup "de.maxhenkel.voicechat"
+		}
+	}
 	// Mod Menu, for the in-game config screen (optional at runtime).
 	maven {
 		name = "TerraformersMC"
@@ -45,8 +53,15 @@ dependencies {
 
 	// Built against Mod Menu's API but never bundled: it's an optional extra for players.
 	compileOnly "com.terraformersmc:modmenu:${project.modmenu_version}"
+	// Built against Simple Voice Chat's API, never bundled: with it installed, voice chat is what zombies hear.
+	compileOnly "de.maxhenkel.voicechat:voicechat-api:2.5.0"
 	// Present in the dev client and the game tests, to check the integration.
 	localRuntime "com.terraformersmc:modmenu:${project.modmenu_version}"
+	// Other mods to try Deadwake with locally (Entity Model Features, voice chat, gun mods...): put
+	// their jars in compat-mods/ (not committed) and they load in the dev client and the game tests.
+	if (file("compat-mods").isDirectory()) {
+		localRuntime fileTree("compat-mods") { include "*.jar" }
+	}
 }
 
 processResources {

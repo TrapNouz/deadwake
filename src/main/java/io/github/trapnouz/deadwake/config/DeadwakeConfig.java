@@ -32,11 +32,27 @@ public class DeadwakeConfig {
 
 	// --- Spawning ---
 	/**
-	 * How zombies come into the world. "zomboid" (default): like Project Zomboid, the world is already
-	 * full of them, more in towns, and they stay where they are; few come back. "around_player": the
-	 * older Deadwake spawner, which keeps a number of zombies around each player that grows at night.
+	 * How zombies come into the world. "gradual" (default): none at first, then they arrive around each
+	 * player hour by hour, more as the days pass and at night, out of sight. "zomboid": like Project
+	 * Zomboid, the world is already full of them, more in towns, and they stay where they are.
+	 * "around_player": the older spawner, which keeps a set number around each player from the start.
 	 */
-	public String spawnMode = "zomboid";
+	public String spawnMode = "gradual";
+
+	// --- The abandoned bunker: new worlds start in one, a safe zone with no zombies ---
+	public boolean bunkerSpawn = true;
+	/** No zombie is placed within this many blocks of the bunker. */
+	public int bunkerSafeRadius = 40;
+
+	// --- Gradual spawning ---
+	/** In-game hours (from the first morning) until zombies arrive at full strength: 72 = three days. */
+	public int gradualRampHours = 72;
+	/** At full strength, by day, about this many new zombies arrive near each player every in-game hour. */
+	public double gradualPerHour = 8.0;
+	/** At night this many times more arrive (1.0 = twice as many). */
+	public double gradualNightBoost = 1.0;
+	/** The most that arrive together. */
+	public int gradualMaxGroup = 2;
 	public boolean replaceVanillaZombieSpawns = true;
 
 	// --- Zomboid spawning: zombies per chunk (16x16 blocks) on day 1, on average ---
@@ -166,6 +182,10 @@ public class DeadwakeConfig {
 	public Variant sburg = new Variant(6, 0.025, 0.07, 20, 0.75, 4.0, 1.7);
 	/** The breacher: from day 20, rare at night. Its chance is per check (every 10 s at night, per player), growing with the days. */
 	public Variant breacher = new Variant(20, 0.002, 0.006, 40, 0.7, 15.0, 3.0);
+	/** The rotcap (fungal, blind, hunts by sound): from day 4, mostly at night. */
+	public Variant rotcap = new Variant(4, 0.03, 0.08, 16, 1.6, 1.6, 2.2);
+	/** Chance its spore burst on death infects a player standing in it. */
+	public double rotcapSporeInfectionChance = 0.25;
 	/** Breachers smash through blocks up to this hardness (iron is 5, obsidian 50). Needs the mobGriefing game rule. */
 	public boolean breacherBreaksBlocks = true;
 	public double breacherMaxHardness = 5.0;
@@ -226,6 +246,8 @@ public class DeadwakeConfig {
 	public double voiceThreshold = 0.25;
 	/** Server: whether players' voices may draw zombies at all. */
 	public boolean voiceAllowed = true;
+	/** Server: with Simple Voice Chat installed, what players say over voice chat draws zombies (instead of Deadwake's own microphone). */
+	public boolean voiceChatDrawsZombies = true;
 	/** Server: how far a voice just over the threshold carries, and a shout. */
 	public double voiceMinRadius = 4.0;
 	public double voiceMaxRadius = 24.0;
@@ -282,7 +304,7 @@ public class DeadwakeConfig {
 	public List<Tier> tiers = defaultTiers();
 
 	/** Bumped when default numbers change, so old config files can be upgraded once. */
-	public static final int CURRENT_VERSION = 5;
+	public static final int CURRENT_VERSION = 6;
 	/** The config format version this file was written with (0 = before versioning). */
 	public int configVersion = 0;
 
@@ -502,12 +524,22 @@ public class DeadwakeConfig {
 		if (configVersion < 5) {
 			Deadwake.LOGGER.info("deadwake.json: zombies now populate the world like Project Zomboid (spawnMode \"zomboid\"); set it to \"around_player\" for the old spawner");
 		}
+		if (configVersion < 6 && "zomboid".equals(spawnMode)) {
+			// Zomboid spawning was the default, and too much from the first minute: the new default eases in.
+			spawnMode = "gradual";
+			Deadwake.LOGGER.info("deadwake.json: zombies now arrive gradually, hour by hour (spawnMode \"gradual\"); set it to \"zomboid\" for a world full of them from the start");
+		}
 		configVersion = CURRENT_VERSION;
 	}
 
-	/** True when the world is populated Project Zomboid style (the default). */
+	/** True when the world is populated Project Zomboid style. */
 	public boolean zomboidSpawning() {
-		return !"around_player".equals(spawnMode);
+		return "zomboid".equals(spawnMode);
+	}
+
+	/** True when zombies arrive around players hour by hour (the default). */
+	public boolean gradualSpawning() {
+		return !zomboidSpawning() && !"around_player".equals(spawnMode);
 	}
 
 	private void validate() {
@@ -523,14 +555,16 @@ public class DeadwakeConfig {
 		caveMaxSpawnDistance = Math.max(caveMaxSpawnDistance, caveMinSpawnDistance + 1);
 		caveDepth = Math.max(0, caveDepth);
 		DeadwakeConfig defaults = null;
-		if (crawler == null || runner == null || sburg == null || breacher == null) {
+		if (crawler == null || runner == null || sburg == null || breacher == null || rotcap == null) {
 			defaults = new DeadwakeConfig();
 			crawler = crawler == null ? defaults.crawler : crawler;
 			runner = runner == null ? defaults.runner : runner;
 			sburg = sburg == null ? defaults.sburg : sburg;
 			breacher = breacher == null ? defaults.breacher : breacher;
+			rotcap = rotcap == null ? defaults.rotcap : rotcap;
 		}
-		for (Variant v : List.of(crawler, runner, sburg, breacher)) {
+		rotcapSporeInfectionChance = Math.clamp(rotcapSporeInfectionChance, 0.0, 1.0);
+		for (Variant v : List.of(crawler, runner, sburg, breacher, rotcap)) {
 			v.chance = Math.clamp(v.chance, 0.0, 1.0);
 			v.maxChance = Math.clamp(v.maxChance, 0.0, 1.0);
 			// The first-day chance never exceeds the most it can reach.
@@ -554,9 +588,14 @@ public class DeadwakeConfig {
 		}
 		dailyRhythm.replaceAll(v -> v == null ? 1.0 : Math.clamp(v, 0.0, 2.0));
 		morningThinningShare = Math.clamp(morningThinningShare, 0.0, 1.0);
-		if (!"around_player".equals(spawnMode)) {
-			spawnMode = "zomboid";
+		if (!"around_player".equals(spawnMode) && !"zomboid".equals(spawnMode)) {
+			spawnMode = "gradual";
 		}
+		bunkerSafeRadius = Math.clamp(bunkerSafeRadius, 0, 256);
+		gradualRampHours = Math.max(1, gradualRampHours);
+		gradualPerHour = Math.clamp(gradualPerHour, 0.0, 200.0);
+		gradualNightBoost = Math.clamp(gradualNightBoost, 0.0, 10.0);
+		gradualMaxGroup = Math.clamp(gradualMaxGroup, 1, 8);
 		townDensity = Math.max(0, townDensity);
 		buildingDensity = Math.max(0, buildingDensity);
 		openDensity = Math.max(0, openDensity);
