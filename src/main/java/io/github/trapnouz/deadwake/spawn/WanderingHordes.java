@@ -85,7 +85,9 @@ public final class WanderingHordes {
 		DeadwakeConfig config = DeadwakeConfig.get();
 		if (level.dimension() != Level.OVERWORLD || level.getGameTime() % CHECK_INTERVAL != 0 || !config.wanderingHordes
 			|| level.getDifficulty() == Difficulty.PEACEFUL || !level.getGameRules().get(GameRules.SPAWN_MOBS)
-			|| DayTracker.getDay(level.getServer()) < config.wanderingHordeStartDay) {
+			|| DayTracker.getDay(level.getServer()) < config.wanderingHordeStartDay
+			// With gradual spawning, roaming hordes wait until the dead are half back.
+			|| (config.gradualSpawning() && ZombieSpawner.ramp(level.getServer().overworld().getOverworldClockTime()) < 0.5)) {
 			return;
 		}
 		long now = level.getGameTime();

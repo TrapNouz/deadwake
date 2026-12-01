@@ -275,5 +275,14 @@
   "config.deadwake.starterSpareRounds": "Starting Spare Rounds",
   "config.deadwake.starterSpareRounds.tooltip": "Spare rounds for the starting pistol, on top of the full magazine. 17 is one more magazine.",
   "config.deadwake.ragdolls": "Ragdoll Deaths",
-  "config.deadwake.ragdolls.tooltip": "Dead zombies go down as ragdolls: the body collapses away from the killing blow, limbs flopping, and lands on whatever is around it (stairs, ledges, other blocks). Off: the simpler topple."
+  "config.deadwake.ragdolls.tooltip": "Dead zombies go down as ragdolls: the body collapses away from the killing blow, limbs flopping, and lands on whatever is around it (stairs, ledges, other blocks). Off: the simpler topple.",
+  "block.deadwake.shattered_glass": "Shattered Glass",
+  "config.deadwake.bunkerSpawn": "Start in a Bunker",
+  "config.deadwake.bunkerSpawn.tooltip": "New worlds start in an abandoned bunker under the ground near spawn: a safe zone where no zombie appears within 40 blocks and none can get in. You come back to it when you die without a bed.",
+  "config.deadwake.spawnMode": "Spawning",
+  "config.deadwake.spawnMode.tooltip": "Gradual: none at first, then zombies arrive around you hour by hour, more each day and at night. Zomboid: the world is full of them from the start, towns most. Around you: a set number around you from day 1.",
+  "config.deadwake.gradualRampHours": "Full Strength After",
+  "config.deadwake.gradualRampHours.tooltip": "With gradual spawning, how many in-game hours until zombies arrive at full strength (72 = three days).",
+  "config.deadwake.gradualPerHour": "Arrivals per Hour",
+  "config.deadwake.gradualPerHour.tooltip": "With gradual spawning, about how many zombies arrive near you each in-game hour at full strength, by day (twice as many at night)."
 }

@@ -53,6 +53,10 @@ public final class ZombieSpawner {
 			|| !level.getGameRules().get(GameRules.SPAWN_MOBS)) {
 			return;
 		}
+		if (config.gradualSpawning()) {
+			gradualTick(level);
+			return;
+		}
 		DeadwakeConfig.Tier tier = DayTracker.getTier(level.getServer());
 		long clock = level.getServer().overworld().getOverworldClockTime();
 		// A new group at most every 5 seconds at night, every 10 by day: evenings build up.
@@ -91,11 +95,85 @@ public final class ZombieSpawner {
 	public static int limitFor(ServerPlayer player) {
 		long clock = player.level().getServer().overworld().getOverworldClockTime();
 		double raise = 1.0 + DeadwakeConfig.get().noiseRaisesLimit * io.github.trapnouz.deadwake.noise.NoiseSystem.alarm(player);
-		return (int) Math.floor(io.github.trapnouz.deadwake.difficulty.Threat.limit(clock) * raise + 0.5);
+		double ramp = DeadwakeConfig.get().gradualSpawning() ? ramp(clock) : 1.0;
+		return (int) Math.floor(io.github.trapnouz.deadwake.difficulty.Threat.limit(clock) * ramp * raise + 0.5);
 	}
 
 	public static void clear() {
 		LAST_SPAWN.clear();
+		OWED.clear();
+	}
+
+	// ------------------------------------------------------------------ gradual spawning
+
+	/** Per player: how many zombies are on their way to them (gradual spawning), counting up between arrivals. */
+	private static final java.util.Map<java.util.UUID, Double> OWED = new java.util.HashMap<>();
+	/** Real seconds in an in-game hour. */
+	private static final double SECONDS_PER_HOUR = 50.0;
+
+	/**
+	 * How far the dead have come back into the world: 0 on the first morning, rising slowly at first
+	 * and then faster, to 1 once {@code gradualRampHours} in-game hours have gone by.
+	 */
+	public static double ramp(long clock) {
+		double t = Math.clamp(clock / 1000.0 / DeadwakeConfig.get().gradualRampHours, 0.0, 1.0);
+		return t * t * (3.0 - 2.0 * t);
+	}
+
+	/**
+	 * About how many zombies arrive near each player per in-game hour now: none on the first morning,
+	 * then more as the ramp rises, more as the days get harder, and more at night.
+	 */
+	public static double perHour(long clock) {
+		DeadwakeConfig config = DeadwakeConfig.get();
+		double day = io.github.trapnouz.deadwake.difficulty.Threat.exactDay(clock);
+		double night = io.github.trapnouz.deadwake.difficulty.Threat.nightStrength(io.github.trapnouz.deadwake.difficulty.Threat.hour(clock));
+		double first = Math.max(1.0, config.tiers.getFirst().capPerPlayer);
+		double harder = io.github.trapnouz.deadwake.difficulty.Threat.nightLimit(day) / first;
+		return config.gradualPerHour * ramp(clock) * harder * (1.0 + config.gradualNightBoost * night);
+	}
+
+	/**
+	 * Once a second: each player is owed a little more of this hour's arrivals; when a whole one is
+	 * owed and there's room under the limit near them, it arrives out of sight (one or two at a time).
+	 * Nothing piles up while the limit is reached, so clearing an area gives you a breather.
+	 */
+	private static void gradualTick(ServerLevel level) {
+		DeadwakeConfig config = DeadwakeConfig.get();
+		long clock = level.getServer().overworld().getOverworldClockTime();
+		double perSecond = perHour(clock) / SECONDS_PER_HOUR;
+		for (ServerPlayer player : List.copyOf(level.players())) {
+			if (player.isSpectator() || !player.isAlive()) {
+				continue;
+			}
+			double owed = OWED.getOrDefault(player.getUUID(), 0.0) + perSecond;
+			int cap = limitFor(player);
+			int nearby = countZombies(level, player.position(), config.capCheckRadius);
+			if (nearby >= cap) {
+				OWED.put(player.getUUID(), Math.min(owed, 1.0));
+				continue;
+			}
+			if (owed >= 1.0) {
+				int size = Math.min(Math.min((int) Math.floor(owed), config.gradualMaxGroup), cap - nearby);
+				boolean underground = isUnderground(level, player.blockPosition(), config.caveDepth);
+				BlockPos center = underground
+					? findCaveSpawnPos(level, player, config.caveMinSpawnDistance, config.caveMaxSpawnDistance)
+					: findSpawnPos(level, player, config.minSpawnDistance + 4, config.maxSpawnDistance + 8, true);
+				if (center != null) {
+					owed -= spawnGroup(level, center, size, false, config.minSpawnDistance).size();
+				}
+			}
+			OWED.put(player.getUUID(), Math.min(owed, config.gradualMaxGroup + 1.0));
+		}
+	}
+
+	/** No zombie is placed here: the abandoned bunker and the area round it, or the first days' safe zone round the world spawn. */
+	public static boolean inSafeZone(ServerLevel level, int x, int z) {
+		if (io.github.trapnouz.deadwake.bunker.Bunker.isSafe(level, x, z)) {
+			return true;
+		}
+		int safeRadius = DayTracker.getSafeZoneRadius(level.getServer());
+		return safeRadius > 0 && horizontalDistSqr(x, z, level.getRespawnData().pos()) < (double) safeRadius * safeRadius;
 	}
 
 	public static int countZombies(ServerLevel level, Vec3 center, double radius) {
@@ -114,8 +192,6 @@ public final class ZombieSpawner {
 		List<Zombie> spawned = new ArrayList<>();
 		RandomSource random = level.getRandom();
 		int spread = horde ? 5 : 3;
-		BlockPos worldSpawn = level.getRespawnData().pos();
-		int safeRadius = DayTracker.getSafeZoneRadius(level.getServer());
 		boolean sburgTaken = false;
 		for (int i = 0; i < size; i++) {
 			BlockPos pos = center;
@@ -123,7 +199,7 @@ public final class ZombieSpawner {
 				BlockPos candidate = adjustToGround(level, center.offset(
 					random.nextInt(spread * 2 + 1) - spread, 0, random.nextInt(spread * 2 + 1) - spread));
 				if (candidate != null
-					&& !(safeRadius > 0 && horizontalDistSqr(candidate.getX(), candidate.getZ(), worldSpawn) < (double) safeRadius * safeRadius)
+					&& !inSafeZone(level, candidate.getX(), candidate.getZ())
 					&& !isNearAnyPlayer(level, candidate, minPlayerDistance)) {
 					pos = candidate;
 					break;
@@ -177,8 +253,6 @@ public final class ZombieSpawner {
 	 */
 	public static @Nullable BlockPos findSpawnPos(ServerLevel level, Player player, int minDist, int maxDist, boolean avoidSight) {
 		RandomSource random = level.getRandom();
-		BlockPos worldSpawn = level.getRespawnData().pos();
-		int safeRadius = DayTracker.getSafeZoneRadius(level.getServer());
 		Vec3 look = player.getLookAngle().multiply(1, 0, 1).normalize();
 
 		for (int attempt = 0; attempt < 12; attempt++) {
@@ -194,7 +268,7 @@ public final class ZombieSpawner {
 			if (!level.hasChunkAt(new BlockPos(x, 0, z))) {
 				continue;
 			}
-			if (safeRadius > 0 && horizontalDistSqr(x, z, worldSpawn) < (double) safeRadius * safeRadius) {
+			if (inSafeZone(level, x, z)) {
 				continue;
 			}
 
@@ -222,8 +296,6 @@ public final class ZombieSpawner {
 	 */
 	public static @Nullable BlockPos findCaveSpawnPos(ServerLevel level, Player player, int minDist, int maxDist) {
 		RandomSource random = level.getRandom();
-		BlockPos worldSpawn = level.getRespawnData().pos();
-		int safeRadius = DayTracker.getSafeZoneRadius(level.getServer());
 		int playerY = player.getBlockY();
 		for (int attempt = 0; attempt < 40; attempt++) {
 			double angle = random.nextDouble() * Math.PI * 2;
@@ -233,7 +305,7 @@ public final class ZombieSpawner {
 			if (!level.hasChunkAt(new BlockPos(x, 0, z))) {
 				continue;
 			}
-			if (safeRadius > 0 && horizontalDistSqr(x, z, worldSpawn) < (double) safeRadius * safeRadius) {
+			if (inSafeZone(level, x, z)) {
 				continue;
 			}
 			// Nearest floor to the player's height first: alternate up and down.

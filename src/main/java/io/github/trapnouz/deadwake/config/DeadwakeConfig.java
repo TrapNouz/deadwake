@@ -32,11 +32,27 @@ public class DeadwakeConfig {
 
 	// --- Spawning ---
 	/**
-	 * How zombies come into the world. "zomboid" (default): like Project Zomboid, the world is already
-	 * full of them, more in towns, and they stay where they are; few come back. "around_player": the
-	 * older Deadwake spawner, which keeps a number of zombies around each player that grows at night.
+	 * How zombies come into the world. "gradual" (default): none at first, then they arrive around each
+	 * player hour by hour, more as the days pass and at night, out of sight. "zomboid": like Project
+	 * Zomboid, the world is already full of them, more in towns, and they stay where they are.
+	 * "around_player": the older spawner, which keeps a set number around each player from the start.
 	 */
-	public String spawnMode = "zomboid";
+	public String spawnMode = "gradual";
+
+	// --- The abandoned bunker: new worlds start in one, a safe zone with no zombies ---
+	public boolean bunkerSpawn = true;
+	/** No zombie is placed within this many blocks of the bunker. */
+	public int bunkerSafeRadius = 40;
+
+	// --- Gradual spawning ---
+	/** In-game hours (from the first morning) until zombies arrive at full strength: 72 = three days. */
+	public int gradualRampHours = 72;
+	/** At full strength, by day, about this many new zombies arrive near each player every in-game hour. */
+	public double gradualPerHour = 8.0;
+	/** At night this many times more arrive (1.0 = twice as many). */
+	public double gradualNightBoost = 1.0;
+	/** The most that arrive together. */
+	public int gradualMaxGroup = 2;
 	public boolean replaceVanillaZombieSpawns = true;
 
 	// --- Zomboid spawning: zombies per chunk (16x16 blocks) on day 1, on average ---
@@ -282,7 +298,7 @@ public class DeadwakeConfig {
 	public List<Tier> tiers = defaultTiers();
 
 	/** Bumped when default numbers change, so old config files can be upgraded once. */
-	public static final int CURRENT_VERSION = 5;
+	public static final int CURRENT_VERSION = 6;
 	/** The config format version this file was written with (0 = before versioning). */
 	public int configVersion = 0;
 
@@ -502,12 +518,22 @@ public class DeadwakeConfig {
 		if (configVersion < 5) {
 			Deadwake.LOGGER.info("deadwake.json: zombies now populate the world like Project Zomboid (spawnMode \"zomboid\"); set it to \"around_player\" for the old spawner");
 		}
+		if (configVersion < 6 && "zomboid".equals(spawnMode)) {
+			// Zomboid spawning was the default, and too much from the first minute: the new default eases in.
+			spawnMode = "gradual";
+			Deadwake.LOGGER.info("deadwake.json: zombies now arrive gradually, hour by hour (spawnMode \"gradual\"); set it to \"zomboid\" for a world full of them from the start");
+		}
 		configVersion = CURRENT_VERSION;
 	}
 
-	/** True when the world is populated Project Zomboid style (the default). */
+	/** True when the world is populated Project Zomboid style. */
 	public boolean zomboidSpawning() {
-		return !"around_player".equals(spawnMode);
+		return "zomboid".equals(spawnMode);
+	}
+
+	/** True when zombies arrive around players hour by hour (the default). */
+	public boolean gradualSpawning() {
+		return !zomboidSpawning() && !"around_player".equals(spawnMode);
 	}
 
 	private void validate() {
@@ -554,9 +580,14 @@ public class DeadwakeConfig {
 		}
 		dailyRhythm.replaceAll(v -> v == null ? 1.0 : Math.clamp(v, 0.0, 2.0));
 		morningThinningShare = Math.clamp(morningThinningShare, 0.0, 1.0);
-		if (!"around_player".equals(spawnMode)) {
-			spawnMode = "zomboid";
+		if (!"around_player".equals(spawnMode) && !"zomboid".equals(spawnMode)) {
+			spawnMode = "gradual";
 		}
+		bunkerSafeRadius = Math.clamp(bunkerSafeRadius, 0, 256);
+		gradualRampHours = Math.max(1, gradualRampHours);
+		gradualPerHour = Math.clamp(gradualPerHour, 0.0, 200.0);
+		gradualNightBoost = Math.clamp(gradualNightBoost, 0.0, 10.0);
+		gradualMaxGroup = Math.clamp(gradualMaxGroup, 1, 8);
 		townDensity = Math.max(0, townDensity);
 		buildingDensity = Math.max(0, buildingDensity);
 		openDensity = Math.max(0, openDensity);

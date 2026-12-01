@@ -129,7 +129,8 @@ public class BreacherZombie extends SpecialZombie {
 					BlockPos pos = BlockPos.containing(at.x, this.getY() + up, at.z);
 					BlockState state = level.getBlockState(pos);
 					float hardness = state.getDestroySpeed(level, pos);
-					if (state.isAir() || hardness < 0 || hardness > max || !state.getFluidState().isEmpty()) {
+					if (state.isAir() || hardness < 0 || hardness > max || !state.getFluidState().isEmpty()
+						|| io.github.trapnouz.deadwake.bunker.Bunker.isProtected(level, pos)) {
 						continue;
 					}
 					level.destroyBlock(pos, this.random.nextFloat() < 0.25F, this);

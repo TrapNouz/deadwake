@@ -86,6 +86,21 @@ public final class DeadwakeCommand {
 						: "Couldn't find anywhere for it to land."), true);
 					return at != null ? 1 : 0;
 				}))
+			.then(Commands.literal("bunker")
+				.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+				// For a world made before 4.5 (or without the bunker): build one here and make it the spawn.
+				.executes(ctx -> {
+					var level = ctx.getSource().getServer().overworld();
+					var site = io.github.trapnouz.deadwake.bunker.Bunker.build(level, net.minecraft.core.BlockPos.containing(ctx.getSource().getPosition()));
+					if (site == null) {
+						ctx.getSource().sendFailure(Component.literal("No dry ground here for a bunker."));
+						return 0;
+					}
+					level.setRespawnData(net.minecraft.world.level.storage.LevelData.RespawnData.of(net.minecraft.world.level.Level.OVERWORLD, site.spawn(), 180.0F, 0.0F));
+					ctx.getSource().sendSuccess(() -> Component.literal("Built a bunker at " + site.center().toShortString() + ", now the world spawn. Its hatch is at "
+						+ site.hatch().toShortString() + "."), true);
+					return 1;
+				}))
 			.then(Commands.literal("population")
 				.executes(DeadwakeCommand::population))
 			.then(Commands.literal("infect")

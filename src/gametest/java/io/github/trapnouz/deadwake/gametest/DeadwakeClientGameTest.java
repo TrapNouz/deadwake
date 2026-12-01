@@ -81,6 +81,9 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 			});
 			context.waitTicks(100);
 		}
+		// The bunker check builds its own; the other checks were written for a world without one.
+		check(DeadwakeConfig.get().bunkerSpawn, "new worlds start in a bunker by default");
+		DeadwakeConfig.get().bunkerSpawn = false;
 		try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
 			this.server = singleplayer.getServer();
 			singleplayer.getConnection().waitForChunksDownload();
@@ -92,8 +95,8 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 			context.waitTicks(20);
 			// Most checks were written for the spawner that keeps zombies around the player, and for
 			// horde nights every 7 days; the zomboid and helicopter checks switch to their own settings.
-			check(DeadwakeConfig.get().zomboidSpawning() && DeadwakeConfig.get().hordeNightEvery == 0 && DeadwakeConfig.get().helicopterEvent,
-				"the defaults are zomboid spawning, horde nights off and the helicopter on");
+			check(DeadwakeConfig.get().gradualSpawning() && DeadwakeConfig.get().hordeNightEvery == 0 && DeadwakeConfig.get().helicopterEvent,
+				"the defaults are gradual spawning, horde nights off and the helicopter on");
 			DeadwakeConfig.get().spawnMode = "around_player";
 			DeadwakeConfig.get().hordeNightEvery = 7;
 			DeadwakeConfig.get().helicopterEvent = false;
@@ -118,6 +121,8 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 			run("zombie injuries: a killing blow to the head decapitates, arms can be cut off", this::testInjuries);
 			run("zombie death: the body topples, severed parts fly and land", this::testDeathPhysics);
 			run("ragdoll deaths: a body knocked off a ledge falls and lands on the floor below", this::testRagdollLedge);
+			run("gradual spawning: none at first, then they arrive hour by hour, more at night", this::testGradualSpawning);
+			run("the abandoned bunker: shattered glass, bunks, ladder and door, a safe zone nothing gets into", this::testBunker);
 			run("ragdoll deaths: a zombie shot from afar (like a gun) goes down as a ragdoll", this::testRagdollFromAfar);
 			run("wounds show with timers, tooltips explain them, no baby zombies, health bars", this::testHudAndBars);
 			run("Mod Menu lists Deadwake and opens its settings, which save", this::testModMenu);
@@ -358,12 +363,17 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 		DeadwakeConfig custom = DeadwakeConfig.fromJson("{\"tiers\":" + oldTiers.replaceFirst("\"speed\":0.15", "\"speed\":0.12") + "}");
 		check(custom.tiers.getFirst().speed == 0.12, "a customised tier table should be kept, got " + custom.tiers.getFirst().speed);
 
-		// A 3.9 file (version 4 had no spawn mode or horde night setting) gets zomboid spawning, horde nights off.
+		// A 3.9 file (version 4 had no spawn mode or horde night setting) gets gradual spawning, horde nights off.
 		DeadwakeConfig v4 = DeadwakeConfig.fromJson("{\"configVersion\":4,\"minSpawnDistance\":22}");
-		check(v4.zomboidSpawning() && v4.hordeNightEvery == 0 && v4.minSpawnDistance == 22 && v4.configVersion == DeadwakeConfig.CURRENT_VERSION,
-			"a 3.9 config moves to zomboid spawning and keeps its other settings");
+		check(v4.gradualSpawning() && v4.hordeNightEvery == 0 && v4.minSpawnDistance == 22 && v4.configVersion == DeadwakeConfig.CURRENT_VERSION,
+			"a 3.9 config moves to gradual spawning and keeps its other settings");
+		// A 4.0 to 4.4 file with zomboid spawning (the default then) eases into gradual spawning.
+		DeadwakeConfig v5 = DeadwakeConfig.fromJson("{\"configVersion\":5,\"spawnMode\":\"zomboid\"}");
+		check(v5.gradualSpawning(), "a 4.4 config with zomboid spawning moves to gradual spawning");
+		DeadwakeConfig chosen = DeadwakeConfig.fromJson("{\"configVersion\":6,\"spawnMode\":\"zomboid\"}");
+		check(chosen.zomboidSpawning(), "choosing zomboid spawning from 4.5 on is kept");
 		DeadwakeConfig older = DeadwakeConfig.fromJson("{\"spawnMode\":\"around_player\"}");
-		check(!older.zomboidSpawning(), "choosing the older spawner is kept");
+		check(!older.zomboidSpawning() && !older.gradualSpawning(), "choosing the older spawner is kept");
 
 		DeadwakeConfig current = DeadwakeConfig.fromJson("{\"configVersion\":2,\"tiers\":" + oldTiers + "}");
 		check(current.tiers.getFirst().speed == 0.15, "an up-to-date file is never rewritten, even with old-looking numbers");
@@ -2875,6 +2885,123 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 		frames.accept("sburg", 60);
 		cmd("gamemode survival @a");
 		this.context.runOnClient(mc -> { if (mc.gui.hud.isHidden()) mc.gui.hud.toggle(); });
+	}
+
+	private void testGradualSpawning() {
+		DeadwakeConfig config = DeadwakeConfig.get();
+		String oldMode = config.spawnMode;
+		config.spawnMode = "gradual";
+		try {
+			// The ramp: nothing on the first morning, half after a day and a half, full after three days.
+			double start = io.github.trapnouz.deadwake.spawn.ZombieSpawner.ramp(0);
+			double half = io.github.trapnouz.deadwake.spawn.ZombieSpawner.ramp(36000);
+			double full = io.github.trapnouz.deadwake.spawn.ZombieSpawner.ramp(72000);
+			double firstEvening = io.github.trapnouz.deadwake.spawn.ZombieSpawner.perHour(13000);
+			double day4Noon = io.github.trapnouz.deadwake.spawn.ZombieSpawner.perHour(3 * 24000 + 6000);
+			double day4Night = io.github.trapnouz.deadwake.spawn.ZombieSpawner.perHour(3 * 24000 + 18000);
+			LOG.info("gradual: ramp {} / {} / {}; arrivals per hour: first evening {}, day 4 noon {}, day 4 night {}", start, half, full,
+				firstEvening, day4Noon, day4Night);
+			check(start == 0.0 && Math.abs(half - 0.5) < 1.0E-6 && full == 1.0, "the ramp goes from nothing to full over three days");
+			check(io.github.trapnouz.deadwake.spawn.ZombieSpawner.perHour(0) == 0.0 && firstEvening > 0.0 && firstEvening < 1.5,
+				"none on the first morning, about one an hour by the first evening");
+			check(day4Night > day4Noon * 1.5 && day4Noon >= config.gradualPerHour, "at full strength more arrive at night than by day");
+
+			// Live: on the first morning nobody comes; on day 4 at night they arrive around you, out of the way.
+			BlockPos top = stage(-260, -260, 12);
+			cmd("kill @e[type=!player,distance=..120]");
+			// Creative, so the ones that arrive don't come straight for the player (where they appear is what's checked).
+			cmd("gamemode creative @a");
+			cmd("gamerule spawn_mobs true");
+			cmd("time set 1000");
+			waitTicks(400);
+			int morning = onServer(s -> io.github.trapnouz.deadwake.spawn.ZombieSpawner.countZombies(s.overworld(), player(s).position(), 64));
+			cmd("time set " + (3 * 24000 + 18000));
+			waitTicks(400);
+			double[] night = onServer(s -> {
+				ServerPlayer p = player(s);
+				List<Zombie> near = p.level().getEntitiesOfClass(Zombie.class, p.getBoundingBox().inflate(72),
+					io.github.trapnouz.deadwake.zombie.ZombieTweaks::isAffected);
+				double closest = near.stream().mapToDouble(z -> Math.sqrt(z.distanceToSqr(p))).min().orElse(0);
+				return new double[] {near.size(), closest, io.github.trapnouz.deadwake.spawn.ZombieSpawner.limitFor(p)};
+			});
+			LOG.info("gradual live: first morning {} near you; day 4 night {} arrived in 20 s (closest {} blocks, limit {})", morning, night[0], night[1], night[2]);
+			check(morning == 0, "nobody comes on the first morning");
+			check(night[0] >= 2 && night[0] <= night[2], "on day 4 at night they arrive, up to the limit (got " + night[0] + ")");
+			check(night[1] >= config.minSpawnDistance - 6, "they arrive out of the way, not on top of you");
+		} finally {
+			cmd("gamemode survival @a");
+			cmd("gamerule spawn_mobs false");
+			cmd("time set 1000");
+			cmd("kill @e[type=!player,distance=..160]");
+			config.spawnMode = oldMode;
+		}
+	}
+
+	private void testBunker() {
+		BlockPos spawn = onServer(s -> s.overworld().getRespawnData().pos());
+		setPlayerPos(spawn.getX() + 300.5, 120, spawn.getZ() + 300.5);
+		cmd("gamemode creative @a");
+		waitTicks(20);
+		io.github.trapnouz.deadwake.bunker.Bunker.Site site = onServer(s -> io.github.trapnouz.deadwake.bunker.Bunker.build(s.overworld(), spawn.offset(300, 0, 300)));
+		check(site != null, "a bunker should be built on dry ground");
+		try {
+			int[] found = onServer(s -> {
+				ServerLevel level = s.overworld();
+				BlockPos c = site.center();
+				int glass = 0;
+				int beds = 0;
+				for (BlockPos pos : BlockPos.betweenClosed(c.offset(-4, 0, -4), c.offset(4, 2, 4))) {
+					var state = level.getBlockState(pos);
+					glass += state.is(io.github.trapnouz.deadwake.bunker.Bunker.SHATTERED_GLASS) ? 1 : 0;
+					beds += state.getBlock() instanceof net.minecraft.world.level.block.BedBlock ? 1 : 0;
+				}
+				boolean door = level.getBlockState(site.hatch().south()).getBlock() instanceof net.minecraft.world.level.block.DoorBlock;
+				boolean ladder = level.getBlockState(c.offset(3, 0, -4)).is(net.minecraft.world.level.block.Blocks.LADDER)
+					&& level.getBlockState(site.hatch()).is(net.minecraft.world.level.block.Blocks.LADDER);
+				boolean chest = level.getBlockEntity(c.offset(4, 0, 3)) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity;
+				boolean safe = io.github.trapnouz.deadwake.spawn.ZombieSpawner.inSafeZone(level, c.getX() + 20, c.getZ() - 20);
+				boolean farOk = !io.github.trapnouz.deadwake.spawn.ZombieSpawner.inSafeZone(level, c.getX() + 120, c.getZ());
+				boolean wall = io.github.trapnouz.deadwake.bunker.Bunker.isProtected(level, c.offset(5, 1, 0));
+				return new int[] {glass, beds, door ? 1 : 0, ladder ? 1 : 0, chest ? 1 : 0, safe ? 1 : 0, farOk ? 1 : 0, wall ? 1 : 0,
+					c.getY(), site.hatch().getY()};
+			});
+			LOG.info("bunker at {} (hatch {}): {} patches of glass, {} bed blocks, door {}, ladder {}, chest {}, safe zone {}, far away not {}, walls protected {}",
+				site.center(), site.hatch(), found[0], found[1], found[2], found[3], found[4], found[5], found[6], found[7]);
+			check(found[0] >= 3, "shattered glass lies on the bunker floor");
+			check(found[1] == 4 && found[2] == 1 && found[3] == 1 && found[4] == 1, "two bunks, an iron door, a ladder all the way up and a supply chest");
+			check(found[5] == 1 && found[6] == 1, "no zombie appears within the safe radius, but they do further out");
+			check(found[7] == 1, "a breacher can't break the bunker's walls");
+			check(found[9] - found[8] >= 5, "the hatch is above the room, the ladder between");
+
+			// A player is put inside; anything hostile that gets in is put back out.
+			cmd("gamemode survival @a");
+			this.server.runOnServer(s -> io.github.trapnouz.deadwake.bunker.Bunker.putInside(player(s), site));
+			this.context.runOnClient(mc -> { if (!mc.gui.hud.isHidden()) mc.gui.hud.toggle(); });
+			waitTicks(30);
+			this.context.takeScreenshot("bunker_inside");
+			int intruder = spawnFrozen(EntityTypes.ZOMBIE, site.center().getX() + 2.5, site.center().getY(), site.center().getZ() + 2.5, 0.0F);
+			waitTicks(40);
+			boolean[] after = onServer(s -> {
+				ServerPlayer p = player(s);
+				var z = p.level().getEntity(intruder);
+				return new boolean[] {io.github.trapnouz.deadwake.bunker.Bunker.isInside(s.overworld(), p.getX(), p.getY(), p.getZ()),
+					z != null && io.github.trapnouz.deadwake.bunker.Bunker.isInside(s.overworld(), z.getX(), z.getY(), z.getZ())};
+			});
+			LOG.info("bunker: player inside {}, zombie still inside {}", after[0], after[1]);
+			check(after[0], "the player is put in the bunker");
+			check(!after[1], "a zombie that gets in is put back outside");
+			// The hatch from outside.
+			cmd("gamemode spectator @a");
+			BlockPos h = site.hatch();
+			cmd("tp @a " + (h.getX() + 3.5) + " " + (h.getY() + 2.2) + " " + (h.getZ() + 5.5) + " facing " + (h.getX() + 0.5) + " " + (h.getY() + 1.0) + " " + (h.getZ() + 1.0));
+			waitTicks(20);
+			this.context.takeScreenshot("bunker_hatch");
+		} finally {
+			this.context.runOnClient(mc -> { if (mc.gui.hud.isHidden()) mc.gui.hud.toggle(); });
+			this.server.runOnServer(s -> s.overworld().removeAttached(io.github.trapnouz.deadwake.bunker.Bunker.SITE));
+			cmd("gamemode survival @a");
+			cmd("kill @e[type=zombie]");
+		}
 	}
 
 	/** A gun kill: a bullet-like projectile (not an arrow) from 30 blocks away still leaves a ragdoll. */

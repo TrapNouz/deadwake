@@ -160,7 +160,12 @@ public class DeadwakeConfigScreen extends Screen {
 		caves.add(slider("caveDepth", 0, 32, 1, () -> c.caveDepth, v -> c.caveDepth = (int) Math.round(v), d.caveDepth, DeadwakeConfigScreen::blocks));
 
 		Category spawning = category("spawning", 2);
-		spawning.add(toggle("zomboidSpawning", c::zomboidSpawning, v -> c.spawnMode = v ? "zomboid" : "around_player", d.zomboidSpawning()));
+		spawning.add(slider("spawnMode", 0, 2, 1, () -> spawnModeIndex(c), v -> c.spawnMode = SPAWN_MODES[(int) Math.round(v)], spawnModeIndex(d),
+			v -> SPAWN_MODE_NAMES[(int) Math.round(v)]));
+		spawning.add(slider("gradualRampHours", 12, 240, 12, () -> c.gradualRampHours, v -> c.gradualRampHours = (int) Math.round(v), d.gradualRampHours,
+			v -> fmt("%.0f h", v)));
+		spawning.add(slider("gradualPerHour", 1, 30, 1, () -> c.gradualPerHour, v -> c.gradualPerHour = v, d.gradualPerHour, v -> fmt("%.0f", v)));
+		spawning.add(toggle("bunkerSpawn", () -> c.bunkerSpawn, v -> c.bunkerSpawn = v, d.bunkerSpawn));
 		spawning.add(slider("townDensity", 0, 6, 0.1, () -> c.townDensity, v -> c.townDensity = v, d.townDensity, DeadwakeConfigScreen::perChunk));
 		spawning.add(slider("openDensity", 0, 2, 0.05, () -> c.openDensity, v -> c.openDensity = v, d.openDensity, DeadwakeConfigScreen::perChunk));
 		spawning.add(slider("forestDensity", 0, 2, 0.05, () -> c.forestDensity, v -> c.forestDensity = v, d.forestDensity, DeadwakeConfigScreen::perChunk));
@@ -229,6 +234,13 @@ public class DeadwakeConfigScreen extends Screen {
 
 	private static String perChunk(double v) {
 		return fmt("%.2f / chunk", v);
+	}
+
+	private static final String[] SPAWN_MODES = {"gradual", "zomboid", "around_player"};
+	private static final String[] SPAWN_MODE_NAMES = {"Gradual", "Zomboid", "Around you"};
+
+	private static int spawnModeIndex(DeadwakeConfig config) {
+		return config.zomboidSpawning() ? 1 : config.gradualSpawning() ? 0 : 2;
 	}
 
 	private static ToggleSetting toggle(String key, Supplier<Boolean> get, Consumer<Boolean> set, boolean def) {
