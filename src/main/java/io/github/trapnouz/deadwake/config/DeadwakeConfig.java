@@ -45,8 +45,21 @@ public class DeadwakeConfig {
 	public int bunkerSafeRadius = 40;
 
 	// --- Gradual spawning ---
-	/** In-game hours (from the first morning) until zombies arrive at full strength: 72 = three days. */
-	public int gradualRampHours = 72;
+	/** In-game hours (from the first morning) until zombies arrive at full strength: 48 = two days. */
+	public int gradualRampHours = 48;
+	/** How strong the dead are from the start, as a share of full strength (0.35: day 1 is dangerous but survivable). */
+	public double gradualStartShare = 0.35;
+	/** In-game hours of quiet at the very start (1 = 50 real seconds to look round the bunker). */
+	public int gradualGraceHours = 1;
+	/** At dusk on day 1, a horde roams somewhere 60 to 110 blocks from each player: it doesn't know where you are. */
+	public boolean firstNightHorde = true;
+	public int firstNightHordeMin = 6;
+	public int firstNightHordeMax = 9;
+	/**
+	 * Realistic: only the dead that could plausibly exist (walkers, crawlers and the freshly turned runners).
+	 * No sburgs, rotcaps or breachers, whatever their own chances say.
+	 */
+	public boolean realistic = false;
 	/** At full strength, by day, about this many new zombies arrive near each player every in-game hour. */
 	public double gradualPerHour = 8.0;
 	/** At night this many times more arrive (1.0 = twice as many). */
@@ -304,7 +317,7 @@ public class DeadwakeConfig {
 	public List<Tier> tiers = defaultTiers();
 
 	/** Bumped when default numbers change, so old config files can be upgraded once. */
-	public static final int CURRENT_VERSION = 6;
+	public static final int CURRENT_VERSION = 7;
 	/** The config format version this file was written with (0 = before versioning). */
 	public int configVersion = 0;
 
@@ -529,6 +542,10 @@ public class DeadwakeConfig {
 			spawnMode = "gradual";
 			Deadwake.LOGGER.info("deadwake.json: zombies now arrive gradually, hour by hour (spawnMode \"gradual\"); set it to \"zomboid\" for a world full of them from the start");
 		}
+		if (configVersion < 7 && gradualRampHours == 72) {
+			// Day 1 got its teeth back: full strength by the third morning.
+			gradualRampHours = 48;
+		}
 		configVersion = CURRENT_VERSION;
 	}
 
@@ -593,6 +610,10 @@ public class DeadwakeConfig {
 		}
 		bunkerSafeRadius = Math.clamp(bunkerSafeRadius, 0, 256);
 		gradualRampHours = Math.max(1, gradualRampHours);
+		gradualStartShare = Math.clamp(gradualStartShare, 0.0, 1.0);
+		gradualGraceHours = Math.clamp(gradualGraceHours, 0, Math.max(0, gradualRampHours - 1));
+		firstNightHordeMin = Math.clamp(firstNightHordeMin, 1, 40);
+		firstNightHordeMax = Math.clamp(firstNightHordeMax, firstNightHordeMin, 60);
 		gradualPerHour = Math.clamp(gradualPerHour, 0.0, 200.0);
 		gradualNightBoost = Math.clamp(gradualNightBoost, 0.0, 10.0);
 		gradualMaxGroup = Math.clamp(gradualMaxGroup, 1, 8);

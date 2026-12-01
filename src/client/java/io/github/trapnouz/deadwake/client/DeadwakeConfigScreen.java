@@ -165,6 +165,10 @@ public class DeadwakeConfigScreen extends Screen {
 		spawning.add(slider("gradualRampHours", 12, 240, 12, () -> c.gradualRampHours, v -> c.gradualRampHours = (int) Math.round(v), d.gradualRampHours,
 			v -> fmt("%.0f h", v)));
 		spawning.add(slider("gradualPerHour", 1, 30, 1, () -> c.gradualPerHour, v -> c.gradualPerHour = v, d.gradualPerHour, v -> fmt("%.0f", v)));
+		spawning.add(slider("gradualStartShare", 0, 1, 0.05, () -> c.gradualStartShare, v -> c.gradualStartShare = v, d.gradualStartShare,
+			DeadwakeConfigScreen::pct));
+		spawning.add(toggle("firstNightHorde", () -> c.firstNightHorde, v -> c.firstNightHorde = v, d.firstNightHorde));
+		spawning.add(toggle("realistic", () -> c.realistic, v -> c.realistic = v, d.realistic));
 		spawning.add(toggle("bunkerSpawn", () -> c.bunkerSpawn, v -> c.bunkerSpawn = v, d.bunkerSpawn));
 		spawning.add(slider("townDensity", 0, 6, 0.1, () -> c.townDensity, v -> c.townDensity = v, d.townDensity, DeadwakeConfigScreen::perChunk));
 		spawning.add(slider("openDensity", 0, 2, 0.05, () -> c.openDensity, v -> c.openDensity = v, d.openDensity, DeadwakeConfigScreen::perChunk));

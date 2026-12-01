@@ -211,6 +211,10 @@ The player asked for spawning "similar to Project Zomboid". In PZ the map is pop
 
 **Compatibility:** `EmfCompat` registers EMF vanilla-model and pause conditions for ragdolling zombies through reflection; `VoiceChatCompat` is a Simple Voice Chat plugin (entrypoint `voicechat`, API compile-only) that decodes each microphone packet, measures its loudness (`Voice.decibels`, `Voice.loudness`) and calls `Voice.heard` on the server thread; the client microphone stays off when the mod is present. Jars in `compat-mods/` join the dev and test runtime.
 
+## 16. A dangerous day 1 and the Realistic preset (4.6)
+
+The gradual ramp is now 0 for `gradualGraceHours` (1), then `gradualStartShare + (1 - gradualStartShare) * smoothstep(t)` over the rest of `gradualRampHours` (48), so day 1 starts at 35% of full strength. `WanderingHordes` spawns a first-night horde once per world (an overworld attachment, `first_night_horde`) between 13000 and 14000 clock ticks on day 1, `firstNightHordeMin`..`Max` strong, 60 to 110 blocks from each survival player, through the same roaming horde code; wandering hordes are no longer gated on the ramp. `realistic` zeroes the sburg and rotcap chances in `ZombieSpawner.pickKind` and stops `BreacherSpawner`.
+
 ## 7. Build order
 
 | Phase | Deliverable | Status |
