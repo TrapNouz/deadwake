@@ -83,11 +83,12 @@ public final class WanderingHordes {
 			upkeep(level);
 		}
 		DeadwakeConfig config = DeadwakeConfig.get();
+		if (level.dimension() == Level.OVERWORLD && level.getGameTime() % 20 == 9) {
+			firstNight(level, config);
+		}
 		if (level.dimension() != Level.OVERWORLD || level.getGameTime() % CHECK_INTERVAL != 0 || !config.wanderingHordes
 			|| level.getDifficulty() == Difficulty.PEACEFUL || !level.getGameRules().get(GameRules.SPAWN_MOBS)
-			|| DayTracker.getDay(level.getServer()) < config.wanderingHordeStartDay
-			// With gradual spawning, roaming hordes wait until the dead are half back.
-			|| (config.gradualSpawning() && ZombieSpawner.ramp(level.getServer().overworld().getOverworldClockTime()) < 0.5)) {
+			|| DayTracker.getDay(level.getServer()) < config.wanderingHordeStartDay) {
 			return;
 		}
 		long now = level.getGameTime();
@@ -119,19 +120,47 @@ public final class WanderingHordes {
 		return Math.min(1.0, base * (1.0 + overdue * 2.0));
 	}
 
+	/** The day-1 horde has come (saved with the world, so it comes once). */
+	public static final AttachmentType<Boolean> FIRST_NIGHT_DONE = AttachmentRegistry.<Boolean>builder()
+		.persistent(com.mojang.serialization.Codec.BOOL)
+		.buildAndRegister(Deadwake.id("first_night_horde"));
+
+	/**
+	 * At dusk on day 1 (19:00 to 20:00), a horde appears somewhere 60 to 110 blocks from each player
+	 * and roams: the first real test, before anyone has had time to dig in.
+	 */
+	private static void firstNight(ServerLevel level, DeadwakeConfig config) {
+		long clock = level.getServer().overworld().getOverworldClockTime();
+		if (!config.firstNightHorde || !config.wanderingHordes || clock < 13000 || clock >= 14000
+			|| Boolean.TRUE.equals(level.getAttached(FIRST_NIGHT_DONE))
+			|| level.getDifficulty() == Difficulty.PEACEFUL || !level.getGameRules().get(GameRules.SPAWN_MOBS)) {
+			return;
+		}
+		level.setAttached(FIRST_NIGHT_DONE, true);
+		for (ServerPlayer player : List.copyOf(level.players())) {
+			if (!player.isSpectator() && !player.isCreative()) {
+				spawn(level, player, level.getRandom(), 60, 110, config.firstNightHordeMin, config.firstNightHordeMax);
+			}
+		}
+	}
+
 	/** Spawns a wandering horde somewhere around the player. Returns how many zombies there are in it. */
 	public static int spawn(ServerLevel level, ServerPlayer player, RandomSource random) {
 		DeadwakeConfig config = DeadwakeConfig.get();
-		int min = config.wanderingHordeMinDistance;
-		int max = config.wanderingHordeMaxDistance;
+		int tier = DayTracker.getTierIndex(DayTracker.getDay(level.getServer()));
+		return spawn(level, player, random, config.wanderingHordeMinDistance, config.wanderingHordeMaxDistance, 7 + tier * 2, 11 + tier * 4);
+	}
+
+	/** Spawns a wandering horde of this size, this far from the player. Returns how many zombies there are in it. */
+	public static int spawn(ServerLevel level, ServerPlayer player, RandomSource random, int min, int max, int sizeMin, int sizeMax) {
+		DeadwakeConfig config = DeadwakeConfig.get();
 		// Anywhere from close by to far off, equally likely at every distance.
 		int distance = Mth.nextInt(random, min, max);
 		BlockPos center = ZombieSpawner.findSpawnPos(level, player, distance, distance + 6, false);
 		if (center == null) {
 			return 0;
 		}
-		int tier = DayTracker.getTierIndex(DayTracker.getDay(level.getServer()));
-		int size = Mth.nextInt(random, 7 + tier * 2, 11 + tier * 4);
+		int size = Mth.nextInt(random, sizeMin, sizeMax);
 		List<Zombie> horde = ZombieSpawner.spawnGroup(level, center, size, true, Math.min(min, 24));
 		if (horde.isEmpty()) {
 			return 0;

@@ -112,12 +112,19 @@ public final class ZombieSpawner {
 	private static final double SECONDS_PER_HOUR = 50.0;
 
 	/**
-	 * How far the dead have come back into the world: 0 on the first morning, rising slowly at first
-	 * and then faster, to 1 once {@code gradualRampHours} in-game hours have gone by.
+	 * How far the dead have come back into the world: nothing in the first quiet hour, then {@code
+	 * gradualStartShare} at once (day 1 is dangerous from the start), easing up to 1 once {@code
+	 * gradualRampHours} in-game hours have gone by.
 	 */
 	public static double ramp(long clock) {
-		double t = Math.clamp(clock / 1000.0 / DeadwakeConfig.get().gradualRampHours, 0.0, 1.0);
-		return t * t * (3.0 - 2.0 * t);
+		DeadwakeConfig config = DeadwakeConfig.get();
+		double hours = clock / 1000.0;
+		if (hours < config.gradualGraceHours) {
+			return 0.0;
+		}
+		double span = Math.max(1.0, config.gradualRampHours - config.gradualGraceHours);
+		double t = Math.clamp((hours - config.gradualGraceHours) / span, 0.0, 1.0);
+		return config.gradualStartShare + (1.0 - config.gradualStartShare) * t * t * (3.0 - 2.0 * t);
 	}
 
 	/**
@@ -235,7 +242,7 @@ public final class ZombieSpawner {
 		double night = DayTracker.nightStrength(level.getServer());
 		double daylight = config.daylightSpecialChanceMultiplier + (1.0 - config.daylightSpecialChanceMultiplier) * night;
 		double roll = random.nextDouble();
-		double sburg = noSburg ? 0.0 : config.sburg.chanceOn(day) * daylight;
+		double sburg = noSburg || config.realistic ? 0.0 : config.sburg.chanceOn(day) * daylight;
 		if (roll < sburg) {
 			return ZombieKind.SBURG;
 		}
@@ -246,7 +253,7 @@ public final class ZombieSpawner {
 		}
 		roll -= runner;
 		// Rotcaps keep to the dark like runners and sburgs.
-		double rotcap = config.rotcap.chanceOn(day) * daylight;
+		double rotcap = config.realistic ? 0.0 : config.rotcap.chanceOn(day) * daylight;
 		if (roll < rotcap) {
 			return ZombieKind.ROTCAP;
 		}

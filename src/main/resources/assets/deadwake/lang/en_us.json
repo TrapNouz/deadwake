@@ -282,12 +282,18 @@
   "config.deadwake.spawnMode": "Spawning",
   "config.deadwake.spawnMode.tooltip": "Gradual: none at first, then zombies arrive around you hour by hour, more each day and at night. Zomboid: the world is full of them from the start, towns most. Around you: a set number around you from day 1.",
   "config.deadwake.gradualRampHours": "Full Strength After",
-  "config.deadwake.gradualRampHours.tooltip": "With gradual spawning, how many in-game hours until zombies arrive at full strength (72 = three days).",
+  "config.deadwake.gradualRampHours.tooltip": "With gradual spawning, how many in-game hours until zombies arrive at full strength (48 = by the third morning).",
   "config.deadwake.gradualPerHour": "Arrivals per Hour",
   "config.deadwake.gradualPerHour.tooltip": "With gradual spawning, about how many zombies arrive near you each in-game hour at full strength, by day (twice as many at night).",
   "entity.deadwake.rotcap": "Rotcap",
   "subtitles.deadwake.entity.rotcap.ambient": "Rotcap croaks",
   "subtitles.deadwake.entity.rotcap.alert": "Rotcap rasps",
   "subtitles.deadwake.entity.rotcap.death": "Rotcap collapses",
-  "subtitles.deadwake.entity.rotcap.spores": "Spores burst"
+  "subtitles.deadwake.entity.rotcap.spores": "Spores burst",
+  "config.deadwake.gradualStartShare": "Day 1 Strength",
+  "config.deadwake.gradualStartShare.tooltip": "With gradual spawning, how strong the dead are from the start, as a share of full strength. 35%: day 1 is dangerous but survivable. 0%: nobody at first.",
+  "config.deadwake.firstNightHorde": "First Night Horde",
+  "config.deadwake.firstNightHorde.tooltip": "At dusk on day 1, a horde of 6 to 9 roams somewhere 60 to 110 blocks from you. It doesn't know where you are; noise or getting too close brings it to you.",
+  "config.deadwake.realistic": "Realistic",
+  "config.deadwake.realistic.tooltip": "Only the dead that could plausibly exist: walkers, crawlers and freshly turned runners. No sburgs, rotcaps or breachers."
 }

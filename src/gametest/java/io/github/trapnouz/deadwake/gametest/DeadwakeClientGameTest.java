@@ -2986,18 +2986,19 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 		String oldMode = config.spawnMode;
 		config.spawnMode = "gradual";
 		try {
-			// The ramp: nothing on the first morning, half after a day and a half, full after three days.
+			// The ramp: a quiet first hour, then a third of full strength at once, full by the third morning.
 			double start = io.github.trapnouz.deadwake.spawn.ZombieSpawner.ramp(0);
-			double half = io.github.trapnouz.deadwake.spawn.ZombieSpawner.ramp(36000);
-			double full = io.github.trapnouz.deadwake.spawn.ZombieSpawner.ramp(72000);
+			double half = io.github.trapnouz.deadwake.spawn.ZombieSpawner.ramp(1000);
+			double full = io.github.trapnouz.deadwake.spawn.ZombieSpawner.ramp(48000);
 			double firstEvening = io.github.trapnouz.deadwake.spawn.ZombieSpawner.perHour(13000);
 			double day4Noon = io.github.trapnouz.deadwake.spawn.ZombieSpawner.perHour(3 * 24000 + 6000);
 			double day4Night = io.github.trapnouz.deadwake.spawn.ZombieSpawner.perHour(3 * 24000 + 18000);
 			LOG.info("gradual: ramp {} / {} / {}; arrivals per hour: first evening {}, day 4 noon {}, day 4 night {}", start, half, full,
 				firstEvening, day4Noon, day4Night);
-			check(start == 0.0 && Math.abs(half - 0.5) < 1.0E-6 && full == 1.0, "the ramp goes from nothing to full over three days");
-			check(io.github.trapnouz.deadwake.spawn.ZombieSpawner.perHour(0) == 0.0 && firstEvening > 0.0 && firstEvening < 1.5,
-				"none on the first morning, about one an hour by the first evening");
+			check(start == 0.0 && Math.abs(half - config.gradualStartShare) < 1.0E-6 && full == 1.0,
+				"a quiet first hour, then the dead come at a third of full strength, full by the third morning");
+			check(io.github.trapnouz.deadwake.spawn.ZombieSpawner.perHour(0) == 0.0 && firstEvening > 2.0 && firstEvening < 6.0,
+				"none in the first hour, a few an hour by the first evening");
 			check(day4Night > day4Noon * 1.5 && day4Noon >= config.gradualPerHour, "at full strength more arrive at night than by day");
 
 			// Live: on the first morning nobody comes; on day 4 at night they arrive around you, out of the way.
@@ -3006,7 +3007,7 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 			// Creative, so the ones that arrive don't come straight for the player (where they appear is what's checked).
 			cmd("gamemode creative @a");
 			cmd("gamerule spawn_mobs true");
-			cmd("time set 1000");
+			cmd("time set 500");
 			waitTicks(400);
 			int morning = onServer(s -> io.github.trapnouz.deadwake.spawn.ZombieSpawner.countZombies(s.overworld(), player(s).position(), 64));
 			cmd("time set " + (3 * 24000 + 18000));
@@ -3018,11 +3019,49 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 				double closest = near.stream().mapToDouble(z -> Math.sqrt(z.distanceToSqr(p))).min().orElse(0);
 				return new double[] {near.size(), closest, io.github.trapnouz.deadwake.spawn.ZombieSpawner.limitFor(p)};
 			});
-			LOG.info("gradual live: first morning {} near you; day 4 night {} arrived in 20 s (closest {} blocks, limit {})", morning, night[0], night[1], night[2]);
-			check(morning == 0, "nobody comes on the first morning");
+			LOG.info("gradual live: first quiet hour {} near you; day 4 night {} arrived in 20 s (closest {} blocks, limit {})", morning, night[0], night[1], night[2]);
+			check(morning == 0, "nobody comes in the first quiet hour");
 			check(night[0] >= 2 && night[0] <= night[2], "on day 4 at night they arrive, up to the limit (got " + night[0] + ")");
 			check(night[1] >= config.minSpawnDistance - 6, "they arrive out of the way, not on top of you");
+			cmd("kill @e[type=!player,distance=..160]");
+
+			// Dusk on day 1: a horde roams somewhere 60 to 110 blocks off (once per world).
+			this.server.runOnServer(s -> s.overworld().removeAttached(io.github.trapnouz.deadwake.spawn.WanderingHordes.FIRST_NIGHT_DONE));
+			cmd("time set 13000");
+			waitTicks(40);
+			double[] horde = onServer(s -> {
+				ServerPlayer p = player(s);
+				List<Zombie> members = p.level().getEntitiesOfClass(Zombie.class, p.getBoundingBox().inflate(160),
+					z -> z.getAttached(io.github.trapnouz.deadwake.spawn.WanderingHordes.HORDE) != null);
+				double mx = members.stream().mapToDouble(Zombie::getX).average().orElse(p.getX());
+				double mz = members.stream().mapToDouble(Zombie::getZ).average().orElse(p.getZ());
+				return new double[] {members.size(), Math.hypot(mx - p.getX(), mz - p.getZ()),
+					Boolean.TRUE.equals(s.overworld().getAttached(io.github.trapnouz.deadwake.spawn.WanderingHordes.FIRST_NIGHT_DONE)) ? 1 : 0};
+			});
+			LOG.info("first night: a horde of {} roaming {} blocks off (done {})", horde[0], horde[1], horde[2]);
+			check(horde[0] >= config.firstNightHordeMin && horde[0] <= config.firstNightHordeMax, "a horde of 6 to 9 appears at dusk on day 1");
+			check(horde[1] >= 45 && horde[1] <= 125 && horde[2] == 1, "it roams 60 to 110 blocks off, and only once");
+
+			// Realistic: only the dead that could exist.
+			config.realistic = true;
+			cmd("time set " + (9 * 24000 + 18000));
+			waitTicks(5);
+			int[] kinds = onServer(s -> {
+				var random = net.minecraft.util.RandomSource.create(7);
+				int[] counts = new int[io.github.trapnouz.deadwake.zombie.variant.ZombieKind.values().length];
+				for (int i = 0; i < 20000; i++) {
+					counts[io.github.trapnouz.deadwake.spawn.ZombieSpawner.pickKind(s.overworld(), random, false).ordinal()]++;
+				}
+				return counts;
+			});
+			config.realistic = false;
+			LOG.info("realistic, day 10 night: {}", java.util.Arrays.toString(kinds));
+			check(kinds[io.github.trapnouz.deadwake.zombie.variant.ZombieKind.SBURG.ordinal()] == 0
+				&& kinds[io.github.trapnouz.deadwake.zombie.variant.ZombieKind.ROTCAP.ordinal()] == 0
+				&& kinds[io.github.trapnouz.deadwake.zombie.variant.ZombieKind.RUNNER.ordinal()] > 0,
+				"realistic: no sburgs or rotcaps, but runners and walkers");
 		} finally {
+			config.realistic = false;
 			cmd("gamemode survival @a");
 			cmd("gamerule spawn_mobs false");
 			cmd("time set 1000");

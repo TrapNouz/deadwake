@@ -40,7 +40,7 @@ public final class BreacherSpawner {
 			return;
 		}
 		long day = DayTracker.getDay(level.getServer());
-		if (day < config.breacher.startDay || DayTracker.nightStrength(level.getServer()) < 0.9) {
+		if (day < config.breacher.startDay || config.realistic || DayTracker.nightStrength(level.getServer()) < 0.9) {
 			return;
 		}
 		double chance = config.breacher.chanceOn(day);
