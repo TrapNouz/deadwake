@@ -5,6 +5,13 @@ version; raising `version` in `gradle.properties` (with a new section below) sta
 
 Versions count 3.1, 3.2 … 3.10, then 4.0, 4.1 … 4.10, then 5.0. Versions before 3.1 used 0.x.y.
 
+## 4.6
+
+- **Day 1 is dangerous again, but survivable.** After a quiet first hour, the dead start at a third of their full strength (about 3 arriving an hour on the first morning, up to 7 around you on the first night) and reach full strength by the third morning (was: almost nobody on day 1, full strength on day 4). Setting: Day 1 Strength.
+- **A horde on the first night.** At dusk on day 1, a horde of 6 to 9 roams somewhere 60 to 110 blocks from each player. It doesn't know where you are. Setting: First Night Horde. Wandering hordes no longer wait for the ramp either.
+- **Realistic preset.** One switch for only the dead that could plausibly exist: walkers, crawlers and runners, no sburgs, rotcaps or breachers.
+- Configs still at the 4.5 default of 72 hours to full strength move to 48.
+
 ## 4.5
 
 - **The dead come back hour by hour (new default spawning).** No zombie arrives on the first morning; then they come a few at a time, out of sight, more each hour over the first three days and roughly twice as many at night, up to a limit around you that also rises with the days. Nothing builds up while you're at the limit. Wandering hordes wait until day 2's evening, night hordes until day 4. Settings: Spawning (Gradual, Zomboid or Around you), Full Strength After, Arrivals per Hour. Configs from 4.4 or earlier that were on Zomboid spawning (the old default) move to Gradual; pick Zomboid again in the settings if you want it.

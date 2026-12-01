@@ -3025,7 +3025,8 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 			check(night[1] >= config.minSpawnDistance - 6, "they arrive out of the way, not on top of you");
 			cmd("kill @e[type=!player,distance=..160]");
 
-			// Dusk on day 1: a horde roams somewhere 60 to 110 blocks off (once per world).
+			// Dusk on day 1: a horde roams somewhere 60 to 110 blocks off (once per world). It comes to survival players.
+			cmd("gamemode survival @a");
 			this.server.runOnServer(s -> s.overworld().removeAttached(io.github.trapnouz.deadwake.spawn.WanderingHordes.FIRST_NIGHT_DONE));
 			cmd("time set 13000");
 			waitTicks(40);

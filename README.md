@@ -2,7 +2,7 @@
 
 A Project Zomboid-style zombie survival mod for **Fabric, Minecraft 26.3**.
 
-You wake up in an abandoned bunker. Outside, the dead come back a few at a time, hour by hour, then in numbers: slow but everywhere, harder every day, and only a real horde can break down your door. A single bite can kill you three days later. The full design and roadmap are in [DESIGN.md](DESIGN.md).
+You wake up in an abandoned bunker. Outside, the dead are already about, and more come every hour, a horde on the first night: slow but everywhere, harder every day, and only a real horde can break down your door. A single bite can kill you three days later. The full design and roadmap are in [DESIGN.md](DESIGN.md).
 
 > **Made with [Claude](https://claude.ai) and tested by [TrapNouz](https://github.com/TrapNouz).**
 
@@ -111,22 +111,26 @@ A new world starts you in an **abandoned bunker** under the ground near spawn: a
 ![The hatch](docs/screenshots/bunker_hatch.png)
 
 ### The dead come back hour by hour (default spawning)
-At first the world is quiet: **no zombie arrives on the first morning**. Then they come, a few at a time, hour by hour, each one out of sight (behind you, 24 to 64 blocks away) and never inside the bunker's safe zone. How many arrive and how many may be around you at once both climb slowly over the first three in-game days, then keep rising with the days, and roughly double at night.
+You get **one quiet hour** at the start (50 real seconds) to look round the bunker. Then the dead come, a few at a time, each one out of sight (behind you, 24 to 64 blocks away) and never inside the bunker's safe zone. **Day 1 is already dangerous:** they start at a third of their full strength and climb to full strength by the third morning, then keep rising with the days. At night roughly twice as many come.
 
 About how many arrive each in-game hour (an in-game hour is 50 real seconds), and the most that may be around you at once:
 
 | Day | 09:00 | 12:00 | 18:00 | 00:00 |
 |---|---|---|---|---|
-| 1 | none | 0.2 an hour, 0 | 0.6 an hour, 1 | 2.6 an hour, 2 |
-| 2 | 2.8, 2 | 3.3, 2 | 4.5, 6 | 11, 9 |
-| 3 | 7.4, 4 | 7.9, 5 | 8.8, 11 | 19, 15 |
+| 1 | 2.9 an hour, 2 | 3.0 an hour, 2 | 3.7 an hour, 5 | 9.2 an hour, 7 |
+| 2 | 6.3, 4 | 6.9, 4 | 8.0, 10 | 18, 14 |
+| 3 | 9.3, 5 | 9.4, 6 | 9.5, 12 | 19, 16 |
 | 4 | 10, 6 | 10, 6 | 10, 13 | 20, 17 |
 | 10 | 12, 7 | 12, 8 | 13, 16 | 25, 21 |
 | 30 | 18, 11 | 18, 12 | 18, 24 | 37, 30 |
 
+- **The first night has a horde.** At dusk on day 1 (19:00), a horde of 6 to 9 appears somewhere 60 to 110 blocks from you and roams. It doesn't know where you are: stay quiet and out of its way, or it finds you. Hear it coming and you'll be told which way it is. It happens once per world.
 - **Nothing builds up while you're at the limit**, so clearing an area buys you a breather. Noise (gunfire especially) raises the limit for a while.
-- **Bigger threats wait their turn:** wandering hordes hold off until the dead are halfway back (day 2 evening), night hordes until they're fully back (day 4).
-- Change how fast it comes in the settings: **Full Strength After** (72 in-game hours) and **Arrivals per Hour** (8). Or pick another way under **Spawning**: *Zomboid* (below) or *Around you* (the older spawner).
+- **Wandering hordes** roam from day 2, night hordes come for you from day 4.
+- In the settings: **Day 1 Strength** (35%; 0% for an empty start), **First Night Horde**, **Full Strength After** (48 in-game hours) and **Arrivals per Hour** (8). Or pick another way under **Spawning**: *Zomboid* (below) or *Around you* (the older spawner).
+
+### Realistic (optional)
+Turn on **Realistic** in the settings for only the dead that could plausibly exist: walkers, crawlers (legless corpses dragging themselves) and runners (the freshly turned). No sburgs, rotcaps or breachers. Everything else (spawning, infection, noise, hordes) stays the same.
 
 ### A world already full of the dead (Zomboid spawning, optional)
 [Watch and listen (13 s video)](docs/media/zomboid_helicopter.mp4): a populated village, then the helicopter drawing them in.
@@ -179,7 +183,7 @@ Zombies killed by a player sometimes drop what they had on them when they turned
 ### The day panel
 A small panel in the top-left corner shows the **day**, the **time** and a **threat meter** (*Calm*, *Uneasy*, *Danger*, *Deadly*). What it measures depends on the spawning:
 
-- **Gradual (default):** how many zombies may be around you right now compared with that day's full night. It starts at *Calm* on day 1 and fills as the dead come back over the first days, and each evening as night falls.
+- **Gradual (default):** how many zombies may be around you right now compared with that day's full night. It starts low on day 1 and fills as the dead come back over the first two days, and each evening as night falls.
 - **Zomboid:** how many zombies are actually within 32 blocks of you (full at 16).
 - **Around you:** like Gradual, but from full strength on day 1.
 
@@ -206,14 +210,14 @@ The tier table gives the numbers on each tier's first day. **In between, everyth
 | 4 | 15–29 | 0.25 | 30 | 6 | 23 | 2–5 | 15% | 35%, 14–22 zombies |
 | 5 | 30+ | 0.27 | 34 | 7 | 30 | 3–6 | 20% | 50%, 16–25 zombies |
 
-"Max near you" is the night limit: with gradual spawning it's reached once the dead are fully back (day 4), with the older spawner from day 1. Group size and night hordes are for the older spawner. Speed, health, damage and bites count in every mode.
+"Max near you" is the night limit: with gradual spawning it's reached once the dead are fully back (the third morning), with the older spawner from day 1. Group size and night hordes are for the older spawner. Speed, health, damage and bites count in every mode.
 
 Speed is the zombie's speed stat: 0.21 is about 1.9 blocks a second and 0.27 about 3.2. You walk at 4.3 and sprint at 5.6.
 
 Zombies already out in the world keep up as the numbers change.
 
 ### The time of day
-(With gradual and *around you* spawning; gradual scales it down over the first three days, see above.) The day is for gearing up; dusk is when it turns. The time of day sets **how many zombies may be around you**, as a share of that day's night limit, sliding smoothly between these marks:
+(With gradual and *around you* spawning; gradual scales it down over the first two days, see above.) The day is for gearing up; dusk is when it turns. The time of day sets **how many zombies may be around you**, as a share of that day's night limit, sliding smoothly between these marks:
 
 | Time | 06:00 | 09:00 | 12:00 | 15:00 | 18:00 | 21:00 | 00:00 | 03:00 |
 |---|---|---|---|---|---|---|---|---|
@@ -435,7 +439,7 @@ The automated tests create a world and check:
 - the smooth growth between tier days, the daily rhythm for day 1 and day 10, and the night boost fading in at dusk
 - morning thinning (only far, unseen, idle zombies) and wandering hordes that don't fade away and then break up
 - the starting pistol: nothing without TaCZ, and the gun and ammo built the way TaCZ reads them, the spare rounds in one slot even when the ammo doesn't stack
-- gradual spawning: none on the first morning, then they arrive out of the way, up to the limit, more at night
+- gradual spawning: a quiet first hour, then they arrive out of the way, up to the limit, more at night; the first night's horde; Realistic leaves out the monster kinds
 - the bunker: shattered glass, bunks, a ladder and iron door, the safe zone, intruders put back out, walls a breacher can't break
 - the rotcap: tougher and harder-biting, blind to a quiet player, found by a loud noise, bursting into spores
 - ragdolls from a shot 30 blocks away (like a gun)
