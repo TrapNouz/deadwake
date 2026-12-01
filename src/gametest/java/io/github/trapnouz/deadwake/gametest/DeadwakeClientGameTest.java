@@ -1020,7 +1020,8 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 		waitTicks(5);
 		// Within the test world's ticking range (mobs further out don't move until a player comes near).
 		int maxDistance = config.wanderingHordeMaxDistance;
-		config.wanderingHordeMaxDistance = 80;
+		// (Its zombies can spread a few blocks past where it's placed, so well inside the ticking range.)
+		config.wanderingHordeMaxDistance = 64;
 		int size = onServer(s -> io.github.trapnouz.deadwake.spawn.WanderingHordes.spawn(s.overworld(), player(s), s.overworld().getRandom()));
 		config.wanderingHordeMaxDistance = maxDistance;
 		check(size >= 7, "a wandering horde should spawn, got " + size);
@@ -1035,8 +1036,8 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 		});
 		double[] start = spread.get();
 		LOG.info("wandering horde of {} at {} blocks from the player, spread over {} blocks", (int) start[0], start[4], start[3]);
-		check(start[4] >= config.wanderingHordeMinDistance - 8 && start[4] <= 80 + 10,
-			"the horde should appear " + config.wanderingHordeMinDistance + "-80 blocks away");
+		check(start[4] >= config.wanderingHordeMinDistance - 8 && start[4] <= 64 + 10,
+			"the horde should appear " + config.wanderingHordeMinDistance + "-64 blocks away");
 		check(start[3] < 16, "a horde appears together in one area");
 		waitTicks(300);
 		double[] later = spread.get();
