@@ -45,4 +45,4 @@ logs/
 __pycache__/
 
 # local compatibility testing (see build.gradle)
-compat-mods/
+compat-mods*/
