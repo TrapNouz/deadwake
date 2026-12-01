@@ -7,7 +7,6 @@ import io.github.trapnouz.deadwake.difficulty.HudState;
 import io.github.trapnouz.deadwake.difficulty.Threat;
 import io.github.trapnouz.deadwake.registry.ModSounds;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
@@ -59,7 +58,8 @@ public final class DayHud {
 	}
 
 	public static void init() {
-		HudElementRegistry.attachElementAfter(VanillaHudElements.MOB_EFFECTS, Deadwake.id("day"), DayHud::extract);
+		// Its own layer on top, not tied to a vanilla element: HUD mods that hide or redraw vanilla parts (the effects, the hotbar) don't take it with them.
+		HudElementRegistry.addLast(Deadwake.id("day"), DayHud::extract);
 	}
 
 	/** Test hook: start the new-day announcement now, as if the day had just turned. */
@@ -94,7 +94,7 @@ public final class DayHud {
 
 	private static void extract(GuiGraphicsExtractor g, DeltaTracker delta) {
 		Minecraft mc = Minecraft.getInstance();
-		if (mc.player == null || mc.level == null) {
+		if (mc.player == null || mc.level == null || mc.gui.hud.isHidden()) {
 			return;
 		}
 		DeadwakeConfig config = DeadwakeConfig.get();

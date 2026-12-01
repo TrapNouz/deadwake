@@ -2,7 +2,6 @@ package io.github.trapnouz.deadwake.client;
 
 import io.github.trapnouz.deadwake.Deadwake;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -29,12 +28,13 @@ public final class ConditionHud {
 	}
 
 	public static void init() {
-		HudElementRegistry.attachElementAfter(VanillaHudElements.MOB_EFFECTS, Deadwake.id("condition"), ConditionHud::extract);
+		// Its own layer on top, not tied to a vanilla element: HUD mods that hide or redraw vanilla parts (the effects, the hotbar) don't take it with them.
+		HudElementRegistry.addLast(Deadwake.id("condition"), ConditionHud::extract);
 	}
 
 	private static void extract(GuiGraphicsExtractor graphics, DeltaTracker delta) {
 		Minecraft mc = Minecraft.getInstance();
-		if (mc.player == null) {
+		if (mc.player == null || mc.gui.hud.isHidden()) {
 			return;
 		}
 		List<MobEffectInstance> rows = new ArrayList<>();

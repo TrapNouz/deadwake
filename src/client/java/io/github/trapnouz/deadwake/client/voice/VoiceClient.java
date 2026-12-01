@@ -6,7 +6,6 @@ import io.github.trapnouz.deadwake.voice.Voice;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
@@ -29,7 +28,8 @@ public final class VoiceClient {
 
 	public static void init() {
 		ClientTickEvents.END_CLIENT_TICK.register(VoiceClient::tick);
-		HudElementRegistry.attachElementAfter(VanillaHudElements.MOB_EFFECTS, Deadwake.id("voice_meter"), VoiceClient::render);
+		// Its own layer on top, not tied to a vanilla element: HUD mods that hide or redraw vanilla parts (the effects, the hotbar) don't take it with them.
+		HudElementRegistry.addLast(Deadwake.id("voice_meter"), VoiceClient::render);
 	}
 
 	private static void tick(Minecraft mc) {

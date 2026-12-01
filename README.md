@@ -324,6 +324,7 @@ Medical supplies also turn up in village houses, temples, dungeons, mineshafts, 
 - **Mod Menu** (optional): adds the settings screen.
 - **Resource packs:** Deadwake's walker skins are a built-in pack you can turn off or replace (see "Walkers that were people").
 - **Timeless and Classics Zero (TaCZ)** (guns, optional): you start with a loaded pistol and spare rounds, and its gunshots are as loud as any other gun's.
+- **HUD mods** (OneConfig, VanillaHUD, EvergreenHUD...): Deadwake's day panel draws on its own layer, so it stays even when they hide or redraw the vanilla HUD.
 - **Punchy!** (first-person animations): works together. The 3D medical items show in Punchy!'s hands, and Deadwake's use animations play while you use them.
 
 ## Settings
