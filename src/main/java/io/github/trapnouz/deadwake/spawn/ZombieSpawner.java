@@ -213,6 +213,7 @@ public final class ZombieSpawner {
 				case RUNNER -> ModEntities.RUNNER;
 				case SBURG -> ModEntities.SBURG;
 				case BREACHER -> ModEntities.BREACHER;
+				case ROTCAP -> ModEntities.ROTCAP;
 				case WALKER -> level.getBiome(pos).is(Biomes.DESERT) ? EntityTypes.HUSK : EntityTypes.ZOMBIE;
 			};
 			Zombie zombie = type.spawn(level, pos, horde ? EntitySpawnReason.EVENT : EntitySpawnReason.NATURAL);
@@ -244,6 +245,12 @@ public final class ZombieSpawner {
 			return ZombieKind.RUNNER;
 		}
 		roll -= runner;
+		// Rotcaps keep to the dark like runners and sburgs.
+		double rotcap = config.rotcap.chanceOn(day) * daylight;
+		if (roll < rotcap) {
+			return ZombieKind.ROTCAP;
+		}
+		roll -= rotcap;
 		return roll < config.crawler.chanceOn(day) ? ZombieKind.CRAWLER : ZombieKind.WALKER;
 	}
 

@@ -31,6 +31,8 @@ public final class ModEntities {
 	public static final EntityType<SburgZombie> SBURG = zombie("sburg", SburgZombie::new, 1.25F, 2.7F, 2.35F);
 	public static final EntityType<io.github.trapnouz.deadwake.zombie.variant.BreacherZombie> BREACHER = zombie("breacher",
 		io.github.trapnouz.deadwake.zombie.variant.BreacherZombie::new, 1.6F, 3.3F, 3.0F);
+	public static final EntityType<io.github.trapnouz.deadwake.zombie.variant.RotcapZombie> ROTCAP = zombie("rotcap",
+		io.github.trapnouz.deadwake.zombie.variant.RotcapZombie::new, 0.6F, 1.95F, 1.74F);
 
 	public static final ResourceKey<EntityType<?>> LAVA_SPIT_KEY = ResourceKey.create(Registries.ENTITY_TYPE, Deadwake.id("lava_spit"));
 	public static final EntityType<LavaSpit> LAVA_SPIT = Registry.register(BuiltInRegistries.ENTITY_TYPE, LAVA_SPIT_KEY,
@@ -77,6 +79,8 @@ public final class ModEntities {
 		// Registering the entity types happens as the class loads; their attributes are a zombie's.
 		FabricDefaultAttributeRegistry.register(CRAWLER, Zombie.createAttributes());
 		FabricDefaultAttributeRegistry.register(RUNNER, Zombie.createAttributes());
+		// It hunts by sound across a wide area.
+		FabricDefaultAttributeRegistry.register(ROTCAP, Zombie.createAttributes().add(Attributes.FOLLOW_RANGE, 48.0));
 		FabricDefaultAttributeRegistry.register(SBURG, Zombie.createAttributes()
 			.add(Attributes.KNOCKBACK_RESISTANCE, 0.8)
 			.add(Attributes.ATTACK_KNOCKBACK, 1.5)

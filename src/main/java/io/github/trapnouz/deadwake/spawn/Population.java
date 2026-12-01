@@ -407,6 +407,7 @@ public final class Population {
 			case RUNNER -> ModEntities.RUNNER;
 			case SBURG -> ModEntities.SBURG;
 			case BREACHER -> ModEntities.BREACHER;
+			case ROTCAP -> ModEntities.ROTCAP;
 			case WALKER -> level.getBiome(pos).is(Biomes.DESERT) ? EntityTypes.HUSK : EntityTypes.ZOMBIE;
 		};
 		return type.spawn(level, pos, EntitySpawnReason.NATURAL);

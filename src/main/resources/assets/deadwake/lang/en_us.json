@@ -284,5 +284,10 @@
   "config.deadwake.gradualRampHours": "Full Strength After",
   "config.deadwake.gradualRampHours.tooltip": "With gradual spawning, how many in-game hours until zombies arrive at full strength (72 = three days).",
   "config.deadwake.gradualPerHour": "Arrivals per Hour",
-  "config.deadwake.gradualPerHour.tooltip": "With gradual spawning, about how many zombies arrive near you each in-game hour at full strength, by day (twice as many at night)."
+  "config.deadwake.gradualPerHour.tooltip": "With gradual spawning, about how many zombies arrive near you each in-game hour at full strength, by day (twice as many at night).",
+  "entity.deadwake.rotcap": "Rotcap",
+  "subtitles.deadwake.entity.rotcap.ambient": "Rotcap croaks",
+  "subtitles.deadwake.entity.rotcap.alert": "Rotcap rasps",
+  "subtitles.deadwake.entity.rotcap.death": "Rotcap collapses",
+  "subtitles.deadwake.entity.rotcap.spores": "Spores burst"
 }

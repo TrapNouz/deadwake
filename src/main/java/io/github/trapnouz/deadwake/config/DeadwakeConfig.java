@@ -182,6 +182,10 @@ public class DeadwakeConfig {
 	public Variant sburg = new Variant(6, 0.025, 0.07, 20, 0.75, 4.0, 1.7);
 	/** The breacher: from day 20, rare at night. Its chance is per check (every 10 s at night, per player), growing with the days. */
 	public Variant breacher = new Variant(20, 0.002, 0.006, 40, 0.7, 15.0, 3.0);
+	/** The rotcap (fungal, blind, hunts by sound): from day 4, mostly at night. */
+	public Variant rotcap = new Variant(4, 0.03, 0.08, 16, 1.6, 1.6, 2.2);
+	/** Chance its spore burst on death infects a player standing in it. */
+	public double rotcapSporeInfectionChance = 0.25;
 	/** Breachers smash through blocks up to this hardness (iron is 5, obsidian 50). Needs the mobGriefing game rule. */
 	public boolean breacherBreaksBlocks = true;
 	public double breacherMaxHardness = 5.0;
@@ -549,14 +553,16 @@ public class DeadwakeConfig {
 		caveMaxSpawnDistance = Math.max(caveMaxSpawnDistance, caveMinSpawnDistance + 1);
 		caveDepth = Math.max(0, caveDepth);
 		DeadwakeConfig defaults = null;
-		if (crawler == null || runner == null || sburg == null || breacher == null) {
+		if (crawler == null || runner == null || sburg == null || breacher == null || rotcap == null) {
 			defaults = new DeadwakeConfig();
 			crawler = crawler == null ? defaults.crawler : crawler;
 			runner = runner == null ? defaults.runner : runner;
 			sburg = sburg == null ? defaults.sburg : sburg;
 			breacher = breacher == null ? defaults.breacher : breacher;
+			rotcap = rotcap == null ? defaults.rotcap : rotcap;
 		}
-		for (Variant v : List.of(crawler, runner, sburg, breacher)) {
+		rotcapSporeInfectionChance = Math.clamp(rotcapSporeInfectionChance, 0.0, 1.0);
+		for (Variant v : List.of(crawler, runner, sburg, breacher, rotcap)) {
 			v.chance = Math.clamp(v.chance, 0.0, 1.0);
 			v.maxChance = Math.clamp(v.maxChance, 0.0, 1.0);
 			// The first-day chance never exceeds the most it can reach.

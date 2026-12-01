@@ -34,6 +34,7 @@ public class BodyPartEntity extends Entity {
 	public static final byte RUNNER = 4;
 	public static final byte SBURG = 5;
 	public static final byte BREACHER = 6;
+	public static final byte ROTCAP = 7;
 
 	/** How long a part stays before it's removed (ticks); it sinks away over the last second. */
 	public static final int LIFETIME = 400;
@@ -65,6 +66,7 @@ public class BodyPartEntity extends Entity {
 			case RUNNER -> RUNNER;
 			case SBURG -> SBURG;
 			case BREACHER -> BREACHER;
+			case ROTCAP -> ROTCAP;
 			case WALKER -> zombie.getType() == EntityTypes.HUSK ? HUSK : zombie.getType() == EntityTypes.DROWNED ? DROWNED : ZOMBIE;
 		};
 		entity.entityData.set(VARIANT, variant);

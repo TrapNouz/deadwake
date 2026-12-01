@@ -61,6 +61,7 @@ public final class DeadwakeCommand {
 				.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
 				.then(Commands.literal("crawler").executes(ctx -> summon(ctx, io.github.trapnouz.deadwake.registry.ModEntities.CRAWLER)))
 				.then(Commands.literal("runner").executes(ctx -> summon(ctx, io.github.trapnouz.deadwake.registry.ModEntities.RUNNER)))
+				.then(Commands.literal("rotcap").executes(ctx -> summon(ctx, io.github.trapnouz.deadwake.registry.ModEntities.ROTCAP)))
 				.then(Commands.literal("sburg").executes(ctx -> summon(ctx, io.github.trapnouz.deadwake.registry.ModEntities.SBURG)))
 				.then(Commands.literal("breacher").executes(ctx -> summon(ctx, io.github.trapnouz.deadwake.registry.ModEntities.BREACHER))))
 			.then(Commands.literal("testdoor")

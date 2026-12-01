@@ -122,6 +122,7 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 			run("zombie death: the body topples, severed parts fly and land", this::testDeathPhysics);
 			run("ragdoll deaths: a body knocked off a ledge falls and lands on the floor below", this::testRagdollLedge);
 			run("gradual spawning: none at first, then they arrive hour by hour, more at night", this::testGradualSpawning);
+			run("the rotcap: blind, hunts by sound, bites hard, bursts into spores", this::testRotcap);
 			run("the abandoned bunker: shattered glass, bunks, ladder and door, a safe zone nothing gets into", this::testBunker);
 			run("ragdoll deaths: a zombie shot from afar (like a gun) goes down as a ragdoll", this::testRagdollFromAfar);
 			run("wounds show with timers, tooltips explain them, no baby zombies, health bars", this::testHudAndBars);
@@ -2885,6 +2886,76 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 		frames.accept("sburg", 60);
 		cmd("gamemode survival @a");
 		this.context.runOnClient(mc -> { if (mc.gui.hud.isHidden()) mc.gui.hud.toggle(); });
+	}
+
+	private void testRotcap() {
+		BlockPos top = stage(-140, 220, 14);
+		int x = top.getX();
+		int y = top.getY();
+		int z = top.getZ();
+		cmd("gamemode survival @a");
+		cmd("time set 1000");
+		setPlayerPos(x + 0.5, y, z + 0.5);
+		// A close look first (for the docs).
+		int still = spawnFrozen(io.github.trapnouz.deadwake.registry.ModEntities.ROTCAP, x + 0.5, y, z - 2.5, 0.0F);
+		this.context.runOnClient(mc -> { if (!mc.gui.hud.isHidden()) mc.gui.hud.toggle(); });
+		cmd("gamemode spectator @a");
+		cmd("tp @a " + (x + 1.1) + " " + (y - 0.1) + " " + (z + 0.3) + " 167 6");
+		waitTicks(10);
+		this.context.takeScreenshot("rotcap");
+		cmd("tp @a " + (x - 1.1) + " " + (y + 0.1) + " " + (z - 1.0) + " -131 10");
+		waitTicks(5);
+		this.context.takeScreenshot("rotcap_side");
+		cmd("gamemode survival @a");
+		this.context.runOnClient(mc -> { if (mc.gui.hud.isHidden()) mc.gui.hud.toggle(); });
+		double[] stats = onServer(s -> {
+			var r = (Zombie) s.overworld().getEntity(still);
+			var w = EntityTypes.ZOMBIE.spawn(s.overworld(), BlockPos.containing(x + 6.5, y, z + 6.5), EntitySpawnReason.COMMAND);
+			double[] out = {r.getMaxHealth(), w.getMaxHealth(), r.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE),
+				w.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE)};
+			w.discard();
+			r.discard();
+			return out;
+		});
+		LOG.info("rotcap: health {} (walker {}), damage {} (walker {})", stats[0], stats[1], stats[2], stats[3]);
+		check(stats[0] > stats[1] && stats[2] > stats[3] * 1.5, "a rotcap is tougher than a walker and bites much harder");
+
+		// Blind: standing still and quiet ten blocks away, it doesn't find you.
+		setPlayerPos(x + 0.5, y, z + 6.5);
+		int hunter = onServer(s -> {
+			var r = io.github.trapnouz.deadwake.registry.ModEntities.ROTCAP.spawn(s.overworld(), BlockPos.containing(x + 0.5, y, z - 4.5), EntitySpawnReason.COMMAND);
+			r.setPersistenceRequired();
+			return r.getId();
+		});
+		waitTicks(80);
+		boolean found = onServer(s -> ((Zombie) s.overworld().getEntity(hunter)).getTarget() != null);
+		// A loud noise where you stand gives you away.
+		this.server.runOnServer(s -> io.github.trapnouz.deadwake.noise.NoiseSystem.loudNoise(s.overworld(), player(s).position(), 32, 0.6));
+		boolean heard = false;
+		for (int i = 0; i < 12 && !heard; i++) {
+			waitTicks(10);
+			heard = onServer(s -> ((Zombie) s.overworld().getEntity(hunter)).getTarget() instanceof ServerPlayer);
+		}
+		LOG.info("rotcap: found a quiet player 11 blocks off: {}; after a loud noise: {}", found, heard);
+		check(!found, "a rotcap can't find a quiet player out of reach: it's blind");
+		check(heard, "a loud noise gives you away to a rotcap");
+
+		// Its death bursts in spores that sicken anyone right next to it.
+		boolean[] spores = onServer(s -> {
+			ServerPlayer p = player(s);
+			var r = (Zombie) s.overworld().getEntity(hunter);
+			r.snapTo(p.getX() + 1.2, p.getY(), p.getZ(), 0, 0);
+			r.setInvulnerableTime(0);
+			r.hurtServer(s.overworld(), s.overworld().damageSources().playerAttack(p), 500.0F);
+			return new boolean[] {r.isDeadOrDying(), p.hasEffect(net.minecraft.world.effect.MobEffects.NAUSEA)};
+		});
+		LOG.info("rotcap: killed {}, spores made the player sick {}", spores[0], spores[1]);
+		check(spores[0] && spores[1], "a dying rotcap bursts in spores that sicken you");
+		this.server.runOnServer(s -> {
+			player(s).removeAllEffects();
+			io.github.trapnouz.deadwake.infection.InfectionManager.cure(player(s));
+		});
+		cmd("kill @e[type=deadwake:rotcap]");
 	}
 
 	private void testGradualSpawning() {

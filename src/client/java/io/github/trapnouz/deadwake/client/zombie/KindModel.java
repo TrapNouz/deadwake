@@ -29,6 +29,7 @@ public class KindModel extends ZombieModel<KindRenderState> {
 			case RUNNER -> this.run(state);
 			case SBURG -> this.lumber(state);
 			case BREACHER -> this.stomp(state);
+			case ROTCAP -> this.stalk(state);
 			default -> {
 			}
 		}
@@ -87,6 +88,45 @@ public class KindModel extends ZombieModel<KindRenderState> {
 	 * Leaning into a flat-out sprint with arms pumping, or reaching for you as it closes in; the
 	 * head twitches.
 	 */
+	/**
+	 * The rotcap: hunched over, head cocked and jerking from side to side as it listens; the arms
+	 * hang loose and twitch, and reach out hooked when it has you.
+	 */
+	private void stalk(KindRenderState state) {
+		if (state.deathTime > 0.0F) {
+			return;
+		}
+		float age = state.ageInTicks;
+		float stride = Math.min(1.0F, state.walkAnimationSpeed);
+		float t = state.walkAnimationPos * 0.6662F;
+		this.body.xRot += 0.32F;
+		this.body.y += 1.6F;
+		this.head.y += 2.4F;
+		this.rightArm.y += 1.6F;
+		this.leftArm.y += 1.6F;
+		this.rightLeg.z += 2.0F;
+		this.leftLeg.z += 2.0F;
+		// Listening: sudden twitches of the head, held, then another.
+		float twitch = Mth.sin(age * 0.37F) * Mth.sin(age * 2.3F);
+		this.head.zRot = 0.45F * twitch + 0.2F;
+		this.head.yRot = 0.35F * Mth.sin(age * 0.21F) * Mth.cos(age * 1.3F);
+		this.head.xRot = -0.25F + 0.15F * Mth.sin(age * 0.6F);
+		float jerk = 0.18F * Mth.sin(age * 3.1F) * Mth.sin(age * 0.53F);
+		if (state.isAggressive) {
+			this.rightArm.xRot = -1.6F + 0.4F * Mth.cos(t) * stride + jerk;
+			this.leftArm.xRot = -1.5F - 0.4F * Mth.cos(t) * stride - jerk;
+			this.rightArm.zRot = -0.25F;
+			this.leftArm.zRot = 0.25F;
+		} else {
+			this.rightArm.xRot = -0.35F + Mth.cos(t + Mth.PI) * 0.5F * stride + jerk;
+			this.leftArm.xRot = -0.2F + Mth.cos(t) * 0.5F * stride - jerk;
+			this.rightArm.zRot = 0.12F + 0.1F * Mth.sin(age * 0.9F);
+			this.leftArm.zRot = -0.18F - 0.1F * Mth.sin(age * 0.8F);
+		}
+		this.rightLeg.xRot *= 0.8F;
+		this.leftLeg.xRot *= 0.8F;
+	}
+
 	private void run(KindRenderState state) {
 		if (state.deathTime > 0.0F) {
 			return;
