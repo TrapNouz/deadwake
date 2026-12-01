@@ -2,7 +2,7 @@
 
 A Project Zomboid-style zombie survival mod for **Fabric, Minecraft 26.3**.
 
-Zombies are slow but everywhere, the world gets harder every day, only a real horde can break down your door, and a single bite can kill you three days later. The full design and roadmap are in [DESIGN.md](DESIGN.md).
+You wake up in an abandoned bunker. Outside, the dead come back a few at a time, hour by hour, then in numbers: slow but everywhere, harder every day, and only a real horde can break down your door. A single bite can kill you three days later. The full design and roadmap are in [DESIGN.md](DESIGN.md).
 
 > **Made with [Claude](https://claude.ai) and tested by [TrapNouz](https://github.com/TrapNouz).**
 
@@ -50,13 +50,15 @@ Not every corpse is a slow walker. Stronger kinds come later and are rarer; runn
 | **Crawler** | day 1 | 12%, up to 22% by day 11 | 1.35x | 0.6x | 0.8x | Lost its legs and drags itself along on its arms. It keeps low, fits under one-block gaps, and grabs your ankles: a hit slows you right down for 2 seconds. |
 | **Runner** | day 3 | 6%, up to 20% by day 15 | 2.4x | 0.75x | 0.9x | Recently turned. It shrieks when it spots you, sprints flat out and lunges the last few blocks. A walking player can't outrun it; sprinting can. |
 | **Breacher** | day 20 | rare, at night | 0.7x | 15x | 3x | A hulking giant. When a wall stands between it and you, it raises both fists and smashes a hole 3 wide, 4 high and 3 deep through anything up to iron (needs the mobGriefing rule). Its blows throw everything near them. It roars when it spots you. |
+| **Rotcap** | day 4 | 3%, up to 8% by day 20 | 1.6x | 1.6x | 2.2x | Taken over by a fungus: its skull has split open into layered shelf-fungus plates and it's **blind**. It can't see you past about 4 blocks (1.6 if you sneak), but it **hears** everything: gunfire, sprinting, breaking blocks, your voice. Once it has you it rushes, grabs (you're slowed while it holds on) and bites hard. When it dies it **bursts in spores**: anyone right next to it is sickened (nausea) and may be infected (25%). It croaks and rattles; it rasps when it finds you. |
 | **Sburg** | day 6 | 2.5%, up to 7% by day 26; one per group at most | 0.75x | 4x | 1.7x | A huge, bloated corpse. It's hard to knock back and very hard to kill. From 4 to 16 blocks away it heaves and spits a glob of molten bile that burns you and sets the ground alight. |
 
-Speeds are real movement speed compared with the day's walker (a runner on day 1 does about 4.6 blocks a second). In daylight, runners and sburgs are a third as common. Each kind has its own model, skin, animations and voice, and they all bleed, lose limbs, carry weapon marks and break doors like any zombie.
+Speeds are real movement speed compared with the day's walker (a runner on day 1 does about 4.6 blocks a second). In daylight, runners, rotcaps and sburgs are a third as common. Each kind has its own model, skin, animations and voice, and they all bleed, lose limbs, carry weapon marks and break doors like any zombie.
 
 ![Walker, crawler, runner and sburg](docs/screenshots/kinds_lineup.png)
 ![Crawling, sprinting and lumbering after a villager](docs/screenshots/kinds_moving.png)
 ![A sburg heaving up a spit](docs/screenshots/kinds_sburg_heave.png)
+![A rotcap](docs/screenshots/rotcap.png)
 
 ### Health bars
 - Mobs within 24 blocks have a rusty, blood-filled health bar. Damage you just dealt shows as a pale chunk that drains away.
@@ -98,10 +100,38 @@ Speeds are real movement speed compared with the day's walker (a runner on day 1
 ![A zombie losing its head](docs/screenshots/zombie_decapitated.png)
 ![Both arms cut off, badly hurt](docs/screenshots/zombie_armless.png)
 
-### A world already full of the dead (like Project Zomboid)
+### You start in an abandoned bunker
+A new world starts you in an **abandoned bunker** under the ground near spawn: a concrete room left in a hurry. One light has come down and its **glass lies shattered across the floor** (it crunches underfoot), there are cobwebs in the corners, two bunks, a supply chest and a barrel (food, torches, planks, a bandage or two, maybe a stone axe), a crafting table and a furnace. A ladder climbs to a small hatch house on the surface with an **iron door** and a button on each side.
+
+- **It's a safe zone.** No zombie appears within 40 blocks of it, and anything hostile that gets inside is put back out by the hatch. Not even a breacher can break its walls.
+- **You come back to it** when you die without a bed or respawn anchor of your own. Sleep in one of its bunks to make it your spawn properly.
+- Worlds made before 4.5 (or with *Start in a Bunker* off) don't get one; an op can build one with `/deadwake bunker` (it becomes the world spawn).
+
+![Inside the bunker](docs/screenshots/bunker_inside.png)
+![The hatch](docs/screenshots/bunker_hatch.png)
+
+### The dead come back hour by hour (default spawning)
+At first the world is quiet: **no zombie arrives on the first morning**. Then they come, a few at a time, hour by hour, each one out of sight (behind you, 24 to 64 blocks away) and never inside the bunker's safe zone. How many arrive and how many may be around you at once both climb slowly over the first three in-game days, then keep rising with the days, and roughly double at night.
+
+About how many arrive each in-game hour (an in-game hour is 50 real seconds), and the most that may be around you at once:
+
+| Day | 09:00 | 12:00 | 18:00 | 00:00 |
+|---|---|---|---|---|
+| 1 | none | 0.2 an hour, 0 | 0.6 an hour, 1 | 2.6 an hour, 2 |
+| 2 | 2.8, 2 | 3.3, 2 | 4.5, 6 | 11, 9 |
+| 3 | 7.4, 4 | 7.9, 5 | 8.8, 11 | 19, 15 |
+| 4 | 10, 6 | 10, 6 | 10, 13 | 20, 17 |
+| 10 | 12, 7 | 12, 8 | 13, 16 | 25, 21 |
+| 30 | 18, 11 | 18, 12 | 18, 24 | 37, 30 |
+
+- **Nothing builds up while you're at the limit**, so clearing an area buys you a breather. Noise (gunfire especially) raises the limit for a while.
+- **Bigger threats wait their turn:** wandering hordes hold off until the dead are halfway back (day 2 evening), night hordes until they're fully back (day 4).
+- Change how fast it comes in the settings: **Full Strength After** (72 in-game hours) and **Arrivals per Hour** (8). Or pick another way under **Spawning**: *Zomboid* (below) or *Around you* (the older spawner).
+
+### A world already full of the dead (Zomboid spawning, optional)
 [Watch and listen (13 s video)](docs/media/zomboid_helicopter.mp4): a populated village, then the helicopter drawing them in.
 
-By default (*Zomboid Spawning*), zombies don't appear around you as you go. **Every place already has its dead** when you first get near it, and they stay there.
+With **Spawning** set to *Zomboid*, zombies don't appear around you as you go. **Every place already has its dead** when you first get near it, and they stay there.
 
 - **Where they are depends on what's there.** Per chunk (16x16 blocks), on day 1, on average:
 
@@ -125,7 +155,7 @@ By default (*Zomboid Spawning*), zombies don't appear around you as you go. **Ev
 
 These are Project Zomboid's own population defaults: towns dense and the wilds sparse, a 1.0x start growing to 1.5x, and respawn every 72 hours into areas unseen for 16 hours at 10%.
 
-`/deadwake population` shows your region's numbers. To go back to the older spawner, which keeps a set number of zombies around you that grows at night (see *The time of day* below), turn off **Zomboid Spawning** in the settings or set `"spawnMode": "around_player"`.
+`/deadwake population` shows your region's numbers. Set **Spawning** to *Zomboid* in the settings (or `"spawnMode": "zomboid"`) for this; *Gradual* (`"gradual"`) is the default and *Around you* (`"around_player"`) the older spawner, which keeps a set number around you from day 1.
 
 ![A village on day 1](docs/screenshots/zomboid_village.png)
 
@@ -147,7 +177,15 @@ A bleeding player (or one badly hurt, below half health) leaves a trail of blood
 Zombies killed by a player sometimes drop what they had on them when they turned, fitting who they were: a nurse or surgeon bandages and disinfectant, a police officer or soldier arrows, a builder or mechanic iron nuggets, a farmer seeds and vegetables, a tourist gold nuggets. At most three things, and often nothing. A breacher always carries iron, and sometimes gold or a diamond.
 
 ### The day panel
-A small panel in the top-left corner shows the **day**, the **time** and a **threat meter** (*Calm*, *Uneasy*, *Danger*, *Deadly*). With Zomboid spawning it shows how many zombies are within 32 blocks of you (full at 16); with the older spawner, how many may be around you now compared with a full night. It pulses red while gunfire or other noise has stirred them up.
+A small panel in the top-left corner shows the **day**, the **time** and a **threat meter** (*Calm*, *Uneasy*, *Danger*, *Deadly*). What it measures depends on the spawning:
+
+- **Gradual (default):** how many zombies may be around you right now compared with that day's full night. It starts at *Calm* on day 1 and fills as the dead come back over the first days, and each evening as night falls.
+- **Zomboid:** how many zombies are actually within 32 blocks of you (full at 16).
+- **Around you:** like Gradual, but from full strength on day 1.
+
+It pulses red while gunfire or other noise has stirred them up. A horde night replaces it with a countdown of the horde.
+
+The panel draws on its own layer, so HUD mods that hide or redraw parts of the vanilla HUD (OneConfig, VanillaHUD, EvergreenHUD...) don't take it with them. It hides with F1 like the rest of the HUD.
 
 When a new day starts, a bell tolls and **DAY 7** draws together in the middle of the screen with the day's line underneath, then shrinks and flies into the panel. A day that starts a harder tier comes up in red. Both can be turned off in the settings.
 
@@ -168,14 +206,14 @@ The tier table gives the numbers on each tier's first day. **In between, everyth
 | 4 | 15–29 | 0.25 | 30 | 6 | 23 | 2–5 | 15% | 35%, 14–22 zombies |
 | 5 | 30+ | 0.27 | 34 | 7 | 30 | 3–6 | 20% | 50%, 16–25 zombies |
 
-"Max near you", group size and night hordes are for the older spawner; speed, health, damage and bites count in every mode.
+"Max near you" is the night limit: with gradual spawning it's reached once the dead are fully back (day 4), with the older spawner from day 1. Group size and night hordes are for the older spawner. Speed, health, damage and bites count in every mode.
 
 Speed is the zombie's speed stat: 0.21 is about 1.9 blocks a second and 0.27 about 3.2. You walk at 4.3 and sprint at 5.6.
 
 Zombies already out in the world keep up as the numbers change.
 
 ### The time of day
-(With the older *around the player* spawner.) The day is for gearing up; dusk is when it turns. The time of day sets **how many zombies may be around you**, as a share of that day's night limit, sliding smoothly between these marks:
+(With gradual and *around you* spawning; gradual scales it down over the first three days, see above.) The day is for gearing up; dusk is when it turns. The time of day sets **how many zombies may be around you**, as a share of that day's night limit, sliding smoothly between these marks:
 
 | Time | 06:00 | 09:00 | 12:00 | 15:00 | 18:00 | 21:00 | 00:00 | 03:00 |
 |---|---|---|---|---|---|---|---|---|
@@ -194,8 +232,8 @@ By day 30 it's 30 at night.
 - **Night is harder:** every zombie really moves 12% faster and hits 20% harder. It fades in from 18:00 to 21:00 and out from 06:00 to 09:00. Runners and sburgs follow the same fade: only 30% as common in full daylight.
 - **Morning thinning:** between 06:00 and 09:00, the night's stragglers drift off. Zombies 40+ blocks from everyone, that nobody can see and that aren't hunting anyone may leave; about 70% of them are gone by 09:00. Ones near you or after you stay.
 
-### Fair spawning (older spawner)
-- No zombies spawn within 32 blocks of world spawn on day 1 and 16 on day 2.
+### Fair spawning (gradual and around-you spawning)
+- No zombie ever appears within 40 blocks of the bunker. Without one, none spawn within 32 blocks of world spawn on day 1 and 16 on day 2.
 - Zombies spawn 20–56 blocks away, preferably behind you, in small spread-out groups.
 - They only spawn on natural ground (grass, dirt, sand, stone, snow and so on), never on your roof or floors. Out of the sky's view they need darkness, so lit tunnels and rooms stay clear.
 - Each player has a limit on nearby zombies (within 64 blocks), set by the day and the time of day (see above), and raised by noise.
@@ -237,6 +275,7 @@ Turn on **Voice Draws Zombies** in the settings and talking out loud makes noise
 - **Voice Threshold** sets how loud you have to be (raise it if a fan or your keyboard sets it off).
 - With no microphone, or no permission to use it, it switches itself off and tells you why.
 - A server can turn voices off for everyone with **Allow Voice**.
+- **With [Simple Voice Chat](https://modrinth.com/plugin/simple-voice-chat) installed**, Deadwake doesn't open your microphone at all: what you say over voice chat (by push-to-talk or voice activation) is what the dead hear, for every player. The server measures only how loud each packet is. Turn it off with `"voiceChatDrawsZombies": false`.
 
 ![The voice meter](docs/screenshots/voice_meter.png)
 
@@ -321,6 +360,11 @@ Medical supplies also turn up in village houses, temples, dungeons, mineshafts, 
 
 ## Compatibility
 
+Deadwake is built to sit in a modpack. These are tested together with it in the game tests (with their jars in `compat-mods/`, see *Building and testing*) or built against their code:
+
+- **Simple Voice Chat:** zombies hear what you say over voice chat; Deadwake's own microphone stands aside so it isn't opened twice. (Tested: its plugin loads and the voice checks pass with it installed.)
+- **Entity Model Features, Entity Texture Features and Fresh Animations** (or any EMF pack): living zombies keep their EMF looks and animations; a dying zombie is drawn with the plain model so its **ragdoll** shows (before 4.5 an EMF-animated zombie just stood there when killed, which is why gun kills seemed to skip the ragdoll). (Tested with Fresh Animations.)
+- **Gun mods** (TaCZ and others): their gunshots are recognised without knowing the mod, are very loud, and pull hordes in; their bullets leave bullet holes and don't take heads off.
 - **Mod Menu** (optional): adds the settings screen.
 - **Resource packs:** Deadwake's walker skins are a built-in pack you can turn off or replace (see "Walkers that were people").
 - **Timeless and Classics Zero (TaCZ)** (guns, optional): you start with a loaded pistol and spare rounds, and its gunshots are as loud as any other gun's.
@@ -346,7 +390,8 @@ The settings screen is frosted glass in the style of OneConfig: categories and s
 | `/deadwake status` | everyone | Shows your bleeding and infection state |
 | `/deadwake horde [size]` | op | Spawns a horde near you that hunts you |
 | `/deadwake wanderinghorde` | op | Starts a wandering horde somewhere around you |
-| `/deadwake summon <crawler\|runner\|sburg\|breacher>` | op | Summons one in front of you |
+| `/deadwake summon <crawler\|runner\|rotcap\|sburg\|breacher>` | op | Summons one in front of you |
+| `/deadwake bunker` | op | Builds an abandoned bunker here and makes it the world spawn (for older worlds) |
 | `/deadwake population` | everyone | Your region's dead: how many it started with, how many are left, how many are near you |
 | `/deadwake helicopter` | op | Sends the helicopter over you now |
 | `/deadwake airdrop` | op | Sends a cargo plane over you to drop a supply crate |
@@ -389,12 +434,18 @@ The automated tests create a world and check:
 - broken doors falling away from the horde and staying down
 - the smooth growth between tier days, the daily rhythm for day 1 and day 10, and the night boost fading in at dusk
 - morning thinning (only far, unseen, idle zombies) and wandering hordes that don't fade away and then break up
-- the starting pistol: nothing without TaCZ, and the gun and ammo built the way TaCZ reads them
+- the starting pistol: nothing without TaCZ, and the gun and ammo built the way TaCZ reads them, the spare rounds in one slot even when the ammo doesn't stack
+- gradual spawning: none on the first morning, then they arrive out of the way, up to the limit, more at night
+- the bunker: shattered glass, bunks, a ladder and iron door, the safe zone, intruders put back out, walls a breacher can't break
+- the rotcap: tougher and harder-biting, blind to a quiet player, found by a loud noise, bursting into spores
+- ragdolls from a shot 30 blocks away (like a gun)
 - gun sounds and bullets from any mod being recognised, heard 40 blocks away, and raising the limit
 - the day panel and the new day announcement, with screenshots
 - the walker skins: every variant worn by the zombie its ID picks, with weapon marks, blood, a lost arm and a severed head in its own skin
 
 To run the tests on a machine with no display, use Xvfb and set `DEADWAKE_HEADLESS_TEST=1` and `LIBGL_ALWAYS_SOFTWARE=1`.
+
+To try Deadwake with other mods, put their jars in a `compat-mods/` folder (it isn't committed): they load in the dev client and in the game tests. `DEADWAKE_TEST_PACK=/path/to/pack.zip` turns a resource pack on for the tests (for example Fresh Animations), and `DEADWAKE_TEST_ONLY="ragdoll"` runs only the checks whose names contain that text.
 
 ## Releases
 
