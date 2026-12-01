@@ -987,7 +987,7 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 			return onServer(s -> {
 				ServerLevel level = s.overworld();
 				var random = net.minecraft.util.RandomSource.create(42);
-				int[] counts = new int[4];
+				int[] counts = new int[io.github.trapnouz.deadwake.zombie.variant.ZombieKind.values().length];
 				for (int i = 0; i < 20000; i++) {
 					counts[io.github.trapnouz.deadwake.spawn.ZombieSpawner.pickKind(level, random, false).ordinal()]++;
 				}
@@ -999,13 +999,16 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 		int[] day4 = sample.apply(4L, true);
 		int[] day10 = sample.apply(10L, true);
 		int[] day10Noon = sample.apply(10L, false);
-		LOG.info("kinds per 20000 (walker, crawler, runner, sburg): day 1 night {}, day 1 noon {}, day 4 night {}, day 10 night {}, day 10 noon {}",
+		LOG.info("kinds per 20000 (walker, crawler, runner, sburg, breacher, rotcap): day 1 night {}, day 1 noon {}, day 4 night {}, day 10 night {}, day 10 noon {}",
 			java.util.Arrays.toString(day1), java.util.Arrays.toString(day1Noon), java.util.Arrays.toString(day4), java.util.Arrays.toString(day10),
 			java.util.Arrays.toString(day10Noon));
 		check(day1[1] > 1500 && day1[2] == 0 && day1[3] == 0, "day 1: walkers and crawlers only");
 		check(day4[2] > 0 && day4[3] == 0, "runners from day " + config.runner.startDay + ", no sburgs yet");
 		check(day10[3] > 0 && day10[3] < day10[2] && day10[2] < day10[0], "by day 10 sburgs appear, rarer than runners, rarer than walkers");
 		check(day10Noon[2] < day10[2] * 0.5 && day10Noon[3] < day10[3], "runners and sburgs mostly come out at night");
+		int rotcap = io.github.trapnouz.deadwake.zombie.variant.ZombieKind.ROTCAP.ordinal();
+		check(day1[rotcap] == 0 && day4[rotcap] > 0 && day10[rotcap] > day4[rotcap] && day10Noon[rotcap] < day10[rotcap] * 0.5,
+			"rotcaps from day 4, more as the days pass, mostly at night");
 
 		// Night makes every zombie quicker and stronger; dawn takes it back.
 		cmd("time set 6000");
