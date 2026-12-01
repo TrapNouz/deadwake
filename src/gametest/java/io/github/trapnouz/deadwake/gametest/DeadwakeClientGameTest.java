@@ -60,6 +60,27 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 		// A window losing focus would open the pause menu, which freezes the singleplayer server and
 		// with it every timer these checks wait on (this happens on busy CI machines).
 		context.runOnClient(mc -> mc.options.pauseOnLostFocus = false);
+		// Optionally a resource pack to test with (for example Fresh Animations, with Entity Model Features in compat-mods/).
+		String pack = System.getenv("DEADWAKE_TEST_PACK");
+		if (pack != null && !pack.isBlank()) {
+			context.runOnClient(mc -> {
+				java.nio.file.Path source = java.nio.file.Path.of(pack);
+				java.nio.file.Path target = mc.getResourcePackDirectory().resolve(source.getFileName());
+				try {
+					java.nio.file.Files.createDirectories(target.getParent());
+					java.nio.file.Files.copy(source, target, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+				} catch (java.io.IOException e) {
+					throw new java.io.UncheckedIOException(e);
+				}
+				mc.getResourcePackRepository().reload();
+				java.util.List<String> selected = new java.util.ArrayList<>(mc.getResourcePackRepository().getSelectedIds());
+				selected.add("file/" + source.getFileName());
+				mc.getResourcePackRepository().setSelected(selected);
+				mc.reloadResourcePacks();
+				LOG.info("test resource pack {}: selected {}", source.getFileName(), mc.getResourcePackRepository().getSelectedIds());
+			});
+			context.waitTicks(100);
+		}
 		try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
 			this.server = singleplayer.getServer();
 			singleplayer.getConnection().waitForChunksDownload();
@@ -97,6 +118,7 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 			run("zombie injuries: a killing blow to the head decapitates, arms can be cut off", this::testInjuries);
 			run("zombie death: the body topples, severed parts fly and land", this::testDeathPhysics);
 			run("ragdoll deaths: a body knocked off a ledge falls and lands on the floor below", this::testRagdollLedge);
+			run("ragdoll deaths: a zombie shot from afar (like a gun) goes down as a ragdoll", this::testRagdollFromAfar);
 			run("wounds show with timers, tooltips explain them, no baby zombies, health bars", this::testHudAndBars);
 			run("Mod Menu lists Deadwake and opens its settings, which save", this::testModMenu);
 			run("medical items are 3D and animate when used", this::testMedicalAnimations);
@@ -2853,6 +2875,36 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 		frames.accept("sburg", 60);
 		cmd("gamemode survival @a");
 		this.context.runOnClient(mc -> { if (mc.gui.hud.isHidden()) mc.gui.hud.toggle(); });
+	}
+
+	/** A gun kill: a bullet-like projectile (not an arrow) from 30 blocks away still leaves a ragdoll. */
+	private void testRagdollFromAfar() {
+		BlockPos top = stage(-90, 60, 20);
+		int x = top.getX();
+		int y = top.getY();
+		int z = top.getZ();
+		setPlayerPos(x + 0.5, y, z + 15.5);
+		int id = spawnFrozen(EntityTypes.ZOMBIE, x + 0.5, y, z - 14.5, 0.0F);
+		this.server.runOnServer(s -> {
+			ServerPlayer p = player(s);
+			Zombie zombie = (Zombie) p.level().getEntity(id);
+			p.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, zombie.position().add(0, 1.0, 0));
+		});
+		waitTicks(10);
+		this.server.runOnServer(s -> {
+			ServerPlayer p = player(s);
+			Zombie zombie = (Zombie) p.level().getEntity(id);
+			var bullet = new net.minecraft.world.entity.projectile.throwableitemprojectile.Snowball(p.level(), p, new ItemStack(Items.SNOWBALL));
+			net.minecraft.world.phys.Vec3 at = zombie.position().add(0, zombie.getBbHeight() * 0.85, 0.3);
+			bullet.setPos(at.x, at.y, at.z);
+			bullet.setDeltaMovement(0, 0, -6.0);
+			zombie.setInvulnerableTime(0);
+			zombie.hurtServer(p.level(), p.level().damageSources().thrown(bullet, p), 500.0F);
+		});
+		waitTicks(25);
+		boolean made = this.context.computeOnClient(mc -> io.github.trapnouz.deadwake.client.ragdoll.Ragdolls.get(id) != null);
+		LOG.info("ragdoll from a shot 30 blocks away: {}", made);
+		check(made, "a zombie shot from 30 blocks away should go down as a ragdoll");
 	}
 
 	private void testRagdollLedge() {

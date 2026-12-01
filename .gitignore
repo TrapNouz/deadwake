@@ -43,3 +43,6 @@ replay_*.log
 *.log
 logs/
 __pycache__/
+
+# local compatibility testing (see build.gradle)
+compat-mods/

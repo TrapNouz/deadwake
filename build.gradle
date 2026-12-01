@@ -47,6 +47,11 @@ dependencies {
 	compileOnly "com.terraformersmc:modmenu:${project.modmenu_version}"
 	// Present in the dev client and the game tests, to check the integration.
 	localRuntime "com.terraformersmc:modmenu:${project.modmenu_version}"
+	// Other mods to try Deadwake with locally (Entity Model Features, voice chat, gun mods...): put
+	// their jars in compat-mods/ (not committed) and they load in the dev client and the game tests.
+	if (file("compat-mods").isDirectory()) {
+		localRuntime fileTree("compat-mods") { include "*.jar" }
+	}
 }
 
 processResources {
