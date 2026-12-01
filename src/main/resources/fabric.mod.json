@@ -27,6 +27,9 @@
 		],
 		"modmenu": [
 			"io.github.trapnouz.deadwake.client.compat.ModMenuIntegration"
+		],
+		"voicechat": [
+			"io.github.trapnouz.deadwake.compat.VoiceChatCompat"
 		]
 	},
 	"mixins": [

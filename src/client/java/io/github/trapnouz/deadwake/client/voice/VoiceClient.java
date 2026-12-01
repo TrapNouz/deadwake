@@ -32,9 +32,12 @@ public final class VoiceClient {
 		HudElementRegistry.addLast(Deadwake.id("voice_meter"), VoiceClient::render);
 	}
 
+	private static final boolean VOICE_CHAT = net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("voicechat");
+
 	private static void tick(Minecraft mc) {
 		DeadwakeConfig config = DeadwakeConfig.get();
-		boolean wanted = config.voiceDrawsZombies && mc.player != null;
+		// With Simple Voice Chat installed, the server hears voices through it: the microphone stays its alone.
+		boolean wanted = config.voiceDrawsZombies && mc.player != null && !VOICE_CHAT;
 		if (wanted && !Microphone.running() && testLoudness < 0) {
 			if (!Microphone.start()) {
 				// No microphone: turn it off and say why, once.

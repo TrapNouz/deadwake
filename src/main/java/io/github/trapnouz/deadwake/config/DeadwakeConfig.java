@@ -246,6 +246,8 @@ public class DeadwakeConfig {
 	public double voiceThreshold = 0.25;
 	/** Server: whether players' voices may draw zombies at all. */
 	public boolean voiceAllowed = true;
+	/** Server: with Simple Voice Chat installed, what players say over voice chat draws zombies (instead of Deadwake's own microphone). */
+	public boolean voiceChatDrawsZombies = true;
 	/** Server: how far a voice just over the threshold carries, and a shout. */
 	public double voiceMinRadius = 4.0;
 	public double voiceMaxRadius = 24.0;

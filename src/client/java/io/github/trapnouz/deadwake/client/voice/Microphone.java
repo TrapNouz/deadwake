@@ -111,11 +111,7 @@ public final class Microphone {
 	 * desk mic) to -20 dB, and anything up to a shout at -6 dB scales from 0 to 1. Below it: -1.
 	 */
 	public static float loudness(float decibels, double threshold) {
-		float floor = (float) (-60.0 + 40.0 * threshold);
-		if (decibels < floor) {
-			return -1.0F;
-		}
-		return Math.min(1.0F, (decibels - floor) / Math.max(1.0F, -6.0F - floor));
+		return io.github.trapnouz.deadwake.voice.Voice.loudness(decibels, threshold);
 	}
 
 	static void log(String message) {

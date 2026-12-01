@@ -2355,8 +2355,28 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 		boolean stillOn = config.voiceDrawsZombies;
 		LOG.info("voice switched on with no microphone: listening {}, setting still on {}, reason: {}", running, stillOn,
 			io.github.trapnouz.deadwake.client.voice.Microphone.problem());
-		check(running || !stillOn, "with no microphone it turns itself off");
+		boolean voiceChat = net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("voicechat");
+		// With Simple Voice Chat installed, Deadwake leaves the microphone to it (and the server listens to voice chat).
+		check(voiceChat ? !running : (running || !stillOn), voiceChat ? "with voice chat installed, Deadwake doesn't open the microphone"
+			: "with no microphone it turns itself off");
+		// The loudness voice chat's audio is measured by: a quiet murmur doesn't count, a shout counts fully.
+		short[] murmur = new short[960];
+		short[] shoutPcm = new short[960];
+		for (int i = 0; i < 960; i++) {
+			double wave = Math.sin(i * 2 * Math.PI * 220 / 48000.0);
+			murmur[i] = (short) (wave * 120);
+			shoutPcm[i] = (short) (wave * 26000);
+		}
+		float murmurLoudness = io.github.trapnouz.deadwake.voice.Voice.loudness(io.github.trapnouz.deadwake.voice.Voice.decibels(murmur), config.voiceThreshold);
+		float loud = io.github.trapnouz.deadwake.voice.Voice.loudness(io.github.trapnouz.deadwake.voice.Voice.decibels(shoutPcm), config.voiceThreshold);
+		LOG.info("voice loudness: murmur {}, shout {}", murmurLoudness, loud);
+		check(murmurLoudness < 0 && loud > 0.9F, "a murmur doesn't count, a shout counts fully");
 		this.context.runOnClient(mc -> io.github.trapnouz.deadwake.client.voice.Microphone.stop());
+		if (voiceChat) {
+			// Deadwake's own microphone path is off with voice chat; the rest checks that path.
+			this.context.runOnClient(mc -> config.voiceDrawsZombies = false);
+			return;
+		}
 
 		// Talking (a loudness fed in place of the microphone): the client sends it and a zombie comes.
 		int listener = spawnIdle(top.offset(0, 0, 12));
