@@ -5,6 +5,11 @@ version; raising `version` in `gradle.properties` (with a new section below) sta
 
 Versions count 3.1, 3.2 … 3.10, then 4.0, 4.1 … 4.10, then 5.0. Versions before 3.1 used 0.x.y.
 
+## 4.4
+
+- **Fixed: the day panel could disappear with HUD mods.** Deadwake's day panel, condition panel and voice meter were drawn as part of the vanilla status-effects element, so HUD mods that hide or redraw vanilla parts (OneConfig / VanillaHUD and the like) took them away too. They now draw on their own layer, whatever happens to the vanilla HUD (they still hide with F1).
+- **Fixed: a warning in the log after dying** ("Received attachment change for unknown target ... deadwake:hud"): the server no longer sends HUD updates to a player on the death screen.
+
 ## 4.3
 
 - **Ragdoll deaths.** Dead zombies go down as physics bodies: they collapse away from the killing blow, arms and head flopping loose, necks and hips bending only as far as real ones, and land on whatever is there: over a ledge, down a step, against a wall. Setting: Ragdoll Deaths.
