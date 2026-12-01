@@ -55,6 +55,11 @@ public record HudState(int tier, int limit, float pressure, float alarm, int hor
 		double nightLimit = Math.max(1.0, Threat.nightLimit(day));
 		int tier = DayTracker.getTierIndex((long) Math.floor(day));
 		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+			if (!player.isAlive() || player.isRemoved()) {
+				// Dead (on the death screen) or gone: its client no longer has this player to attach it to.
+				// The respawned player gets its HUD on the next update.
+				continue;
+			}
 			int limit;
 			float pressure;
 			if (io.github.trapnouz.deadwake.spawn.Population.enabled()) {
