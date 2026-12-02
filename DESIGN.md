@@ -225,6 +225,10 @@ The gradual ramp is now 0 for `gradualGraceHours` (1), then `gradualStartShare +
 
 The HUD art (`tools/generate_hud_art.py`) is painted at twice the GUI density: the day panel as one image with a 4-pixel margin for its tape and drips, a 32-pixel steel plate drawn by `HudArt.plate` as fixed corners and rim with a tiled middle, a duct tape strip, a 9-pixel skull, and a white vignette of edge grime, splatters and corner drips. `VignetteHud` draws the vignette after vanilla's misc overlays (under the hotbar), tinted blood red below 40% health with a double-beat pulse and a flash on hurt, and green by infection stage.
 
+## 19. The bunker hatch (4.9)
+
+New bunkers end their shaft under a spruce trapdoor (facing south, top half, like the ladder) in a 3 by 3 gray concrete collar one block above the hatch level; an open trapdoor directly over a ladder with the same facing is climbable in vanilla, so no redstone is involved. `levelGround` flattens the ground out to a block past the wall (filling hollows with dirt and clearing humps), the yard floor is gravel, coarse dirt and cobblestone, and a ring of cobblestone and mossy cobblestone wall three blocks out (two high at the corners, lanterns on the north ones) has a spruce fence gate in the south side; wall and gate states are recomputed from their neighbours after placing. `stepsDown` walks south from the gate and places stone brick stairs wherever the ground falls more than a block. `Site.yard()` replaces the entrance room box for ejection (it also covers a 4.8 entrance room), and `Site.shell()` grows to cover the yard so breachers can't break the wall.
+
 ## 7. Build order
 
 | Phase | Deliverable | Status |
