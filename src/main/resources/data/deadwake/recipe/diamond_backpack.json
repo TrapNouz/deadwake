@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:crafting_transmute",
+  "category": "equipment",
+  "input": "deadwake:gold_backpack",
+  "material": "minecraft:diamond",
+  "material_count": 6,
+  "result": "deadwake:diamond_backpack"
+}

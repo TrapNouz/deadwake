@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:crafting_transmute",
+  "category": "equipment",
+  "input": "deadwake:leather_backpack",
+  "material": "minecraft:iron_ingot",
+  "material_count": 8,
+  "result": "deadwake:iron_backpack"
+}

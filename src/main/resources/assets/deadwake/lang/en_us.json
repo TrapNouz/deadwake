@@ -295,5 +295,15 @@
   "config.deadwake.firstNightHorde": "First Night Horde",
   "config.deadwake.firstNightHorde.tooltip": "At dusk on day 1, a horde of 6 to 9 roams somewhere 60 to 110 blocks from you. It doesn't know where you are; noise or getting too close brings it to you.",
   "config.deadwake.realistic": "Realistic",
-  "config.deadwake.realistic.tooltip": "Only the dead that could plausibly exist: walkers, crawlers and freshly turned runners. No sburgs, rotcaps or breachers."
+  "config.deadwake.realistic.tooltip": "Only the dead that could plausibly exist: walkers, crawlers and freshly turned runners. No sburgs, rotcaps or breachers.",
+  "item.deadwake.leather_backpack": "Leather Backpack",
+  "item.deadwake.iron_backpack": "Iron Backpack",
+  "item.deadwake.gold_backpack": "Gold Backpack",
+  "item.deadwake.diamond_backpack": "Diamond Backpack",
+  "item.deadwake.netherite_backpack": "Netherite Backpack",
+  "item.deadwake.backpack.slots": "%s of %s slots used",
+  "item.deadwake.backpack.wear": "Right-click to wear it, or put it in the back slot",
+  "item.deadwake.backpack.open": "Press %s to open it while you wear it",
+  "key.deadwake.backpack": "Open Backpack",
+  "message.deadwake.backpack.none": "You're not wearing a backpack"
 }

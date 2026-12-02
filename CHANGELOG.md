@@ -5,6 +5,10 @@ version; raising `version` in `gradle.properties` (with a new section below) sta
 
 Versions count 3.1, 3.2 … 3.10, then 4.0, 4.1 … 4.10, then 5.0. Versions before 3.1 used 0.x.y.
 
+## 4.7
+
+- **Backpacks.** A survivor's rucksack worn in a new back slot (beside the offhand slot; right of the armour in creative) and opened with B, from the world or your inventory. Five tiers: leather (18 slots), iron (27), gold (36), diamond (45) and netherite (54), each made from the one before at a crafting table (8 iron, 8 gold, 6 diamonds) or, for netherite, the smithing table, with everything inside kept. It shows on your back, bigger for each tier, with a bedroll, zip pocket and canteen; it's dropped full when you die, and spills its contents if burnt (netherite doesn't burn). Airdrop crates sometimes hold one.
+
 ## 4.6
 
 - **Day 1 is dangerous again, but survivable.** After a quiet first hour, the dead start at a third of their full strength (about 3 arriving an hour on the first morning, up to 7 around you on the first night) and reach full strength by the third morning (was: almost nobody on day 1, full strength on day 4). Setting: Day 1 Strength.
