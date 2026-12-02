@@ -82,19 +82,20 @@ public final class VoiceClient {
 		if (!DeadwakeConfig.get().voiceDrawsZombies || mc.gui.hud.isHidden() || (!Microphone.running() && testLoudness < 0)) {
 			return;
 		}
-		int x = 8;
-		int y = 36;
-		g.fill(x, y, x + 54, y + 9, 0x99101418);
+		// A little steel plate under the day panel.
+		int x = io.github.trapnouz.deadwake.client.DayHud.X;
+		int y = io.github.trapnouz.deadwake.client.DayHud.Y + io.github.trapnouz.deadwake.client.DayHud.H + 5;
+		io.github.trapnouz.deadwake.client.HudArt.plate(g, x, y, 60, 13);
 		// The microphone: a capsule on a stand.
-		g.fill(x + 3, y + 1, x + 6, y + 6, 0xFFD8DCE2);
-		g.fill(x + 2, y + 5, x + 7, y + 6, 0xFFD8DCE2);
-		g.fill(x + 4, y + 6, x + 5, y + 8, 0xFFD8DCE2);
+		g.fill(x + 6, y + 3, x + 9, y + 8, 0xFFE8DCC6);
+		g.fill(x + 5, y + 7, x + 10, y + 8, 0xFFE8DCC6);
+		g.fill(x + 7, y + 8, x + 8, y + 10, 0xFFE8DCC6);
 		float level = Math.max(0, shown);
 		int w = (int) (40 * level);
 		int color = shown < 0 ? 0xFF606870 : level < 0.4F ? 0xFF6CC04A : level < 0.75F ? 0xFFE0B040 : 0xFFE04838;
-		g.fill(x + 10, y + 3, x + 50, y + 6, 0xFF2A2F36);
+		g.fill(x + 13, y + 5, x + 53, y + 8, 0xFF120E0C);
 		if (shown >= 0) {
-			g.fill(x + 10, y + 3, x + 10 + Math.max(1, w), y + 6, color);
+			g.fill(x + 13, y + 5, x + 13 + Math.max(1, w), y + 8, color);
 		}
 	}
 }

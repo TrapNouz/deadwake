@@ -225,6 +225,7 @@ public class DeadwakeConfigScreen extends Screen {
 		Category display = category("display", 5);
 		display.add(toggle("dayHud", () -> c.dayHud, v -> c.dayHud = v, d.dayHud).clientOnly());
 		display.add(toggle("newDayAnimation", () -> c.newDayAnimation, v -> c.newDayAnimation = v, d.newDayAnimation).clientOnly());
+		display.add(toggle("bloodVignette", () -> c.bloodVignette, v -> c.bloodVignette = v, d.bloodVignette).clientOnly());
 		display.add(toggle("healthBars", () -> c.healthBars, v -> c.healthBars = v, d.healthBars).clientOnly());
 		display.add(toggle("healthBarsOnHurtAnimalsOnly", () -> c.healthBarsOnHurtAnimalsOnly, v -> c.healthBarsOnHurtAnimalsOnly = v, d.healthBarsOnHurtAnimalsOnly).clientOnly());
 		display.add(slider("healthBarRange", 8, 64, 1, () -> c.healthBarRange, v -> c.healthBarRange = v, d.healthBarRange, DeadwakeConfigScreen::blocks).clientOnly());

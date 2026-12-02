@@ -212,6 +212,8 @@
   "config.deadwake.dayHud.tooltip": "A small panel in the corner with the day, the time and how dangerous it is right now.",
   "config.deadwake.newDayAnimation": "New Day Announcement",
   "config.deadwake.newDayAnimation.tooltip": "Each new day is announced in the middle of the screen, then flies into the corner panel.",
+  "config.deadwake.bloodVignette": "Blood at the Edges",
+  "config.deadwake.bloodVignette.tooltip": "Blood creeps in from the edges of the screen when you're badly hurt, beating with your pulse, and turns a sickly green as the infection takes hold.",
   "entity.deadwake.breacher": "Breacher",
   "subtitles.deadwake.entity.breacher.ambient": "Breacher breathes",
   "subtitles.deadwake.entity.breacher.roar": "Breacher roars",

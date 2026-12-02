@@ -35,6 +35,7 @@ import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.LadderBlock;
 import net.minecraft.world.level.block.LanternBlock;
+import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
@@ -104,9 +105,15 @@ public final class Bunker {
 			return new AABB(this.hatch.getX(), this.center.getY(), this.hatch.getZ(), this.hatch.getX() + 1, this.hatch.getY() + 3, this.hatch.getZ() + 1);
 		}
 
-		/** Inside: the room, or the shaft and hatch house (two boxes, not the ground between them). */
+		/** The entrance room at the top of the ladder, inside its walls. */
+		public AABB entrance() {
+			return new AABB(this.hatch.getX() - 1, this.hatch.getY(), this.hatch.getZ(), this.hatch.getX() + 2, this.hatch.getY() + 3,
+				this.hatch.getZ() + ENTRANCE_DEPTH);
+		}
+
+		/** Inside: the room, the shaft or the entrance (separate boxes, not the ground between them). */
 		public boolean inside(double x, double y, double z) {
-			return this.room().contains(x, y, z) || this.shaft().contains(x, y, z);
+			return this.room().contains(x, y, z) || this.shaft().contains(x, y, z) || this.entrance().contains(x, y, z);
 		}
 
 		boolean contains(BlockPos pos) {
@@ -127,6 +134,8 @@ public final class Bunker {
 	/** Half the room's width: it is 9 by 9 inside, 3 high. */
 	static final int HALF = 4;
 	static final int HEIGHT = 3;
+	/** The entrance room's walls run from the ladder's north wall to the door, this many blocks south of the ladder. */
+	static final int ENTRANCE_DEPTH = 3;
 	/** How deep the floor is under the ground. */
 	static final int DEPTH = 10;
 	/** A new world is one that has run less than this (ticks) when the server starts. */
@@ -139,7 +148,11 @@ public final class Bunker {
 		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.BUILDING_BLOCKS).register(output -> output.accept(SHATTERED_GLASS_ITEM));
 		ServerLifecycleEvents.SERVER_STARTED.register(server -> {
 			ServerLevel level = server.overworld();
-			if (DeadwakeConfig.get().bunkerSpawn && site(level) == null && level.getGameTime() < NEW_WORLD_TICKS) {
+			Site existing = site(level);
+			if (existing != null) {
+				repairOldEntrance(level, existing);
+			}
+			if (DeadwakeConfig.get().bunkerSpawn && existing == null && level.getGameTime() < NEW_WORLD_TICKS) {
 				Site site = build(level, level.getRespawnData().pos());
 				if (site != null) {
 					level.setRespawnData(LevelData.RespawnData.of(Level.OVERWORLD, site.spawn(), 180.0F, 0.0F));
@@ -207,7 +220,7 @@ public final class Bunker {
 			return;
 		}
 		List<Mob> intruders = new java.util.ArrayList<>();
-		for (AABB box : List.of(site.room(), site.shaft())) {
+		for (AABB box : List.of(site.room(), site.shaft(), site.entrance())) {
 			intruders.addAll(level.getEntitiesOfClass(Mob.class, box.inflate(0.3), mob -> mob instanceof Enemy && mob.isAlive() && !intruders.contains(mob)));
 		}
 		BlockPos out = site.outside();
@@ -304,7 +317,7 @@ public final class Bunker {
 		RandomSource random = RandomSource.create(hatch.asLong());
 		for (int y = c.getY(); y <= hatch.getY(); y++) {
 			BlockPos cell = new BlockPos(hatch.getX(), y, hatch.getZ());
-			if (y > c.getY() + HEIGHT - 1) {
+			if (y > c.getY() + HEIGHT - 1 && y < hatch.getY()) {
 				// Above the room, the shaft is lined with brick all round.
 				for (int dx = -1; dx <= 1; dx++) {
 					for (int dz = -1; dz <= 1; dz++) {
@@ -318,40 +331,80 @@ public final class Bunker {
 		}
 	}
 
+	/**
+	 * The entrance: a small concrete room over the shaft, 3 by 3 inside. The ladder comes up against
+	 * its north wall; the iron door is in the south wall, with a button beside it on each side, both on
+	 * the wall block next to the door (so pressing either powers the door, the way vanilla doors work).
+	 */
 	private static void hatchHouse(ServerLevel level, BlockPos hatch) {
 		RandomSource random = RandomSource.create(hatch.asLong() * 31);
-		for (int dx = -1; dx <= 1; dx++) {
-			for (int dz = -1; dz <= 1; dz++) {
+		for (int dx = -2; dx <= 2; dx++) {
+			for (int dz = -1; dz <= ENTRANCE_DEPTH; dz++) {
 				BlockPos column = hatch.offset(dx, 0, dz);
-				if (dx != 0 || dz != 0) {
-					set(level, column.below(), Blocks.STONE_BRICKS.defaultBlockState());
-					for (int y = 0; y <= 2; y++) {
-						set(level, column.above(y), Blocks.CONCRETE.gray().defaultBlockState());
-					}
-				} else {
-					set(level, column.above(1), Blocks.AIR.defaultBlockState());
-					set(level, column.above(2), Blocks.AIR.defaultBlockState());
+				boolean wall = Math.abs(dx) == 2 || dz == -1 || dz == ENTRANCE_DEPTH;
+				boolean shaft = dx == 0 && dz == 0;
+				if (!shaft) {
+					set(level, column.below(), random.nextFloat() < 0.75F ? Blocks.STONE_BRICKS.defaultBlockState()
+						: Blocks.CRACKED_STONE_BRICKS.defaultBlockState());
+				}
+				for (int y = shaft ? 2 : 0; y <= 2; y++) {
+					set(level, column.above(y), wall ? Blocks.CONCRETE.gray().defaultBlockState() : Blocks.AIR.defaultBlockState());
 				}
 				set(level, column.above(3), random.nextFloat() < 0.8F ? Blocks.SMOOTH_STONE_SLAB.defaultBlockState()
 					: Blocks.COBBLESTONE_SLAB.defaultBlockState());
 			}
 		}
-		// The iron door on the south side, with a button inside and one outside.
-		BlockPos door = hatch.south();
-		BlockState lower = Blocks.IRON_DOOR.defaultBlockState().setValue(DoorBlock.FACING, Direction.NORTH).setValue(DoorBlock.HALF, DoubleBlockHalf.LOWER);
+		// The ladder reaches a block above the floor, so you climb out and step off onto it.
+		BlockState ladder = Blocks.LADDER.defaultBlockState().setValue(LadderBlock.FACING, Direction.SOUTH);
+		set(level, hatch, ladder);
+		set(level, hatch.above(), ladder);
+		set(level, hatch.offset(1, 2, 1), Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true));
+
+		// The door, and its buttons inside and out on the wall block east of it.
+		BlockPos door = hatch.south(ENTRANCE_DEPTH);
+		BlockState lower = Blocks.IRON_DOOR.defaultBlockState().setValue(DoorBlock.FACING, Direction.SOUTH).setValue(DoorBlock.HALF, DoubleBlockHalf.LOWER);
 		set(level, door, lower);
 		set(level, door.above(), lower.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER));
+		BlockPos plate = door.east().above();
 		BlockState button = Blocks.STONE_BUTTON.defaultBlockState().setValue(ButtonBlock.FACE, AttachFace.WALL);
-		set(level, hatch.above(2), button.setValue(ButtonBlock.FACING, Direction.EAST));
-		set(level, door.east().south().above(), button.setValue(ButtonBlock.FACING, Direction.SOUTH));
-		// Clear the way out.
+		set(level, plate.north(), button.setValue(ButtonBlock.FACING, Direction.NORTH));
+		set(level, plate.south(), button.setValue(ButtonBlock.FACING, Direction.SOUTH));
+
+		// Clear the way out, and if the ground outside is lower than the door, a landing and steps down to it.
 		for (int z = 1; z <= 3; z++) {
 			for (int y = 0; y <= 1; y++) {
 				BlockPos out = door.south(z).above(y);
-				if (!level.getBlockState(out).isAir()) {
+				if (!level.getBlockState(out).isAir() && !out.equals(plate.south())) {
 					set(level, out, Blocks.AIR.defaultBlockState());
 				}
 			}
+		}
+		BlockPos landing = door.south().below();
+		if (level.getBlockState(landing).canBeReplaced()) {
+			set(level, landing, Blocks.STONE_BRICKS.defaultBlockState());
+			BlockState step = Blocks.STONE_BRICK_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.NORTH);
+			for (int k = 1; k <= 16; k++) {
+				BlockPos pos = landing.offset(0, -k, k);
+				if (!level.getBlockState(pos).canBeReplaced()) {
+					break;
+				}
+				set(level, pos, step);
+				set(level, pos.above(), Blocks.AIR.defaultBlockState());
+				set(level, pos.above(2), Blocks.AIR.defaultBlockState());
+			}
+		}
+	}
+
+	/**
+	 * Bunkers built before 4.8 had a one-block hatch house whose inside button wasn't wired to the
+	 * door, so you couldn't get out. Put a button right beside the door on the inside.
+	 */
+	public static void repairOldEntrance(ServerLevel level, Site site) {
+		BlockPos door = site.hatch().south();
+		BlockPos spot = site.hatch().above();
+		if (level.getBlockState(door).is(Blocks.IRON_DOOR) && level.getBlockState(spot).isAir() && level.getBlockState(spot.west()).isSolid()) {
+			set(level, spot, Blocks.STONE_BUTTON.defaultBlockState().setValue(ButtonBlock.FACE, AttachFace.WALL).setValue(ButtonBlock.FACING, Direction.EAST));
+			Deadwake.LOGGER.info("Repaired the bunker's door at {}: added a button inside", door);
 		}
 	}
 

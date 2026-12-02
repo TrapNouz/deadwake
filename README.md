@@ -17,6 +17,17 @@ What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Features
 
+### At a glance
+- **You start in an abandoned bunker** with a working iron door, a safe zone nothing gets into ([more](#you-start-in-an-abandoned-bunker)).
+- **The dead come back hour by hour:** dangerous from day 1, a horde on the first night, harder every day ([more](#the-dead-come-back-hour-by-hour-default-spawning)).
+- **Six kinds of infected:** walkers that were people, crawlers, runners, the blind rotcap, the bile-spitting sburg and the wall-breaking breacher ([more](#infected-kinds)).
+- **Wounds and infection:** scratches, lacerations and bites, bleeding, fever, and a bite that kills you three days later unless you treat it ([more](#wounds-and-infection)).
+- **Noise matters:** gunshots, sprinting, breaking blocks and even your voice draw them in ([more](#noise)).
+- **Backpacks** worn in their own slot, from leather to netherite ([more](#backpacks)).
+- **Events:** wandering hordes, airdrops, the helicopter ([more](#wandering-hordes)).
+- **A survivor's HUD:** a battered steel day panel with a threat meter, a wounds panel, and blood at the edges of your view when you're close to dying ([more](#the-hud)).
+- **Gore and physics:** ragdoll deaths, severed heads and arms, weapon-shaped wounds ([more](#zombies-show-their-wounds)).
+
 ### Zombies
 - **Slow vanilla zombies.** Day 1 zombies have 0.21 speed, about 1.9 blocks a second (vanilla zombies are 0.23, about 2.3). You walk at 4.3, so you can get away, but they keep coming. By day 30 they reach 0.27, about 3.2 blocks a second.
 - **No burning in daylight.** Day is still dangerous; it's just the best time to scavenge. You can turn burning back on in the config.
@@ -101,14 +112,18 @@ Speeds are real movement speed compared with the day's walker (a runner on day 1
 ![Both arms cut off, badly hurt](docs/screenshots/zombie_armless.png)
 
 ### You start in an abandoned bunker
-A new world starts you in an **abandoned bunker** under the ground near spawn: a concrete room left in a hurry. One light has come down and its **glass lies shattered across the floor** (it crunches underfoot), there are cobwebs in the corners, two bunks, a supply chest and a barrel (food, torches, planks, a bandage or two, maybe a stone axe), a crafting table and a furnace. A ladder climbs to a small hatch house on the surface with an **iron door** and a button on each side.
+A new world starts you in an **abandoned bunker** under the ground near spawn: a concrete room left in a hurry. One light has come down and its **glass lies shattered across the floor** (it crunches underfoot), there are cobwebs in the corners, two bunks, a supply chest and a barrel (food, torches, planks, a bandage or two, maybe a stone axe), a crafting table and a furnace.
 
-- **It's a safe zone.** No zombie appears within 40 blocks of it, and anything hostile that gets inside is put back out by the hatch. Not even a breacher can break its walls.
+**Getting out:** the ladder climbs into a small concrete **entrance room** on the surface, lit by a lantern. Press the **button beside the iron door** to open it; it closes behind you on its own. Outside, the button next to the door lets you back in. If the ground outside is lower than the door, stone steps lead down to it.
+
+- **It's a safe zone.** No zombie appears within 40 blocks of it, and anything hostile that gets inside (the room, the ladder or the entrance) is put back out. Not even a breacher can break its walls.
 - **You come back to it** when you die without a bed or respawn anchor of your own. Sleep in one of its bunks to make it your spawn properly.
+- **Bunkers from before 4.8** had a button inside that wasn't wired to the door, so you couldn't get out. Load the world with 4.8 and a working button appears right beside the door, inside.
 - Worlds made before 4.5 (or with *Start in a Bunker* off) don't get one; an op can build one with `/deadwake bunker` (it becomes the world spawn).
 
 ![Inside the bunker](docs/screenshots/bunker_inside.png)
-![The hatch](docs/screenshots/bunker_hatch.png)
+![The entrance room at the top of the ladder](docs/screenshots/bunker_entrance.png)
+![The entrance from outside](docs/screenshots/bunker_hatch.png)
 
 ### The dead come back hour by hour (default spawning)
 You get **one quiet hour** at the start (50 real seconds) to look round the bunker. Then the dead come, a few at a time, each one out of sight (behind you, 24 to 64 blocks away) and never inside the bunker's safe zone. **Day 1 is already dangerous:** they start at a third of their full strength and climb to full strength by the third morning, then keep rising with the days. At night roughly twice as many come.
@@ -180,24 +195,29 @@ A bleeding player (or one badly hurt, below half health) leaves a trail of blood
 ### What they carried
 Zombies killed by a player sometimes drop what they had on them when they turned, fitting who they were: a nurse or surgeon bandages and disinfectant, a police officer or soldier arrows, a builder or mechanic iron nuggets, a farmer seeds and vegetables, a tourist gold nuggets. At most three things, and often nothing. A breacher always carries iron, and sometimes gold or a diamond.
 
-### The day panel
-A small panel in the top-left corner shows the **day**, the **time** and a **threat meter** (*Calm*, *Uneasy*, *Danger*, *Deadly*). What it measures depends on the spawning:
+### The HUD
+Everything Deadwake shows you looks scavenged: battered steel plates, rusting and scratched, screwed on at the corners, held with duct tape and smeared with dried blood.
+
+**The day panel** (top left) shows the **day** (*DAY 6*), the **time** and a **threat meter**: a row of ten warning lights and a word, *CALM*, *UNEASY*, *DANGER* or *DEADLY*. When it's deadly out there, or a horde is coming for you, the sun or moon turns into a **skull**. What the meter measures depends on the spawning:
 
 - **Gradual (default):** how many zombies may be around you right now compared with that day's full night. It starts low on day 1 and fills as the dead come back over the first two days, and each evening as night falls.
 - **Zomboid:** how many zombies are actually within 32 blocks of you (full at 16).
 - **Around you:** like Gradual, but from full strength on day 1.
 
-It pulses red while gunfire or other noise has stirred them up. A horde night replaces it with a countdown of the horde.
+The lights pulse while gunfire or other noise has stirred them up, and the last one burns red when noise has pushed it past a normal night. A horde night replaces the word with a countdown of the horde.
 
-The panel draws on its own layer, so HUD mods that hide or redraw parts of the vanilla HUD (OneConfig, VanillaHUD, EvergreenHUD...) don't take it with them. It hides with F1 like the rest of the HUD.
+**A new day** is announced: a bell tolls and **DAY 7** sputters on in the middle of the screen like a failing light, over a stroke of blood, with how many nights you've survived and the day's line under it; then it shrinks and flies into the panel. A day that starts a harder tier comes up in red.
 
-When a new day starts, a bell tolls and **DAY 7** draws together in the middle of the screen with the day's line underneath, then shrinks and flies into the panel. A day that starts a harder tier comes up in red. Both can be turned off in the settings.
+**The wounds panel** (left) lists what's wrong with you, with countdowns and what to do (see *Wounds and infection*).
 
-[Watch it (11 s video)](docs/media/day_panel.mp4).
+**Blood at the edges:** when you're down to your last few hearts, blood creeps in from the edges of the screen, beating with your pulse, and a hit makes it flash. As an infection takes hold the edges turn a sickly green, stronger with each stage.
 
-![The panel in the morning](docs/screenshots/hud_day_morning.png)
-![At night](docs/screenshots/hud_day_night.png)
+All of it draws on its own layer, so HUD mods that hide or redraw parts of the vanilla HUD (OneConfig, VanillaHUD, EvergreenHUD...) don't take it with them, and it hides with F1 like the rest of the HUD. Settings: **Day Panel**, **New Day Announcement** and **Blood at the Edges**.
+
+![The panel at night, deadly](docs/screenshots/hud_day_night.png)
 ![A new day](docs/screenshots/hud_new_day.png)
+![The wounds panel](docs/screenshots/hud_conditions.png)
+![Close to dying](docs/screenshots/hud_blood.png)
 
 ### Difficulty that rises by day
 The tier table gives the numbers on each tier's first day. **In between, everything grows smoothly**, a little every in-game hour: day 6 is halfway between day 4 and day 8, not stuck at day 4's numbers. (Turn off *Gradual Days* for the old steps.)
@@ -238,7 +258,7 @@ By day 30 it's 30 at night.
 
 ### Fair spawning (gradual and around-you spawning)
 - No zombie ever appears within 40 blocks of the bunker. Without one, none spawn within 32 blocks of world spawn on day 1 and 16 on day 2.
-- Zombies spawn 20–56 blocks away, preferably behind you, in small spread-out groups.
+- Zombies spawn 24–64 blocks away with gradual spawning (20–56 with *around you*), preferably behind you, in small spread-out groups.
 - They only spawn on natural ground (grass, dirt, sand, stone, snow and so on), never on your roof or floors. Out of the sky's view they need darkness, so lit tunnels and rooms stay clear.
 - Each player has a limit on nearby zombies (within 64 blocks), set by the day and the time of day (see above), and raised by noise.
 - Husks spawn in deserts. Vanilla zombie spawning is replaced by this spawner.
@@ -466,11 +486,12 @@ The automated tests create a world and check:
 - morning thinning (only far, unseen, idle zombies) and wandering hordes that don't fade away and then break up
 - the starting pistol: nothing without TaCZ, and the gun and ammo built the way TaCZ reads them, the spare rounds in one slot even when the ammo doesn't stack
 - gradual spawning: a quiet first hour, then they arrive out of the way, up to the limit, more at night; the first night's horde; Realistic leaves out the monster kinds
-- the bunker: shattered glass, bunks, a ladder and iron door, the safe zone, intruders put back out, walls a breacher can't break
+- the bunker: shattered glass, bunks, a ladder up to the entrance room, the iron door opening from the button inside and the one outside and closing again, an old bunker's door repaired, the safe zone, intruders put back out, walls a breacher can't break
+- backpacks: every recipe, each upgrade keeping the contents, wearing one by right-click and shift-click, opening it with the key, nothing but ordinary items going in, the back slot in the survival and creative inventories, and dropping it full on death, with screenshots of every tier
 - the rotcap: tougher and harder-biting, blind to a quiet player, found by a loud noise, bursting into spores
 - ragdolls from a shot 30 blocks away (like a gun)
 - gun sounds and bullets from any mod being recognised, heard 40 blocks away, and raising the limit
-- the day panel and the new day announcement, with screenshots
+- the day panel, the new day announcement and the blood at the screen's edges, with screenshots
 - the walker skins: every variant worn by the zombie its ID picks, with weapon marks, blood, a lost arm and a severed head in its own skin
 
 To run the tests on a machine with no display, use Xvfb and set `DEADWAKE_HEADLESS_TEST=1` and `LIBGL_ALWAYS_SOFTWARE=1`.
