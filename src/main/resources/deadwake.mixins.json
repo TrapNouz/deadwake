@@ -2,7 +2,8 @@
 	"required": true,
 	"package": "io.github.trapnouz.deadwake.mixin",
 	"compatibilityLevel": "JAVA_25",
-	"mixins": ["FoodDataMixin", "LivingEntityMixin", "MobMixin", "ServerLevelSoundMixin", "ServerPlayerMixin", "ZombieMixin"],
+	"mixins": ["FoodDataMixin", "LivingEntityMixin", "MobMixin", "ServerLevelSoundMixin", "ServerPlayerMixin", "ZombieMixin",
+		"AbstractContainerMenuAccessor", "InventoryMenuMixin", "PlayerMixin", "CreativeSlotMixin"],
 	"injectors": {
 		"defaultRequire": 1
 	},

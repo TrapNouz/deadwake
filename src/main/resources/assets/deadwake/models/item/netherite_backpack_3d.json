@@ -1,0 +1,6 @@
+{
+  "parent": "deadwake:item/backpack_3d",
+  "textures": {
+    "pack": "deadwake:item/backpack/netherite"
+  }
+}

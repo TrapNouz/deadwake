@@ -124,6 +124,7 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 			run("gradual spawning: none at first, then they arrive hour by hour, more at night", this::testGradualSpawning);
 			run("the rotcap: blind, hunts by sound, bites hard, bursts into spores", this::testRotcap);
 			run("the abandoned bunker: shattered glass, bunks, ladder and door, a safe zone nothing gets into", this::testBunker);
+			run("backpacks: worn in the back slot, opened with a key, upgraded to netherite with their contents", this::testBackpacks);
 			run("ragdoll deaths: a zombie shot from afar (like a gun) goes down as a ragdoll", this::testRagdollFromAfar);
 			run("wounds show with timers, tooltips explain them, no baby zombies, health bars", this::testHudAndBars);
 			run("Mod Menu lists Deadwake and opens its settings, which save", this::testModMenu);
@@ -252,6 +253,7 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 			p.setHealth(p.getMaxHealth());
 			p.getFoodData().setFoodLevel(20);
 			p.getInventory().clearContent();
+			io.github.trapnouz.deadwake.backpack.Backpacks.setWorn(p, ItemStack.EMPTY);
 			ServerLevel level = p.level();
 			for (Zombie z : level.getEntitiesOfClass(Zombie.class, p.getBoundingBox().inflate(256))) {
 				z.discard();
@@ -2979,6 +2981,295 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 			io.github.trapnouz.deadwake.infection.InfectionManager.cure(player(s));
 		});
 		cmd("kill @e[type=deadwake:rotcap]");
+	}
+
+	@SuppressWarnings("unchecked")
+	private void testBackpacks() {
+		// Every tier can be made, each from the one before.
+		for (String id : List.of("leather_backpack", "iron_backpack", "gold_backpack", "diamond_backpack", "netherite_backpack_smithing")) {
+			boolean present = onServer(s -> s.getRecipeManager()
+				.byKey(ResourceKey.create(Registries.RECIPE, Identifier.fromNamespaceAndPath("deadwake", id))).isPresent());
+			check(present, "missing recipe deadwake:" + id);
+		}
+		// Upgrading keeps what's inside: leather -> iron (8 ingots) -> gold -> diamond, then netherite at the smithing table.
+		String[] upgraded = onServer(s -> {
+			ItemStack pack = new ItemStack(ModItems.LEATHER_BACKPACK);
+			pack.set(net.minecraft.core.component.DataComponents.CONTAINER, net.minecraft.world.item.component.ItemContainerContents.fromItems(
+				List.of(new ItemStack(Items.BREAD, 7), ItemStack.EMPTY, new ItemStack(Items.TORCH, 20))));
+			String[] out = new String[5];
+			Object[][] steps = {{"iron_backpack", Items.IRON_INGOT, 8}, {"gold_backpack", Items.GOLD_INGOT, 8}, {"diamond_backpack", Items.DIAMOND, 6}};
+			for (int i = 0; i < steps.length; i++) {
+				var holder = s.getRecipeManager().byKey(ResourceKey.create(Registries.RECIPE, Identifier.fromNamespaceAndPath("deadwake", (String) steps[i][0]))).orElseThrow();
+				var recipe = (net.minecraft.world.item.crafting.Recipe<net.minecraft.world.item.crafting.CraftingInput>) holder.value();
+				List<ItemStack> grid = new ArrayList<>();
+				grid.add(pack);
+				for (int k = 0; k < 8; k++) {
+					grid.add(k < (int) steps[i][2] ? new ItemStack((net.minecraft.world.item.Item) steps[i][1]) : ItemStack.EMPTY);
+				}
+				var input = net.minecraft.world.item.crafting.CraftingInput.of(3, 3, grid);
+				if (!recipe.matches(input, s.overworld())) {
+					out[i] = "no match";
+					return out;
+				}
+				pack = recipe.assemble(input);
+				out[i] = BuiltInRegistries.ITEM.getKey(pack.getItem()).getPath() + ":" + io.github.trapnouz.deadwake.backpack.Backpacks.used(pack);
+			}
+			var smithing = (net.minecraft.world.item.crafting.Recipe<net.minecraft.world.item.crafting.SmithingRecipeInput>) s.getRecipeManager()
+				.byKey(ResourceKey.create(Registries.RECIPE, Identifier.fromNamespaceAndPath("deadwake", "netherite_backpack_smithing"))).orElseThrow().value();
+			var input = new net.minecraft.world.item.crafting.SmithingRecipeInput(new ItemStack(Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE), pack,
+				new ItemStack(Items.NETHERITE_INGOT));
+			pack = smithing.matches(input, s.overworld()) ? smithing.assemble(input) : ItemStack.EMPTY;
+			out[3] = BuiltInRegistries.ITEM.getKey(pack.getItem()).getPath() + ":" + io.github.trapnouz.deadwake.backpack.Backpacks.used(pack);
+			out[4] = String.valueOf(pack.has(net.minecraft.core.component.DataComponents.DAMAGE_RESISTANT));
+			return out;
+		});
+		LOG.info("backpack upgrades: {}", String.join(", ", upgraded));
+		check("iron_backpack:2".equals(upgraded[0]) && "gold_backpack:2".equals(upgraded[1]) && "diamond_backpack:2".equals(upgraded[2]),
+			"each upgrade gives the next tier with the same contents: " + String.join(", ", upgraded));
+		check("netherite_backpack:2".equals(upgraded[3]) && "true".equals(upgraded[4]),
+			"the smithing table makes a fireproof netherite backpack, contents kept: " + upgraded[3] + " " + upgraded[4]);
+
+		BlockPos top = stage(-150, 250, 10);
+		int x = top.getX();
+		int y = top.getY();
+		int z = top.getZ();
+		cmd("time set 1000");
+		setPlayerPos(x + 0.5, y, z + 0.5);
+
+		// Right-click puts it on your back.
+		useItemOnce(ModItems.LEATHER_BACKPACK);
+		boolean worn = onServer(s -> player(s).getAttached(io.github.trapnouz.deadwake.backpack.Backpacks.BACK) != null
+			&& io.github.trapnouz.deadwake.backpack.Backpacks.worn(player(s)).is(ModItems.LEATHER_BACKPACK) && player(s).getMainHandItem().isEmpty());
+		check(worn, "right-clicking a backpack puts it on your back");
+		this.context.waitFor(mc -> io.github.trapnouz.deadwake.backpack.Backpacks.wornTier(mc.player) != null, 100);
+		// The back slot in the inventory shows it, on both sides.
+		boolean inSlot = this.context.computeOnClient(mc -> mc.player.inventoryMenu.slots.stream()
+			.anyMatch(slot -> slot instanceof io.github.trapnouz.deadwake.backpack.BackSlot && slot.getItem().is(ModItems.LEATHER_BACKPACK)));
+		check(inSlot, "the back slot in the client's inventory shows the backpack");
+
+		// B opens it, as a chest the backpack's size.
+		this.context.getInput().pressKey(io.github.trapnouz.deadwake.client.backpack.BackpackClient.OPEN);
+		this.context.waitFor(mc -> mc.gui.screen() instanceof net.minecraft.client.gui.screens.inventory.ContainerScreen, 100);
+		int rows = this.context.computeOnClient(mc -> ((net.minecraft.client.gui.screens.inventory.ContainerScreen) mc.gui.screen()).getMenu().getRowCount());
+		boolean[] rules = onServer(s -> {
+			var menu = player(s).containerMenu;
+			boolean backpackMenu = menu instanceof io.github.trapnouz.deadwake.backpack.BackpackMenu;
+			menu.getSlot(0).set(new ItemStack(Items.APPLE, 10));
+			menu.getSlot(4).set(new ItemStack(Items.ARROW, 32));
+			menu.broadcastChanges();
+			return new boolean[] {backpackMenu, menu.getSlot(1).mayPlace(new ItemStack(ModItems.IRON_BACKPACK)),
+				menu.getSlot(1).mayPlace(new ItemStack(Items.COBBLESTONE))};
+		});
+		check(rows == 2, "a leather backpack opens with two rows, got " + rows);
+		check(rules[0], "the server opened a backpack menu");
+		check(!rules[1] && rules[2], "a backpack takes ordinary things but not another backpack");
+		waitTicks(5);
+		this.context.takeScreenshot("backpack_open");
+		this.context.runOnClient(mc -> mc.player.closeContainer());
+		waitTicks(5);
+		long inside = onServer(s -> io.github.trapnouz.deadwake.backpack.Backpacks.used(io.github.trapnouz.deadwake.backpack.Backpacks.worn(player(s))));
+		check(inside == 2, "what was put in stays in the backpack after closing it, got " + inside + " stacks");
+
+		// The inventory screen's back slot, beside the offhand.
+		this.context.runOnClient(mc -> mc.gui.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player)));
+		waitTicks(5);
+		this.context.takeScreenshot("backpack_slot");
+		// Shift-click takes it off into the inventory, and puts it back on.
+		int backIndex = this.context.computeOnClient(mc -> {
+			var slots = mc.player.inventoryMenu.slots;
+			for (int i = 0; i < slots.size(); i++) {
+				if (slots.get(i) instanceof io.github.trapnouz.deadwake.backpack.BackSlot) {
+					return i;
+				}
+			}
+			return -1;
+		});
+		this.context.runOnClient(mc -> mc.gameMode.handleContainerInput(0, backIndex, 0, net.minecraft.world.inventory.ContainerInput.QUICK_MOVE, mc.player));
+		waitTicks(5);
+		boolean[] off = onServer(s -> {
+			boolean carried = false;
+			for (int i = 0; i < 36; i++) {
+				carried |= player(s).getInventory().getItem(i).is(ModItems.LEATHER_BACKPACK);
+			}
+			return new boolean[] {io.github.trapnouz.deadwake.backpack.Backpacks.worn(player(s)).isEmpty(), carried};
+		});
+		LOG.info("backpack shift-clicked off: back slot empty {}, in inventory {}", off[0], off[1]);
+		check(off[0] && off[1], "shift-clicking the back slot moves the backpack into the inventory");
+		int packSlot = onServer(s -> {
+			var inv = player(s).getInventory();
+			for (int i = 0; i < 36; i++) {
+				if (inv.getItem(i).is(ModItems.LEATHER_BACKPACK)) {
+					return i < 9 ? 36 + i : i;
+				}
+			}
+			return -1;
+		});
+		this.context.runOnClient(mc -> mc.gameMode.handleContainerInput(0, packSlot, 0, net.minecraft.world.inventory.ContainerInput.QUICK_MOVE, mc.player));
+		waitTicks(5);
+		boolean on = onServer(s -> io.github.trapnouz.deadwake.backpack.Backpacks.worn(player(s)).is(ModItems.LEATHER_BACKPACK)
+			&& io.github.trapnouz.deadwake.backpack.Backpacks.used(io.github.trapnouz.deadwake.backpack.Backpacks.worn(player(s))) == 2);
+		check(on, "shift-clicking a backpack in the inventory puts it on, contents and all");
+		this.context.runOnClient(mc -> mc.gui.setScreen(null));
+
+		// The creative inventory has the slot too, right of the armour.
+		cmd("gamemode creative @a");
+		waitTicks(5);
+		this.context.runOnClient(mc -> {
+			var screen = new net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen(mc.player, mc.player.connection.enabledFeatures(), false);
+			mc.gui.setScreen(screen);
+			try {
+				var select = net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen.class.getDeclaredMethod("selectTab",
+					net.minecraft.world.item.CreativeModeTab.class);
+				select.setAccessible(true);
+				select.invoke(screen, BuiltInRegistries.CREATIVE_MODE_TAB.getValueOrThrow(net.minecraft.world.item.CreativeModeTabs.INVENTORY));
+			} catch (ReflectiveOperationException e) {
+				throw new IllegalStateException(e);
+			}
+		});
+		waitTicks(5);
+		boolean placed = this.context.computeOnClient(mc -> mc.gui.screen() instanceof net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen creative
+			&& creative.getMenu().slots.stream().anyMatch(slot -> slot.x == io.github.trapnouz.deadwake.client.backpack.BackpackClient.CREATIVE_X
+				&& slot.y == io.github.trapnouz.deadwake.client.backpack.BackpackClient.CREATIVE_Y && slot.getItem().is(ModItems.LEATHER_BACKPACK)));
+		this.context.takeScreenshot("backpack_slot_creative");
+		this.context.runOnClient(mc -> mc.gui.setScreen(null));
+		cmd("gamemode survival @a");
+		check(placed, "the creative inventory shows the back slot right of the armour");
+
+		// What everyone sees: the pack on your back, bigger for each tier.
+		this.context.runOnClient(mc -> {
+			if (!mc.gui.hud.isHidden()) {
+				mc.gui.hud.toggle();
+			}
+			mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
+		});
+		net.minecraft.world.item.Item[] tiers = {ModItems.LEATHER_BACKPACK, ModItems.IRON_BACKPACK, ModItems.GOLD_BACKPACK, ModItems.DIAMOND_BACKPACK,
+			ModItems.NETHERITE_BACKPACK};
+		String[] names = {"leather", "iron", "gold", "diamond", "netherite"};
+		try {
+			for (int i = 0; i < tiers.length; i++) {
+				net.minecraft.world.item.Item tier = tiers[i];
+				this.server.runOnServer(s -> io.github.trapnouz.deadwake.backpack.Backpacks.setWorn(player(s), new ItemStack(tier)));
+				cmd("tp @a " + (x + 0.5) + " " + y + " " + (z + 0.5) + " 160 18");
+				int index = i;
+				this.context.waitFor(mc -> io.github.trapnouz.deadwake.backpack.Backpacks.wornTier(mc.player) != null
+					&& io.github.trapnouz.deadwake.backpack.Backpacks.wornTier(mc.player).ordinal() == index, 100);
+				waitTicks(5);
+				this.context.takeScreenshot("backpack_" + names[i]);
+			}
+			this.context.runOnClient(mc -> mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT));
+			cmd("tp @a " + (x + 0.5) + " " + y + " " + (z + 0.5) + " 200 10");
+			waitTicks(5);
+			this.context.takeScreenshot("backpack_front");
+			// Held in the hand, it's a real 3D pack.
+			this.server.runOnServer(s -> {
+				player(s).getInventory().setSelectedSlot(0);
+				player(s).getInventory().setItem(0, new ItemStack(ModItems.IRON_BACKPACK));
+			});
+			this.context.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(0));
+			cmd("tp @a " + (x + 0.5) + " " + y + " " + (z + 0.5) + " 150 10");
+			waitTicks(5);
+			this.context.takeScreenshot("backpack_held_third");
+			// (F1's hidden HUD hides the hand too.)
+			this.context.runOnClient(mc -> {
+				mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+				if (mc.gui.hud.isHidden()) {
+					mc.gui.hud.toggle();
+				}
+			});
+			waitTicks(5);
+			this.context.takeScreenshot("backpack_held_first");
+			this.context.runOnClient(mc -> {
+				if (!mc.gui.hud.isHidden()) {
+					mc.gui.hud.toggle();
+				}
+			});
+
+			// Every tier side by side on mannequins (they're drawn like players), from behind and from the front.
+			this.server.runOnServer(s -> player(s).getInventory().clearContent());
+			for (int i = 0; i < tiers.length; i++) {
+				cmd("summon minecraft:mannequin " + (x - 3.5 + i * 1.6) + " " + y + " " + (z + 0.5)
+					+ " {immovable:1b,hide_description:1b,Rotation:[0f,0f]}");
+			}
+			waitTicks(5);
+			this.server.runOnServer(s -> {
+				var mannequins = s.overworld().getEntitiesOfClass(net.minecraft.world.entity.decoration.Mannequin.class,
+					new net.minecraft.world.phys.AABB(top).inflate(8));
+				// Seen from behind, +x is on the left: leather on the left, netherite on the right.
+				mannequins.sort((a, b) -> Double.compare(b.getX(), a.getX()));
+				for (int i = 0; i < mannequins.size() && i < tiers.length; i++) {
+					mannequins.get(i).setAttached(io.github.trapnouz.deadwake.backpack.Backpacks.WORN_TIER, i);
+				}
+			});
+			cmd("gamemode spectator @a");
+			this.context.runOnClient(mc -> mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
+			cmd("tp @a " + (x - 0.3) + " " + (y + 1.45) + " " + (z - 3.1) + " 0 16");
+			this.context.waitFor(mc -> mc.level.getEntitiesOfClass(net.minecraft.world.entity.decoration.Mannequin.class,
+				mc.player.getBoundingBox().inflate(12), m -> io.github.trapnouz.deadwake.backpack.Backpacks.wornTier(m) != null).size() >= tiers.length, 100);
+			waitTicks(10);
+			this.context.takeScreenshot("backpack_lineup");
+			cmd("tp @a " + (x - 5.0) + " " + (y + 1.9) + " " + (z - 1.4) + " -38 18");
+			waitTicks(5);
+			this.context.takeScreenshot("backpack_close");
+			cmd("tp @a " + (x - 0.3) + " " + (y + 1.45) + " " + (z + 3.6) + " 180 12");
+			waitTicks(5);
+			this.context.takeScreenshot("backpack_lineup_front");
+			cmd("kill @e[type=minecraft:mannequin]");
+			cmd("gamemode survival @a");
+			cmd("tp @a " + (x + 0.5) + " " + y + " " + (z + 0.5) + " 180 10");
+			waitTicks(5);
+		} finally {
+			this.context.runOnClient(mc -> {
+				mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+				if (mc.gui.hud.isHidden()) {
+					mc.gui.hud.toggle();
+				}
+			});
+		}
+
+		// On death it falls with everything else, contents and all.
+		this.server.runOnServer(s -> {
+			ItemStack pack = new ItemStack(ModItems.GOLD_BACKPACK);
+			pack.set(net.minecraft.core.component.DataComponents.CONTAINER, net.minecraft.world.item.component.ItemContainerContents.fromItems(
+				List.of(new ItemStack(Items.IRON_INGOT, 5))));
+			io.github.trapnouz.deadwake.backpack.Backpacks.setWorn(player(s), pack);
+			player(s).getInventory().clearContent();
+		});
+		cmd("kill @a");
+		this.context.waitFor(mc -> mc.gui.screen() instanceof DeathScreen, 200);
+		waitTicks(10);
+		long[] dropped = onServer(s -> {
+			ServerPlayer p = player(s);
+			long count = 0;
+			long contents = 0;
+			for (ItemEntity item : p.level().getEntitiesOfClass(ItemEntity.class, new net.minecraft.world.phys.AABB(top).inflate(12))) {
+				if (item.getItem().is(ModItems.GOLD_BACKPACK)) {
+					count++;
+					contents = io.github.trapnouz.deadwake.backpack.Backpacks.used(item.getItem());
+				}
+			}
+			return new long[] {count, contents};
+		});
+		this.context.waitTicks(30);
+		this.context.clickScreenButton("deathScreen.respawn");
+		this.context.waitFor(mc -> mc.gui.screen() == null && mc.player != null && mc.player.isAlive(), 600);
+		boolean bare = onServer(s -> io.github.trapnouz.deadwake.backpack.Backpacks.worn(player(s)).isEmpty());
+		LOG.info("backpack on death: {} dropped with {} stacks inside; worn after respawn: {}", dropped[0], dropped[1], !bare);
+		check(dropped[0] == 1 && dropped[1] == 1, "the worn backpack drops on death with its contents");
+		check(bare, "you respawn without it");
+	}
+
+	/** Puts an item in the selected hotbar slot and right-clicks once. */
+	private void useItemOnce(Item item) {
+		this.server.runOnServer(s -> {
+			ServerPlayer p = player(s);
+			p.getInventory().setSelectedSlot(0);
+			p.getInventory().setItem(0, new ItemStack(item));
+		});
+		waitTicks(5);
+		this.context.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(0));
+		waitTicks(2);
+		this.context.getInput().pressKey(options -> options.keyUse);
+		waitTicks(5);
 	}
 
 	private void testGradualSpawning() {

@@ -306,6 +306,25 @@
           "weight": 4
         }
       ]
+    },
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "deadwake:leather_backpack",
+          "weight": 6
+        },
+        {
+          "type": "minecraft:item",
+          "name": "deadwake:iron_backpack",
+          "weight": 2
+        },
+        {
+          "type": "minecraft:empty",
+          "weight": 12
+        }
+      ]
     }
   ]
 }

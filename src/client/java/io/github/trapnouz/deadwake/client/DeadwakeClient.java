@@ -16,5 +16,6 @@ public class DeadwakeClient implements ClientModInitializer {
 		MedicalAnimations.init();
 		io.github.trapnouz.deadwake.client.compat.PunchyCompat.init();
 		io.github.trapnouz.deadwake.client.compat.EmfCompat.init();
+		io.github.trapnouz.deadwake.client.backpack.BackpackClient.init();
 	}
 }

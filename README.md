@@ -272,6 +272,31 @@ If **[Timeless and Classics Zero (TaCZ)](https://github.com/FiVE0016/TACZ-update
 
 Turn it off or change the spare rounds in the settings (*Starting Pistol*, *Starting Spare Rounds*). To start with another gun pack's pistol, set `starterGun` and `starterAmmo` in `config/deadwake.json` to its TaCZ ids (for example `tacz:m1911` with `tacz:45acp`, and `starterMagazine` 7).
 
+### Backpacks
+A survivor's rucksack, worn on your back in **its own slot**, beside the offhand slot in your inventory (in the creative inventory, right of the armour). Whatever's in it goes where the backpack goes.
+
+- **Put it on** by right-clicking with it, shift-clicking it in your inventory, or dropping it in the back slot. Right-clicking with another backpack swaps them.
+- **Open it with B** (change it in Controls → Inventory, *Open Backpack*), out in the world or straight from your inventory screen. It opens like a chest of its size.
+- **Five tiers**, each a bigger pack on your back:
+
+| Backpack | Slots | Made from |
+|---|---|---|
+| Leather | 18 (2 rows) | 6 leather, 2 string and a chest at a crafting table |
+| Iron | 27 (3 rows) | the leather backpack and 8 iron ingots |
+| Gold | 36 (4 rows) | the iron backpack and 8 gold ingots |
+| Diamond | 45 (5 rows) | the gold backpack and 6 diamonds |
+| Netherite | 54 (6 rows) | the diamond backpack, a netherite ingot and a netherite upgrade template at a smithing table; it doesn't burn |
+
+- **Upgrading keeps everything inside.** No backpack goes in another, or in a shulker box or bundle.
+- **It's yours to lose.** When you die it falls with the rest of your things, full (unless the world keeps inventories). A backpack burnt in lava or fire spills what it held, like a shulker box; netherite doesn't burn.
+- Airdrop crates sometimes hold a leather or iron backpack.
+- Everyone sees it on your back: a leather daypack, olive canvas with steel-riveted trim, tan with gold trim, teal ripstop with diamond trim, or black with netherite trim, each with a bedroll strapped on top, a zip pocket, a mesh side pocket and a canteen. A cape is hidden while you wear one.
+
+![All five backpacks](docs/screenshots/backpack_lineup.png)
+![Close up](docs/screenshots/backpack_close.png)
+![The back slot](docs/screenshots/backpack_slot.png)
+![Opened with B](docs/screenshots/backpack_open.png)
+
 ### Your voice draws zombies (optional)
 Turn on **Voice Draws Zombies** in the settings and talking out loud makes noise like anything else: a quiet voice carries a few blocks, a shout 24. Sneaking halves it. A small meter under the day panel shows how loud you are.
 
@@ -373,6 +398,7 @@ Deadwake is built to sit in a modpack. These are tested together with it in the 
 - **Resource packs:** Deadwake's walker skins are a built-in pack you can turn off or replace (see "Walkers that were people").
 - **Timeless and Classics Zero (TaCZ)** (guns, optional): you start with a loaded pistol and spare rounds, and its gunshots are as loud as any other gun's.
 - **HUD mods** (OneConfig, VanillaHUD, EvergreenHUD...): Deadwake's day panel draws on its own layer, so it stays even when they hide or redraw the vanilla HUD.
+- **Accessory and inventory mods** (Trinkets, Accessories, inventory sorters): the back slot is Deadwake's own, added after every vanilla slot and not part of the player's inventory, so it doesn't take another mod's slot or get sorted into.
 - **Punchy!** (first-person animations): works together. The 3D medical items show in Punchy!'s hands, and Deadwake's use animations play while you use them.
 
 ## Settings

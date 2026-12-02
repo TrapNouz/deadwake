@@ -41,6 +41,7 @@ public class Deadwake implements ModInitializer {
 		ModEffects.init();
 		io.github.trapnouz.deadwake.registry.ModSounds.init();
 		ModItems.init();
+		io.github.trapnouz.deadwake.backpack.Backpacks.init();
 		io.github.trapnouz.deadwake.voice.Voice.init();
 		io.github.trapnouz.deadwake.airdrop.Airdrops.init();
 		io.github.trapnouz.deadwake.registry.ModEntities.init();
