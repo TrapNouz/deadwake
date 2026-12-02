@@ -18,7 +18,7 @@ What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 ## Features
 
 ### At a glance
-- **You start in an abandoned bunker** with a working iron door, a safe zone nothing gets into ([more](#you-start-in-an-abandoned-bunker)).
+- **You start in an abandoned bunker**, climbing out through a trapdoor hatch in a walled yard: a safe zone nothing gets into ([more](#you-start-in-an-abandoned-bunker)).
 - **The dead come back hour by hour:** dangerous from day 1, a horde on the first night, harder every day ([more](#the-dead-come-back-hour-by-hour-default-spawning)).
 - **Six kinds of infected:** walkers that were people, crawlers, runners, the blind rotcap, the bile-spitting sburg and the wall-breaking breacher ([more](#infected-kinds)).
 - **Wounds and infection:** scratches, lacerations and bites, bleeding, fever, and a bite that kills you three days later unless you treat it ([more](#wounds-and-infection)).
@@ -114,16 +114,16 @@ Speeds are real movement speed compared with the day's walker (a runner on day 1
 ### You start in an abandoned bunker
 A new world starts you in an **abandoned bunker** under the ground near spawn: a concrete room left in a hurry. One light has come down and its **glass lies shattered across the floor** (it crunches underfoot), there are cobwebs in the corners, two bunks, a supply chest and a barrel (food, torches, planks, a bandage or two, maybe a stone axe), a crafting table and a furnace.
 
-**Getting out:** the ladder climbs into a small concrete **entrance room** on the surface, lit by a lantern. Press the **button beside the iron door** to open it; it closes behind you on its own. Outside, the button next to the door lets you back in. If the ground outside is lower than the door, stone steps lead down to it.
+**Getting out:** the ladder climbs straight up to a **wooden trapdoor** in a squat concrete hatch that stands a block proud of the ground. Open it and keep climbing: an open trapdoor over a ladder climbs like one, and you step out onto the hatch. Around it the ground is levelled and a **ring of stone wall** keeps the dead out of the yard; you come and go by the **fence gate** on the south side (zombies can't jump the wall or open the gate). Where the yard stands higher than the land around it, stone steps lead down from the gate.
 
-- **It's a safe zone.** No zombie appears within 40 blocks of it, and anything hostile that gets inside (the room, the ladder or the entrance) is put back out. Not even a breacher can break its walls.
+- **It's a safe zone.** No zombie appears within 40 blocks of it, and anything hostile that gets inside (the room, the ladder or the walled yard) is put back out over the wall. Not even a breacher can break its walls.
 - **You come back to it** when you die without a bed or respawn anchor of your own. Sleep in one of its bunks to make it your spawn properly.
-- **Bunkers from before 4.8** had a button inside that wasn't wired to the door, so you couldn't get out. Load the world with 4.8 and a working button appears right beside the door, inside.
+- **Bunkers from before 4.8** had a button inside that wasn't wired to the door, so you couldn't get out. Load the world with 4.8 or later and a working button appears right beside the door, inside. Bunkers built by 4.8 keep their entrance room; new ones get the hatch and yard.
 - Worlds made before 4.5 (or with *Start in a Bunker* off) don't get one; an op can build one with `/deadwake bunker` (it becomes the world spawn).
 
 ![Inside the bunker](docs/screenshots/bunker_inside.png)
-![The entrance room at the top of the ladder](docs/screenshots/bunker_entrance.png)
-![The entrance from outside](docs/screenshots/bunker_hatch.png)
+![Looking up the ladder at the open trapdoor](docs/screenshots/bunker_entrance.png)
+![The hatch in its walled yard](docs/screenshots/bunker_hatch.png)
 
 ### The dead come back hour by hour (default spawning)
 You get **one quiet hour** at the start (50 real seconds) to look round the bunker. Then the dead come, a few at a time, each one out of sight (behind you, 24 to 64 blocks away) and never inside the bunker's safe zone. **Day 1 is already dangerous:** they start at a third of their full strength and climb to full strength by the third morning, then keep rising with the days. At night roughly twice as many come.
@@ -420,6 +420,7 @@ Deadwake is built to sit in a modpack. These are tested together with it in the 
 - **HUD mods** (OneConfig, VanillaHUD, EvergreenHUD...): Deadwake's day panel draws on its own layer, so it stays even when they hide or redraw the vanilla HUD.
 - **Accessory and inventory mods** (Trinkets, Accessories, inventory sorters): the back slot is Deadwake's own, added after every vanilla slot and not part of the player's inventory, so it doesn't take another mod's slot or get sorted into.
 - **Punchy!** (first-person animations): works together. The 3D medical items show in Punchy!'s hands, and Deadwake's use animations play while you use them.
+- **[DeadAnimation](https://github.com/TrapNouz/DeadAnimation)** (companion mod, client side): heavy two-handed first-person animations for axes, pickaxes, shovels and hoes. It animates only tools, so Deadwake's medical, gun and melee animations are untouched.
 
 ## Settings
 
@@ -486,7 +487,7 @@ The automated tests create a world and check:
 - morning thinning (only far, unseen, idle zombies) and wandering hordes that don't fade away and then break up
 - the starting pistol: nothing without TaCZ, and the gun and ammo built the way TaCZ reads them, the spare rounds in one slot even when the ammo doesn't stack
 - gradual spawning: a quiet first hour, then they arrive out of the way, up to the limit, more at night; the first night's horde; Realistic leaves out the monster kinds
-- the bunker: shattered glass, bunks, a ladder up to the entrance room, the iron door opening from the button inside and the one outside and closing again, an old bunker's door repaired, the safe zone, intruders put back out, walls a breacher can't break
+- the bunker: shattered glass, bunks, a ladder up to a trapdoor that opens and climbs like a ladder, the hatch above levelled ground, the wall and gate round it, a walkable way out of the gate, zombies put out of the yard, an old bunker's door repaired, the safe zone, walls a breacher can't break
 - backpacks: every recipe, each upgrade keeping the contents, wearing one by right-click and shift-click, opening it with the key, nothing but ordinary items going in, the back slot in the survival and creative inventories, and dropping it full on death, with screenshots of every tier
 - the rotcap: tougher and harder-biting, blind to a quiet player, found by a loud noise, bursting into spores
 - ragdolls from a shot 30 blocks away (like a gun)

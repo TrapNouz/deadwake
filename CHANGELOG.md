@@ -5,6 +5,11 @@ version; raising `version` in `gradle.properties` (with a new section below) sta
 
 Versions count 3.1, 3.2 … 3.10, then 4.0, 4.1 … 4.10, then 5.0. Versions before 3.1 used 0.x.y.
 
+## 4.9
+
+- **The bunker's way out pops out of the ground.** The ladder now climbs straight up to a wooden trapdoor in a squat concrete hatch standing a block above levelled ground (an open trapdoor over a ladder climbs like one). A ring of stone wall with a fence gate keeps the dead out of the yard round it, with lanterns on the corner posts, and anything hostile inside is put back out over the wall. Where the yard stands higher than the land, stone steps lead down from the gate. Bunkers built by 4.8 keep their entrance room.
+- New companion mod: **[DeadAnimation](https://github.com/TrapNouz/DeadAnimation)**, two-handed first-person animations for axes, pickaxes, shovels and hoes.
+
 ## 4.8
 
 - **Fixed: you couldn't get out of the bunker.** Its inside button wasn't wired to the iron door. The entrance is rebuilt as a small concrete room at the top of the ladder, lit by a lantern, with a button beside the door inside and out (the door closes behind you), and steps down when the ground outside is lower. Bunkers in existing worlds get a working button beside their door when the world loads.

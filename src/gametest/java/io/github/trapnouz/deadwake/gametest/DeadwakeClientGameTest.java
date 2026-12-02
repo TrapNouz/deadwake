@@ -123,7 +123,7 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 			run("ragdoll deaths: a body knocked off a ledge falls and lands on the floor below", this::testRagdollLedge);
 			run("gradual spawning: none at first, then they arrive hour by hour, more at night", this::testGradualSpawning);
 			run("the rotcap: blind, hunts by sound, bites hard, bursts into spores", this::testRotcap);
-			run("the abandoned bunker: shattered glass, bunks, ladder and door, a safe zone nothing gets into", this::testBunker);
+			run("the abandoned bunker: shattered glass, bunks, a ladder up to a trapdoor hatch in a walled yard, a safe zone nothing gets into", this::testBunker);
 			run("backpacks: worn in the back slot, opened with a key, upgraded to netherite with their contents", this::testBackpacks);
 			run("ragdoll deaths: a zombie shot from afar (like a gun) goes down as a ragdoll", this::testRagdollFromAfar);
 			run("wounds show with timers, tooltips explain them, no baby zombies, health bars", this::testHudAndBars);
@@ -3388,9 +3388,9 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 					glass += state.is(io.github.trapnouz.deadwake.bunker.Bunker.SHATTERED_GLASS) ? 1 : 0;
 					beds += state.getBlock() instanceof net.minecraft.world.level.block.BedBlock ? 1 : 0;
 				}
-				boolean door = level.getBlockState(site.hatch().south(3)).getBlock() instanceof net.minecraft.world.level.block.DoorBlock;
+				boolean door = level.getBlockState(site.hatch()).getBlock() instanceof net.minecraft.world.level.block.TrapDoorBlock;
 				boolean ladder = level.getBlockState(c.offset(3, 0, -4)).is(net.minecraft.world.level.block.Blocks.LADDER)
-					&& level.getBlockState(site.hatch()).is(net.minecraft.world.level.block.Blocks.LADDER);
+					&& level.getBlockState(site.hatch().below()).is(net.minecraft.world.level.block.Blocks.LADDER);
 				boolean chest = level.getBlockEntity(c.offset(4, 0, 3)) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity;
 				boolean safe = io.github.trapnouz.deadwake.spawn.ZombieSpawner.inSafeZone(level, c.getX() + 20, c.getZ() - 20);
 				boolean farOk = !io.github.trapnouz.deadwake.spawn.ZombieSpawner.inSafeZone(level, c.getX() + 120, c.getZ());
@@ -3401,7 +3401,7 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 			LOG.info("bunker at {} (hatch {}): {} patches of glass, {} bed blocks, door {}, ladder {}, chest {}, safe zone {}, far away not {}, walls protected {}",
 				site.center(), site.hatch(), found[0], found[1], found[2], found[3], found[4], found[5], found[6], found[7]);
 			check(found[0] >= 3, "shattered glass lies on the bunker floor");
-			check(found[1] == 4 && found[2] == 1 && found[3] == 1 && found[4] == 1, "two bunks, an iron door, a ladder all the way up and a supply chest");
+			check(found[1] == 4 && found[2] == 1 && found[3] == 1 && found[4] == 1, "two bunks, a trapdoor hatch, a ladder all the way up and a supply chest");
 			check(found[5] == 1 && found[6] == 1, "no zombie appears within the safe radius, but they do further out");
 			check(found[7] == 1, "a breacher can't break the bunker's walls");
 			check(found[9] - found[8] >= 5, "the hatch is above the room, the ladder between");
@@ -3424,27 +3424,57 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 			check(after[0], "the player is put in the bunker");
 			check(!after[1], "a zombie that gets in is put back outside");
 
-			// The way out works: up the ladder into the entrance room, where the button beside the door opens it; the one outside does too.
+			// The way out: the trapdoor opens by hand, and open over the ladder it climbs like one, up onto the
+			// collar standing a block above the levelled ground. A wall with a gate keeps the dead out of the yard.
 			BlockPos h = site.hatch();
-			BlockPos door = h.south(3);
-			BlockPos plate = door.east().above();
-			boolean room = onServer(s -> {
+			boolean[] hatch = onServer(s -> {
 				ServerLevel level = s.overworld();
-				return level.getBlockState(h.south().below()).isSolid() && level.getBlockState(h.south()).isAir()
-					&& level.getBlockState(h.south(2)).isAir() && level.getBlockState(h.above()).is(net.minecraft.world.level.block.Blocks.LADDER);
+				ServerPlayer p = player(s);
+				var trapdoor = level.getBlockState(h);
+				trapdoor.useWithoutItem(level, p, new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(h),
+					net.minecraft.core.Direction.DOWN, h, false));
+				boolean open = level.getBlockState(h).getValue(net.minecraft.world.level.block.TrapDoorBlock.OPEN);
+				p.teleportTo(h.getX() + 0.5, h.getY() + 0.1, h.getZ() + 0.5);
+				boolean climbable = p.onClimbable();
+				boolean collar = level.getBlockState(h.east()).isSolid() && level.getBlockState(h.east().above()).isAir()
+					&& level.getBlockState(h.east(2)).isAir() && level.getBlockState(h.east(2).below()).isSolid();
+				boolean walls = level.getBlockState(h.east(3)).getBlock() instanceof net.minecraft.world.level.block.WallBlock
+					&& level.getBlockState(h.west(3).north(2)).getBlock() instanceof net.minecraft.world.level.block.WallBlock
+					&& level.getBlockState(h.south(3)).getBlock() instanceof net.minecraft.world.level.block.FenceGateBlock;
+				return new boolean[] {open, climbable, collar, walls};
 			});
-			check(room, "the ladder comes up into a room you can stand in, with a clear way to the door");
-			cmd("tp @a " + (h.getX() - 0.3) + " " + h.getY() + " " + (h.getZ() + 0.9) + " -20 12");
-			waitTicks(5);
-			this.context.takeScreenshot("bunker_entrance");
-			boolean fromInside = pressAndOpens(plate.north(), door);
+			LOG.info("bunker hatch: trapdoor opens {}, climbs like a ladder {}, collar above levelled ground {}, wall and gate {}",
+				hatch[0], hatch[1], hatch[2], hatch[3]);
+			check(hatch[0], "the trapdoor opens by hand");
+			check(hatch[1], "the open trapdoor over the ladder climbs like a ladder");
+			check(hatch[2], "the hatch stands a block above levelled, clear ground");
+			check(hatch[3], "a wall with a gate rings the hatch");
+			// Walking out of the gate, the ground never drops or rises more than a block at a time.
+			int[] walk = onServer(s -> {
+				ServerLevel level = s.overworld();
+				int worst = 0;
+				int previous = h.getY();
+				for (int i = 4; i <= 14; i++) {
+					int surface = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, h.getX(), h.getZ() + i);
+					worst = Math.max(worst, Math.abs(surface - previous));
+					previous = surface;
+				}
+				return new int[] {worst, h.getY() - previous};
+			});
+			LOG.info("bunker yard stands {} above the land in front; the biggest step on the way out is {}", walk[1], walk[0]);
+			check(walk[0] <= 1, "you can walk out of the gate and back: no step bigger than a block");
+			int yardZombie = spawnFrozen(EntityTypes.ZOMBIE, h.getX() + 2.5, h.getY(), h.getZ() + 1.5, 0.0F);
 			waitTicks(40);
-			boolean closesAgain = !onServer(s -> s.overworld().getBlockState(door).getValue(net.minecraft.world.level.block.DoorBlock.OPEN));
-			boolean fromOutside = pressAndOpens(plate.south(), door);
-			LOG.info("bunker door: opens from inside {}, closes again {}, opens from outside {}", fromInside, closesAgain, fromOutside);
-			check(fromInside, "the button inside opens the bunker door");
-			check(closesAgain, "the door closes again behind you");
-			check(fromOutside, "the button outside opens the bunker door");
+			boolean outOfYard = onServer(s -> {
+				var z = s.overworld().getEntity(yardZombie);
+				return z == null || !site.yard().contains(z.position());
+			});
+			check(outOfYard, "a zombie in the yard is put outside the wall");
+			cmd("kill @e[type=zombie]");
+			// Looking up the ladder at the open hatch.
+			cmd("tp @a " + (h.getX() + 0.5) + " " + (h.getY() - 3.0) + " " + (h.getZ() + 0.6) + " 0 -80");
+			waitTicks(10);
+			this.context.takeScreenshot("bunker_entrance");
 
 			// Bunkers from before 4.8 get a working button beside their door.
 			BlockPos old = h.offset(12, 0, 12);
@@ -3465,9 +3495,9 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 			LOG.info("old bunker door repaired {}, opens {}", repaired, oldOpens);
 			check(repaired && oldOpens, "an old bunker's door gets a button inside that opens it");
 
-			// The entrance from outside.
+			// The hatch and its walled yard from outside.
 			cmd("gamemode spectator @a");
-			cmd("tp @a " + (h.getX() + 4.5) + " " + (h.getY() + 2.4) + " " + (h.getZ() + 8.5) + " facing " + (h.getX() + 0.5) + " " + (h.getY() + 1.0) + " " + (h.getZ() + 2.5));
+			cmd("tp @a " + (h.getX() - 4.5) + " " + (h.getY() + 3.4) + " " + (h.getZ() + 10.5) + " facing " + (h.getX() + 0.5) + " " + (h.getY() + 0.2) + " " + (h.getZ() + 0.5));
 			waitTicks(20);
 			this.context.takeScreenshot("bunker_hatch");
 		} finally {

@@ -31,18 +31,19 @@ import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ButtonBlock;
-import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.LadderBlock;
 import net.minecraft.world.level.block.LanternBlock;
+import net.minecraft.world.level.block.FenceGateBlock;
 import net.minecraft.world.level.block.StairBlock;
+import net.minecraft.world.level.block.TrapDoorBlock;
+import net.minecraft.world.level.block.state.properties.Half;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.AttachFace;
 import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
-import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.level.material.PushReaction;
@@ -56,7 +57,7 @@ import java.util.List;
 
 /**
  * The abandoned bunker a new world starts in: a concrete room nine blocks under the ground near the
- * world spawn, reached by a ladder from a small hatch house with an iron door. It was left in a hurry:
+ * world spawn, reached by a ladder up to a trapdoor in a concrete hatch, inside a walled yard. It was left in a hurry:
  * the lights are broken and their glass lies shattered on the floor, there are cobwebs in the corners,
  * a couple of bunks and some supplies. Players start in it, and come back to it when they die with
  * no bed of their own. It's a safe zone: no zombie appears within {@code bunkerSafeRadius} blocks of
@@ -88,10 +89,12 @@ public final class Bunker {
 			return this.hatch.north(4);
 		}
 
-		/** The room and its walls, the ladder shaft and the hatch house. */
+		/** The room and its walls, the ladder shaft, the hatch and the walled yard round it. */
 		public AABB shell() {
-			return new AABB(this.center.getX() - HALF - 1, this.center.getY() - 1, this.center.getZ() - HALF - 1,
-				this.center.getX() + HALF + 2, this.hatch.getY() + 4, this.center.getZ() + HALF + 2);
+			return new AABB(Math.min(this.center.getX() - HALF - 1, this.hatch.getX() - YARD), this.center.getY() - 1,
+				Math.min(this.center.getZ() - HALF - 1, this.hatch.getZ() - YARD),
+				Math.max(this.center.getX() + HALF + 2, this.hatch.getX() + YARD + 1), this.hatch.getY() + 4,
+				Math.max(this.center.getZ() + HALF + 2, this.hatch.getZ() + YARD + 1));
 		}
 
 		/** The room, inside its walls. */
@@ -105,15 +108,15 @@ public final class Bunker {
 			return new AABB(this.hatch.getX(), this.center.getY(), this.hatch.getZ(), this.hatch.getX() + 1, this.hatch.getY() + 3, this.hatch.getZ() + 1);
 		}
 
-		/** The entrance room at the top of the ladder, inside its walls. */
-		public AABB entrance() {
-			return new AABB(this.hatch.getX() - 1, this.hatch.getY(), this.hatch.getZ(), this.hatch.getX() + 2, this.hatch.getY() + 3,
-				this.hatch.getZ() + ENTRANCE_DEPTH);
+		/** The yard inside the wall round the hatch (in a bunker built by 4.8, its entrance room). */
+		public AABB yard() {
+			return new AABB(this.hatch.getX() - YARD + 1, this.hatch.getY(), this.hatch.getZ() - YARD + 1, this.hatch.getX() + YARD,
+				this.hatch.getY() + 3, this.hatch.getZ() + YARD);
 		}
 
-		/** Inside: the room, the shaft or the entrance (separate boxes, not the ground between them). */
+		/** Inside: the room, the shaft or the yard (separate boxes, not the ground between them). */
 		public boolean inside(double x, double y, double z) {
-			return this.room().contains(x, y, z) || this.shaft().contains(x, y, z) || this.entrance().contains(x, y, z);
+			return this.room().contains(x, y, z) || this.shaft().contains(x, y, z) || this.yard().contains(x, y, z);
 		}
 
 		boolean contains(BlockPos pos) {
@@ -134,8 +137,8 @@ public final class Bunker {
 	/** Half the room's width: it is 9 by 9 inside, 3 high. */
 	static final int HALF = 4;
 	static final int HEIGHT = 3;
-	/** The entrance room's walls run from the ladder's north wall to the door, this many blocks south of the ladder. */
-	static final int ENTRANCE_DEPTH = 3;
+	/** The wall round the hatch stands this many blocks out from it; the ground is levelled one block further. */
+	static final int YARD = 3;
 	/** How deep the floor is under the ground. */
 	static final int DEPTH = 10;
 	/** A new world is one that has run less than this (ticks) when the server starts. */
@@ -220,7 +223,7 @@ public final class Bunker {
 			return;
 		}
 		List<Mob> intruders = new java.util.ArrayList<>();
-		for (AABB box : List.of(site.room(), site.shaft(), site.entrance())) {
+		for (AABB box : List.of(site.room(), site.shaft(), site.yard())) {
 			intruders.addAll(level.getEntitiesOfClass(Mob.class, box.inflate(0.3), mob -> mob instanceof Enemy && mob.isAlive() && !intruders.contains(mob)));
 		}
 		BlockPos out = site.outside();
@@ -315,7 +318,8 @@ public final class Bunker {
 	private static void shaft(ServerLevel level, BlockPos c, BlockPos hatch) {
 		BlockState ladder = Blocks.LADDER.defaultBlockState().setValue(LadderBlock.FACING, Direction.SOUTH);
 		RandomSource random = RandomSource.create(hatch.asLong());
-		for (int y = c.getY(); y <= hatch.getY(); y++) {
+		// Up to just under the trapdoor in the hatch.
+		for (int y = c.getY(); y < hatch.getY(); y++) {
 			BlockPos cell = new BlockPos(hatch.getX(), y, hatch.getZ());
 			if (y > c.getY() + HEIGHT - 1 && y < hatch.getY()) {
 				// Above the room, the shaft is lined with brick all round.
@@ -332,65 +336,115 @@ public final class Bunker {
 	}
 
 	/**
-	 * The entrance: a small concrete room over the shaft, 3 by 3 inside. The ladder comes up against
-	 * its north wall; the iron door is in the south wall, with a button beside it on each side, both on
-	 * the wall block next to the door (so pressing either powers the door, the way vanilla doors work).
+	 * The hatch: a squat concrete collar standing a block proud of a levelled patch of ground, with a
+	 * wooden trapdoor on top over the ladder (an open trapdoor right above a ladder climbs like one),
+	 * inside a ring of stone wall with a fence gate. The dead can't jump the wall or open the gate.
 	 */
 	private static void hatchHouse(ServerLevel level, BlockPos hatch) {
 		RandomSource random = RandomSource.create(hatch.asLong() * 31);
-		for (int dx = -2; dx <= 2; dx++) {
-			for (int dz = -1; dz <= ENTRANCE_DEPTH; dz++) {
+		int top = hatch.getY();
+		levelGround(level, hatch, random);
+
+		// The collar, on a stone brick footing, clear above.
+		for (int dx = -1; dx <= 1; dx++) {
+			for (int dz = -1; dz <= 1; dz++) {
 				BlockPos column = hatch.offset(dx, 0, dz);
-				boolean wall = Math.abs(dx) == 2 || dz == -1 || dz == ENTRANCE_DEPTH;
-				boolean shaft = dx == 0 && dz == 0;
-				if (!shaft) {
-					set(level, column.below(), random.nextFloat() < 0.75F ? Blocks.STONE_BRICKS.defaultBlockState()
-						: Blocks.CRACKED_STONE_BRICKS.defaultBlockState());
+				for (int y = 1; y <= 4; y++) {
+					set(level, column.above(y), Blocks.AIR.defaultBlockState());
 				}
-				for (int y = shaft ? 2 : 0; y <= 2; y++) {
-					set(level, column.above(y), wall ? Blocks.CONCRETE.gray().defaultBlockState() : Blocks.AIR.defaultBlockState());
-				}
-				set(level, column.above(3), random.nextFloat() < 0.8F ? Blocks.SMOOTH_STONE_SLAB.defaultBlockState()
-					: Blocks.COBBLESTONE_SLAB.defaultBlockState());
-			}
-		}
-		// The ladder reaches a block above the floor, so you climb out and step off onto it.
-		BlockState ladder = Blocks.LADDER.defaultBlockState().setValue(LadderBlock.FACING, Direction.SOUTH);
-		set(level, hatch, ladder);
-		set(level, hatch.above(), ladder);
-		set(level, hatch.offset(1, 2, 1), Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true));
-
-		// The door, and its buttons inside and out on the wall block east of it.
-		BlockPos door = hatch.south(ENTRANCE_DEPTH);
-		BlockState lower = Blocks.IRON_DOOR.defaultBlockState().setValue(DoorBlock.FACING, Direction.SOUTH).setValue(DoorBlock.HALF, DoubleBlockHalf.LOWER);
-		set(level, door, lower);
-		set(level, door.above(), lower.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER));
-		BlockPos plate = door.east().above();
-		BlockState button = Blocks.STONE_BUTTON.defaultBlockState().setValue(ButtonBlock.FACE, AttachFace.WALL);
-		set(level, plate.north(), button.setValue(ButtonBlock.FACING, Direction.NORTH));
-		set(level, plate.south(), button.setValue(ButtonBlock.FACING, Direction.SOUTH));
-
-		// Clear the way out, and if the ground outside is lower than the door, a landing and steps down to it.
-		for (int z = 1; z <= 3; z++) {
-			for (int y = 0; y <= 1; y++) {
-				BlockPos out = door.south(z).above(y);
-				if (!level.getBlockState(out).isAir() && !out.equals(plate.south())) {
-					set(level, out, Blocks.AIR.defaultBlockState());
+				if (dx != 0 || dz != 0) {
+					set(level, column.below(), Blocks.STONE_BRICKS.defaultBlockState());
+					set(level, column, Blocks.CONCRETE.gray().defaultBlockState());
 				}
 			}
 		}
-		BlockPos landing = door.south().below();
-		if (level.getBlockState(landing).canBeReplaced()) {
-			set(level, landing, Blocks.STONE_BRICKS.defaultBlockState());
-			BlockState step = Blocks.STONE_BRICK_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.NORTH);
-			for (int k = 1; k <= 16; k++) {
-				BlockPos pos = landing.offset(0, -k, k);
-				if (!level.getBlockState(pos).canBeReplaced()) {
-					break;
+		set(level, hatch, Blocks.SPRUCE_TRAPDOOR.defaultBlockState().setValue(TrapDoorBlock.FACING, Direction.SOUTH)
+			.setValue(TrapDoorBlock.HALF, Half.TOP));
+		set(level, hatch.offset(1, 1, -1), Blocks.LANTERN.defaultBlockState());
+
+		// The wall round it, two high at the corners with lanterns, and a gate on the south side.
+		List<BlockPos> ring = new java.util.ArrayList<>();
+		for (int dx = -YARD; dx <= YARD; dx++) {
+			for (int dz = -YARD; dz <= YARD; dz++) {
+				if (Math.abs(dx) != YARD && Math.abs(dz) != YARD) {
+					continue;
 				}
-				set(level, pos, step);
-				set(level, pos.above(), Blocks.AIR.defaultBlockState());
-				set(level, pos.above(2), Blocks.AIR.defaultBlockState());
+				BlockPos pos = new BlockPos(hatch.getX() + dx, top, hatch.getZ() + dz);
+				if (dx == 0 && dz == YARD) {
+					set(level, pos, Blocks.SPRUCE_FENCE_GATE.defaultBlockState().setValue(FenceGateBlock.FACING, Direction.SOUTH));
+				} else {
+					set(level, pos, (random.nextFloat() < 0.3F ? Blocks.MOSSY_COBBLESTONE_WALL : Blocks.COBBLESTONE_WALL).defaultBlockState());
+				}
+				ring.add(pos);
+				if (Math.abs(dx) == YARD && Math.abs(dz) == YARD) {
+					set(level, pos.above(), Blocks.COBBLESTONE_WALL.defaultBlockState());
+					ring.add(pos.above());
+					if (dz < 0) {
+						set(level, pos.above(2), Blocks.LANTERN.defaultBlockState());
+					}
+				}
+			}
+		}
+		// Walls and the gate join up with their neighbours.
+		for (BlockPos pos : ring) {
+			set(level, pos, Block.updateFromNeighbourShapes(level.getBlockState(pos), level, pos));
+		}
+		stepsDown(level, hatch);
+	}
+
+	/**
+	 * Walking straight out of the gate, wherever the ground falls away by more than a block, stone
+	 * steps lead down, so you can always walk out and back in (the yard can stand higher than the land
+	 * round it, or a flat world's bunker roof can stick up out of the ground).
+	 */
+	private static void stepsDown(ServerLevel level, BlockPos hatch) {
+		BlockState step = Blocks.STONE_BRICK_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.NORTH);
+		int surface = hatch.getY();
+		for (int i = YARD + 1; i <= YARD + 16; i++) {
+			int x = hatch.getX();
+			int z = hatch.getZ() + i;
+			int ground = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+			if (ground > surface + 1) {
+				break;
+			}
+			if (ground >= surface - 1) {
+				surface = ground;
+				continue;
+			}
+			BlockPos pos = new BlockPos(x, surface - 2, z);
+			if (!level.getBlockState(pos).canBeReplaced()) {
+				break;
+			}
+			set(level, pos, step);
+			set(level, pos.above(), Blocks.AIR.defaultBlockState());
+			set(level, pos.above(2), Blocks.AIR.defaultBlockState());
+			surface -= 1;
+		}
+	}
+
+	/** Flattens the ground round the hatch to one level, out a block past the wall: hollows filled, humps cut away. */
+	private static void levelGround(ServerLevel level, BlockPos hatch, RandomSource random) {
+		int top = hatch.getY();
+		int reach = YARD + 1;
+		for (int dx = -reach; dx <= reach; dx++) {
+			for (int dz = -reach; dz <= reach; dz++) {
+				if (Math.abs(dx) <= 1 && Math.abs(dz) <= 1) {
+					continue;
+				}
+				int x = hatch.getX() + dx;
+				int z = hatch.getZ() + dz;
+				int ground = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+				for (int y = ground; y < top - 1; y++) {
+					set(level, new BlockPos(x, y, z), Blocks.DIRT.defaultBlockState());
+				}
+				for (int y = top; y <= Math.min(Math.max(ground, top + 3), top + 12); y++) {
+					set(level, new BlockPos(x, y, z), Blocks.AIR.defaultBlockState());
+				}
+				boolean yard = Math.abs(dx) < YARD && Math.abs(dz) < YARD;
+				float r = random.nextFloat();
+				BlockState surface = yard ? (r < 0.45F ? Blocks.GRAVEL : r < 0.85F ? Blocks.COARSE_DIRT : Blocks.COBBLESTONE).defaultBlockState()
+					: (r < 0.6F ? Blocks.COARSE_DIRT : Blocks.DIRT).defaultBlockState();
+				set(level, new BlockPos(x, top - 1, z), surface);
 			}
 		}
 	}
