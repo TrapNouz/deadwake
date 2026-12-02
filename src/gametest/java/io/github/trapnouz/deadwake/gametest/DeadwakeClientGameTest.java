@@ -1438,6 +1438,14 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 		waitTicks(30);
 		float done = this.context.computeOnClient(mc -> io.github.trapnouz.deadwake.client.DayHud.announcementProgress());
 		check(done < 0, "the announcement should finish");
+
+		// Badly hurt, blood creeps in from the edges of the screen.
+		cmd("time set " + (24000L * 7 + 6000));
+		this.server.runOnServer(s -> player(s).setHealth(3.0F));
+		waitTicks(10);
+		this.context.runOnClient(mc -> mc.gui.hud.getChat().clearMessages(false));
+		this.context.takeScreenshot("hud_blood");
+		this.server.runOnServer(s -> player(s).setHealth(player(s).getMaxHealth()));
 		cmd("time set 1000");
 	}
 
@@ -3380,7 +3388,7 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 					glass += state.is(io.github.trapnouz.deadwake.bunker.Bunker.SHATTERED_GLASS) ? 1 : 0;
 					beds += state.getBlock() instanceof net.minecraft.world.level.block.BedBlock ? 1 : 0;
 				}
-				boolean door = level.getBlockState(site.hatch().south()).getBlock() instanceof net.minecraft.world.level.block.DoorBlock;
+				boolean door = level.getBlockState(site.hatch().south(3)).getBlock() instanceof net.minecraft.world.level.block.DoorBlock;
 				boolean ladder = level.getBlockState(c.offset(3, 0, -4)).is(net.minecraft.world.level.block.Blocks.LADDER)
 					&& level.getBlockState(site.hatch()).is(net.minecraft.world.level.block.Blocks.LADDER);
 				boolean chest = level.getBlockEntity(c.offset(4, 0, 3)) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity;
@@ -3415,10 +3423,51 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 			LOG.info("bunker: player inside {}, zombie still inside {}", after[0], after[1]);
 			check(after[0], "the player is put in the bunker");
 			check(!after[1], "a zombie that gets in is put back outside");
-			// The hatch from outside.
-			cmd("gamemode spectator @a");
+
+			// The way out works: up the ladder into the entrance room, where the button beside the door opens it; the one outside does too.
 			BlockPos h = site.hatch();
-			cmd("tp @a " + (h.getX() + 3.5) + " " + (h.getY() + 2.2) + " " + (h.getZ() + 5.5) + " facing " + (h.getX() + 0.5) + " " + (h.getY() + 1.0) + " " + (h.getZ() + 1.0));
+			BlockPos door = h.south(3);
+			BlockPos plate = door.east().above();
+			boolean room = onServer(s -> {
+				ServerLevel level = s.overworld();
+				return level.getBlockState(h.south().below()).isSolid() && level.getBlockState(h.south()).isAir()
+					&& level.getBlockState(h.south(2)).isAir() && level.getBlockState(h.above()).is(net.minecraft.world.level.block.Blocks.LADDER);
+			});
+			check(room, "the ladder comes up into a room you can stand in, with a clear way to the door");
+			cmd("tp @a " + (h.getX() - 0.3) + " " + h.getY() + " " + (h.getZ() + 0.9) + " -20 12");
+			waitTicks(5);
+			this.context.takeScreenshot("bunker_entrance");
+			boolean fromInside = pressAndOpens(plate.north(), door);
+			waitTicks(40);
+			boolean closesAgain = !onServer(s -> s.overworld().getBlockState(door).getValue(net.minecraft.world.level.block.DoorBlock.OPEN));
+			boolean fromOutside = pressAndOpens(plate.south(), door);
+			LOG.info("bunker door: opens from inside {}, closes again {}, opens from outside {}", fromInside, closesAgain, fromOutside);
+			check(fromInside, "the button inside opens the bunker door");
+			check(closesAgain, "the door closes again behind you");
+			check(fromOutside, "the button outside opens the bunker door");
+
+			// Bunkers from before 4.8 get a working button beside their door.
+			BlockPos old = h.offset(12, 0, 12);
+			boolean repaired = onServer(s -> {
+				ServerLevel level = s.overworld();
+				var lower = net.minecraft.world.level.block.Blocks.IRON_DOOR.defaultBlockState()
+					.setValue(net.minecraft.world.level.block.DoorBlock.FACING, net.minecraft.core.Direction.NORTH);
+				level.setBlock(old.south().below(), net.minecraft.world.level.block.Blocks.STONE_BRICKS.defaultBlockState(), 3);
+				level.setBlock(old.above().west(), net.minecraft.world.level.block.Blocks.STONE_BRICKS.defaultBlockState(), 3);
+				level.setBlock(old.above(), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3);
+				level.setBlock(old.south(), lower, 18);
+				level.setBlock(old.south().above(), lower.setValue(net.minecraft.world.level.block.DoorBlock.HALF,
+					net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER), 18);
+				io.github.trapnouz.deadwake.bunker.Bunker.repairOldEntrance(level, new io.github.trapnouz.deadwake.bunker.Bunker.Site(site.center(), old));
+				return level.getBlockState(old.above()).getBlock() instanceof net.minecraft.world.level.block.ButtonBlock;
+			});
+			boolean oldOpens = repaired && pressAndOpens(old.above(), old.south());
+			LOG.info("old bunker door repaired {}, opens {}", repaired, oldOpens);
+			check(repaired && oldOpens, "an old bunker's door gets a button inside that opens it");
+
+			// The entrance from outside.
+			cmd("gamemode spectator @a");
+			cmd("tp @a " + (h.getX() + 4.5) + " " + (h.getY() + 2.4) + " " + (h.getZ() + 8.5) + " facing " + (h.getX() + 0.5) + " " + (h.getY() + 1.0) + " " + (h.getZ() + 2.5));
 			waitTicks(20);
 			this.context.takeScreenshot("bunker_hatch");
 		} finally {
@@ -3427,6 +3476,21 @@ public class DeadwakeClientGameTest implements FabricClientGameTest {
 			cmd("gamemode survival @a");
 			cmd("kill @e[type=zombie]");
 		}
+	}
+
+	/** Presses a button the way a player's click does, and says whether the door is open a few ticks later. */
+	private boolean pressAndOpens(BlockPos button, BlockPos door) {
+		this.server.runOnServer(s -> {
+			ServerLevel level = s.overworld();
+			var state = level.getBlockState(button);
+			state.useWithoutItem(level, player(s), new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(button),
+				net.minecraft.core.Direction.UP, button, false));
+		});
+		waitTicks(4);
+		return onServer(s -> {
+			var state = s.overworld().getBlockState(door);
+			return state.getBlock() instanceof net.minecraft.world.level.block.DoorBlock && state.getValue(net.minecraft.world.level.block.DoorBlock.OPEN);
+		});
 	}
 
 	/** A gun kill: a bullet-like projectile (not an arrow) from 30 blocks away still leaves a ragdoll. */

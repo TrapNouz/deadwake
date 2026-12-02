@@ -5,6 +5,13 @@ version; raising `version` in `gradle.properties` (with a new section below) sta
 
 Versions count 3.1, 3.2 … 3.10, then 4.0, 4.1 … 4.10, then 5.0. Versions before 3.1 used 0.x.y.
 
+## 4.8
+
+- **Fixed: you couldn't get out of the bunker.** Its inside button wasn't wired to the iron door. The entrance is rebuilt as a small concrete room at the top of the ladder, lit by a lantern, with a button beside the door inside and out (the door closes behind you), and steps down when the ground outside is lower. Bunkers in existing worlds get a working button beside their door when the world loads.
+- **The HUD looks like the end of the world.** The day panel is a battered steel plate, rusting and scratched, taped on and smeared with dried blood, with *DAY 6* stamped on it, a threat meter of ten warning lights, and a skull in place of the sun or moon when it's deadly or a horde is coming. The new day sputters on like a failing light over a stroke of blood, with how many nights you've survived. The wounds panel and the voice meter are steel plates too.
+- **Blood at the edges of your view** when you're down to your last few hearts, beating with your pulse and flashing when you're hit; sickly green as an infection takes hold. Setting: Blood at the Edges.
+- README brought up to date, with an overview of everything the mod does.
+
 ## 4.7
 
 - **Backpacks.** A survivor's rucksack worn in a new back slot (beside the offhand slot; right of the armour in creative) and opened with B, from the world or your inventory. Five tiers: leather (18 slots), iron (27), gold (36), diamond (45) and netherite (54), each made from the one before at a crafting table (8 iron, 8 gold, 6 diamonds) or, for netherite, the smithing table, with everything inside kept. It shows on your back, bigger for each tier, with a bedroll, zip pocket and canteen; it's dropped full when you die, and spills its contents if burnt (netherite doesn't burn). Airdrop crates sometimes hold one.

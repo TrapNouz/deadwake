@@ -63,10 +63,10 @@ public final class ConditionHud {
 		int x = 4;
 		int y = graphics.guiHeight() / 2 - panelH / 2 - 10;
 
-		// Grimy dark panel with a blood-red edge.
-		graphics.fill(x, y, x + panelW, y + panelH, 0xB0140A0A);
-		graphics.fill(x, y, x + 2, y + panelH, 0xFF7A0C0C);
-		graphics.fill(x, y, x + panelW, y + 1, 0x30FFFFFF);
+		// A battered steel plate taped to the side of your view, with a smear of blood down its edge.
+		HudArt.plate(graphics, x, y, panelW, panelH);
+		graphics.fill(x + 2, y + 6, x + 4, y + panelH - 6, 0xC0681010);
+		HudArt.tape(graphics, x + panelW - 6, y + 1, 28);
 
 		for (int i = 0; i < rows.size(); i++) {
 			MobEffectInstance instance = rows.get(i);

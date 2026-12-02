@@ -127,6 +127,8 @@ public class DeadwakeConfig {
 	public boolean dayHud = true;
 	/** A new day is announced in the middle of the screen, then flies into the corner panel (client side). */
 	public boolean newDayAnimation = true;
+	/** Blood creeps in from the screen's edges when you're badly hurt, and green when the infection takes hold (client side). */
+	public boolean bloodVignette = true;
 	/** How far away health bars show, in blocks. */
 	public double healthBarRange = 24.0;
 	/** Show bars on passive animals only after they've been hurt. */
