@@ -420,6 +420,7 @@ Deadwake is built to sit in a modpack. These are tested together with it in the 
 - **HUD mods** (OneConfig, VanillaHUD, EvergreenHUD...): Deadwake's day panel draws on its own layer, so it stays even when they hide or redraw the vanilla HUD.
 - **Accessory and inventory mods** (Trinkets, Accessories, inventory sorters): the back slot is Deadwake's own, added after every vanilla slot and not part of the player's inventory, so it doesn't take another mod's slot or get sorted into.
 - **Punchy!** (first-person animations): works together. The 3D medical items show in Punchy!'s hands, and Deadwake's use animations play while you use them.
+- **[DeadAnimation](https://github.com/TrapNouz/DeadAnimation)** (companion mod, client side): heavy two-handed first-person animations for axes, pickaxes, shovels and hoes. It animates only tools, so Deadwake's medical, gun and melee animations are untouched.
 
 ## Settings
 
